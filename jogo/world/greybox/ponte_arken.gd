@@ -990,7 +990,7 @@ func _on_actor_died(actor: Node) -> void:
 # -- --shot=arquivo.png [--raw] [--vision] [--walk] [--pos=x,z] [--known]
 #    [--dither] [--palette=N] [--bench] [--flicker] [--debug] [--walk-left] [--run] [--hide=No1,No2]
 #    [--interact] [--inventory] [--resolve] [--brake] [--reverse] [--climb]
-#    [--combat-test] [--boss] [--boss-hp=F] [--finisher] [--block-test] [--kill-test] [--swing=leve|pesado|leve_3]
+#    [--combat-test] [--boss] [--boss-hp=F] [--finisher] [--block-test] [--kill-test] [--dodge-test] [--swing=leve|pesado|leve_3]
 #    [--hour=H] [--weather=limpo|nublado|chuva|tempestade] [--strike] [--timelapse]
 func _key(code: Key) -> void:
 	var ev := InputEventKey.new()
@@ -1141,6 +1141,8 @@ func _shot_harness() -> void:
 			aren._drawn = true
 			aren.attack(StringName("aren_" + which))
 			var atk: AttackData = aren.current
+			if atk == null:
+				break
 			await get_tree().create_timer(atk.antecipacao + atk.ativa * 0.7).timeout
 			get_viewport().get_texture().get_image().save_png(path.replace(".png", "_golpe.png"))
 			_view().world_vp.get_texture().get_image().save_png(path.replace(".png", "_golpe_cru.png"))
@@ -1176,6 +1178,10 @@ func _shot_harness() -> void:
 			print("MORTE desertor %d: decepado %s, deitado %.2f (altura do corpo %.2f), colisão %d" % [k, dd.severed.keys(), dd._fall, dd.model.root.position.y, dd.collision_layer])
 		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_mortos.png"))
 		_view().world_vp.get_texture().get_image().save_png(path.replace(".png", "_mortos_cru.png"))
+	# --dodge-test: Garran faz cada golpe; Aren esquiva para trás no tempo
+	# indicado (s antes do fim da antecipação). Mede quantos golpes ainda acertam.
+	if "--dodge-test" in args:
+		await _dodge_test(aren)
 	if "--combat-test" in args:
 		await _combat_test()
 	if "--flicker" in args:
@@ -1194,6 +1200,14 @@ func _shot_harness() -> void:
 		(find_child("HUD", true, false)).toggle_inventory()
 		for i in 10:
 			await get_tree().process_frame
+		if "--pause-test" in args:
+			var p0 := aren.global_position
+			aren.scripted_dir = Vector2(1, 0)
+			Input.action_press("ataque_leve")
+			await get_tree().create_timer(1.0, true).timeout
+			Input.action_release("ataque_leve")
+			print("PAUSA jogo pausado: %s, Aren andou %.2f m, estado %s" % [get_tree().paused, p0.distance_to(aren.global_position), aren.estado])
+			aren.scripted_dir = Vector2.ZERO
 	if "--vision" in args:
 		_key(KEY_V)
 		for i in 90:
@@ -1223,6 +1237,40 @@ func _shot_harness() -> void:
 			print(info)
 			i += 1
 	get_tree().quit()
+
+func _dodge_test(aren: Node3D) -> void:
+	var g := find_child("Garran", true, false)
+	var gb := g.get_node("Cerebro")
+	gb.set_physics_process(false)  # o teste comanda os golpes
+	aren.model.put_sword(true)
+	aren._drawn = true
+	var leads := [0.7, 0.5, 0.35, 0.2, 0.05]
+	for id in [&"garran_corte", &"garran_investida", &"garran_golpe_cima", &"garran_varredura"]:
+		for lead in leads:
+			for roll in [false, true]:
+				g.revive(Vector3(0, 1.8, -2.0))
+				g.rotation.y = 0.0
+				aren.revive(Vector3(0, 1.5, 0.2))
+				aren.rotation.y = PI
+				aren.rig.combatant.estamina = 100.0
+				await get_tree().create_timer(0.25).timeout
+				var hit := [false]
+				var conn := func(r, atk): if r != "esquivou" and r != "": hit[0] = true
+				aren.hit_received.connect(conn)
+				g.face_target = aren
+				g.attack(id)
+				var atk: AttackData = g.rig.attacks[id]
+				await get_tree().create_timer(maxf(atk.antecipacao - lead, 0.0)).timeout
+				# esquiva para trás e um pouco para o lado (para longe do golpe)
+				# esquiva para o lado e um pouco para trás (o que um jogador faz)
+				aren.dodge(Vector2(1.0, 0.35))
+				if roll:
+					await get_tree().create_timer(0.1).timeout
+					aren.dodge(Vector2(1.0, 0.35))
+				await get_tree().create_timer(atk.ativa + 0.6).timeout
+				aren.hit_received.disconnect(conn)
+				print("ESQUIVA %-18s antes %.2fs %-9s → %s" % [id, lead, "rolando" if roll else "passo", "ACERTOU" if hit[0] else "desviou"])
+	gb.set_physics_process(true)
 
 ## Teste de combate na cena real (--combat-test). Imprime OK/FALHA por regra
 ## de tecnico/combate.md.

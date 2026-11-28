@@ -3,7 +3,7 @@
 ## fase do golpe (0..3, trilha .:atk_phase) interpola neutra → preparação →
 ## impacto → neutra. Canais em graus (lunge e crouch em metros):
 ## torso_y, torso_x, sh_r_x, sh_r_z, el_r_x, sword_x, sword_z, sh_l_x, sh_l_z,
-## el_l_x, thigh_r, knee_r, thigh_l, knee_l, lunge, crouch, spin.
+## el_l_x, thigh_r, knee_r, thigh_l, knee_l, lunge, crouch, spin, roll.
 ## O impacto passa um pouco do ponto (overshoot) e segura um instante antes de
 ## voltar: é o "peso" do golpe.
 extends RefCounted
@@ -49,6 +49,10 @@ const POSES := {
 		{"torso_y": 70, "sh_r_x": 90, "sh_r_z": 80, "sh_l_x": 90, "sh_l_z": -60, "el_r_x": 0, "sword_x": 90, "crouch": -0.1},
 		{"spin": -360, "torso_y": -20, "sh_r_x": 90, "sh_r_z": 80, "sword_x": 90},
 	],
+	&"rolamento": [
+		{"crouch": -0.4, "torso_x": -45, "roll": -60, "sh_l_x": 60, "sh_r_x": 60, "el_r_x": 80, "thigh_l": 70, "knee_l": 100, "thigh_r": 70, "knee_r": 100},
+		{"crouch": -0.45, "torso_x": -40, "roll": -300, "sh_l_x": 60, "sh_r_x": 60, "thigh_l": 80, "knee_l": 110, "thigh_r": 80, "knee_r": 110},
+	],
 	&"esquiva": [
 		{"crouch": -0.25, "torso_x": -35, "sh_l_x": 30, "sh_r_x": 30},
 		{"crouch": -0.3, "torso_x": -40, "sh_l_x": 45, "sh_r_x": 45, "el_r_x": 60},
@@ -89,15 +93,24 @@ static func sample(pose: StringName, phase: float) -> Dictionary:
 		keys[k] = true
 	for k in keys:
 		var a := float(wind.get(k, 0.0))
-		var b := float(hit.get(k, a if k != "spin" else 0.0))
+		var spinlike: bool = k == "spin" or k == "roll"
+		var b := float(hit.get(k, a if not spinlike else 0.0))
 		var v := 0.0
 		if phase < 1.0:
 			v = a * _ease(phase)
 		elif phase < 2.0:
-			v = lerpf(a, b, _ease_out_back(phase - 1.0)) if k != "spin" else b * (phase - 1.0)
+			if k == "roll":
+				v = lerpf(a, b, phase - 1.0)
+			elif k == "spin":
+				v = b * (phase - 1.0)
+			else:
+				v = lerpf(a, b, _ease_out_back(phase - 1.0))
 		elif phase < 2.3:
-			v = b if k != "spin" else 0.0  # segura o impacto um instante
+			v = b if not spinlike else (b if k == "roll" else 0.0)  # segura o impacto um instante
 		else:
-			v = lerpf(b, 0.0, _ease(clampf((phase - 2.3) / 0.7, 0.0, 1.0))) if k != "spin" else 0.0
+			if k == "roll":
+				v = lerpf(b, -360.0, _ease(clampf((phase - 2.3) / 0.7, 0.0, 1.0)))
+			else:
+				v = lerpf(b, 0.0, _ease(clampf((phase - 2.3) / 0.7, 0.0, 1.0))) if not spinlike else 0.0
 		out[k] = v
 	return out

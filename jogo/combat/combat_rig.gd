@@ -10,7 +10,9 @@ class_name CombatRig
 extends RefCounted
 
 const DODGE_TIME := 0.45
-const DODGE_IFRAMES := Vector2(0.06, 0.36)
+const DODGE_IFRAMES := Vector2(0.03, 0.36)
+const ROLL_TIME := 0.62
+const ROLL_IFRAMES := Vector2(0.0, 0.5)
 
 var combatant: Combatant
 var hitbox: Hitbox
@@ -35,7 +37,8 @@ func build(actor: CharacterBody3D, list: Array, stats := {}) -> void:
 	for atk in list:
 		attacks[atk.nome] = atk
 		lib.add_animation(atk.nome, _attack_anim(atk))
-	lib.add_animation(&"esquiva", _dodge_anim())
+	lib.add_animation(&"esquiva", _dodge_anim(DODGE_TIME, DODGE_IFRAMES, &"_dodge_finished"))
+	lib.add_animation(&"rolamento", _dodge_anim(ROLL_TIME, ROLL_IFRAMES, &"_roll_finished"))
 	player.add_animation_library(&"", lib)
 
 func _attack_anim(atk: AttackData) -> Animation:
@@ -61,22 +64,22 @@ func _attack_anim(atk: AttackData) -> Animation:
 	a.track_insert_key(mt, a.length, {"method": &"_attack_finished", "args": []})
 	return a
 
-func _dodge_anim() -> Animation:
+func _dodge_anim(length: float, iframes: Vector2, finish: StringName) -> Animation:
 	var a := Animation.new()
-	a.length = DODGE_TIME
+	a.length = length
 	var ph := a.add_track(Animation.TYPE_VALUE)
 	a.track_set_path(ph, NodePath(".:atk_phase"))
 	a.track_insert_key(ph, 0.0, 0.0)
-	a.track_insert_key(ph, 0.08, 1.0)
-	a.track_insert_key(ph, 0.3, 2.0)
-	a.track_insert_key(ph, DODGE_TIME, 3.0)
+	a.track_insert_key(ph, length * 0.15, 1.0)
+	a.track_insert_key(ph, length * 0.7, 2.0)
+	a.track_insert_key(ph, length, 3.0)
 	var iv := a.add_track(Animation.TYPE_VALUE)
 	a.track_set_path(iv, NodePath("Combatant:invulneravel"))
 	a.value_track_set_update_mode(iv, Animation.UPDATE_DISCRETE)
 	a.track_insert_key(iv, 0.0, false)
-	a.track_insert_key(iv, DODGE_IFRAMES.x, true)
-	a.track_insert_key(iv, DODGE_IFRAMES.y, false)
+	a.track_insert_key(iv, iframes.x, true)
+	a.track_insert_key(iv, iframes.y, false)
 	var mt := a.add_track(Animation.TYPE_METHOD)
 	a.track_set_path(mt, NodePath("."))
-	a.track_insert_key(mt, DODGE_TIME, {"method": &"_dodge_finished", "args": []})
+	a.track_insert_key(mt, length, {"method": finish, "args": []})
 	return a

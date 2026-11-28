@@ -82,6 +82,7 @@ var _tween_title: Tween
 
 func _ready() -> void:
 	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	mono = SystemFont.new()
 	mono.font_names = PackedStringArray(["Menlo", "SF Mono", "DejaVu Sans Mono", "Consolas", "Courier New", "monospace"])
 	mono.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
@@ -527,6 +528,9 @@ func _button(text: String, on: bool, color := TEXTO) -> Button:
 func toggle_inventory() -> void:
 	_win.visible = not _win.visible
 	_preview.set_active(_win.visible)
+	# inventário aberto pausa o jogo: Aren não anda nem ataca, e os cliques
+	# ficam na janela (a HUD roda com process_mode ALWAYS)
+	get_tree().paused = _win.visible
 	if _win.visible:
 		_fill_window()
 

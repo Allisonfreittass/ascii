@@ -132,6 +132,7 @@ var _ik_w := 0.0
 var _guard_w := 0.0
 var severed := {}
 var _want_block := false
+var _rolling := false
 var _fall := 0.0                # 0 de pé .. 1 deitado no chão (morte)
 var _fall_dir := -1.0           # -1 cai de cara, +1 de costas
 
@@ -391,11 +392,15 @@ func _attack_finished() -> void:
 ## Esquiva: rolamento curto com invulnerabilidade (trilha da animação). Pode
 ## cancelar a recuperação de um golpe pagando o dobro.
 func dodge(dir: Vector2) -> bool:
+	# segundo toque durante a esquiva curta: emenda num rolamento
+	if estado == Estado.ESQUIVANDO and not _rolling and _state_t < 0.3:
+		return roll(dir)
 	var cancel := estado == Estado.ATACANDO and atk_phase >= 2.0
 	if is_busy() and not cancel:
 		return false
 	if not rig.combatant.spend(custo_esquiva * (2.0 if cancel else 1.0)):
 		return false
+	_rolling = false
 	if dir.length() < 0.1:
 		dir = Vector2(global_transform.basis.z.x, global_transform.basis.z.z)  # para trás
 	_dodge_dir = dir.normalized()
@@ -415,7 +420,29 @@ func dodge(dir: Vector2) -> bool:
 	return true
 
 func _dodge_finished() -> void:
-	if estado == Estado.ESQUIVANDO:
+	if estado == Estado.ESQUIVANDO and not _rolling:
+		_set_state(Estado.LIVRE)
+
+## Rolamento (esquiva apertada duas vezes): vai mais longe, invulnerável por
+## mais tempo, custa mais estamina e deixa uma recuperação no fim.
+func roll(dir: Vector2) -> bool:
+	if not rig.combatant.spend(custo_esquiva * 0.9):
+		return false
+	if dir.length() > 0.1:
+		_dodge_dir = dir.normalized()
+	_rolling = true
+	_anim_pose = &"rolamento"
+	estado = Estado.ESQUIVANDO
+	_state_t = 0.0
+	rig.player.play(&"rolamento")
+	rig.player.seek(0.0, true)
+	if is_player:
+		Events.player_action.emit("esquiva", {"lado": "rolamento"})
+	return true
+
+func _roll_finished() -> void:
+	if estado == Estado.ESQUIVANDO and _rolling:
+		_rolling = false
 		_set_state(Estado.LIVRE)
 
 func set_block(on: bool) -> void:
@@ -601,8 +628,9 @@ func _combat_motion(delta: float) -> void:
 		Estado.ATACANDO:
 			var fwd := -global_transform.basis.z
 			if atk_phase < 1.0:
-				# mira suave: gira para o alvo durante a antecipação
-				var tgt := _attack_target()
+				# mira suave só nos primeiros 60% da antecipação; depois trava,
+				# para quem esquiva para o lado no fim escapar do golpe
+				var tgt := _attack_target() if atk_phase < 0.6 else null
 				if tgt:
 					var to := tgt.global_position - global_position
 					rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), clampf(delta * 10.0, 0, 1))
@@ -618,8 +646,9 @@ func _combat_motion(delta: float) -> void:
 			_speed = 0.0
 		Estado.ESQUIVANDO:
 			var k := 1.0 if atk_phase < 2.0 else maxf(0.0, 3.0 - atk_phase)
-			velocity.x = _dodge_dir.x * velocidade_esquiva * k
-			velocity.z = _dodge_dir.y * velocidade_esquiva * k
+			var sp := velocidade_esquiva * (1.25 if _rolling else 1.0)
+			velocity.x = _dodge_dir.x * sp * k
+			velocity.z = _dodge_dir.y * sp * k
 			_speed = 0.0
 		Estado.GOLPEADO, Estado.ATORDOADO, Estado.CURANDO, Estado.MORTO, Estado.CENA:
 			velocity.x = _knock.x
@@ -1054,6 +1083,8 @@ func _apply_combat_pose(delta: float) -> void:
 	if ch.is_empty():
 		model.root.position.z = 0.0
 		model.root.rotation.y = 0.0
+		if _fall <= 0.0:
+			model.root.rotation.x = 0.0
 		return
 	var w := maxf(_atk_w, _hold_w)
 	var R := func(k: String) -> float: return deg_to_rad(float(ch.get(k, 0.0)))
@@ -1062,6 +1093,8 @@ func _apply_combat_pose(delta: float) -> void:
 	model.root.position.y += float(ch.get("crouch", 0.0))
 	model.root.position.z = -float(ch.get("lunge", 0.0))
 	model.root.rotation.y = R.call("spin")
+	if _fall <= 0.0:
+		model.root.rotation.x = R.call("roll")
 	for pair in [["sh_r_x", model.shoulders[1], "x"], ["sh_r_z", model.shoulders[1], "z"], ["el_r_x", model.elbows[1], "x"],
 			["sword_x", model.sword, "x"], ["sword_z", model.sword, "z"], ["sh_l_x", model.shoulders[0], "x"],
 			["sh_l_z", model.shoulders[0], "z"], ["el_l_x", model.elbows[0], "x"], ["thigh_r", model.thighs[1], "x"],

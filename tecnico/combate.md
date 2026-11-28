@@ -154,4 +154,11 @@ Confere 11 regras na cena real: gasto e recuperação da estamina, defesa perfei
 - **Mortos caem deitados no chão** e perdem a colisão.
 - `--block-test` (desertor de verdade contra a defesa) e `--kill-test` (mortes) além do `--combat-test` (12 regras).
 
+### Esquiva e hitbox de Garran (revisão)
+
+- **Rolamento:** dois toques na esquiva. Vai mais longe, fica invulnerável por 0,5 s e custa mais estamina.
+- A mira dos inimigos trava nos últimos 40% da antecipação; a investida de Garran ficou mais curta (4 m, janela ativa de 0,35 s).
+- `--dodge-test`: com o passo, 100% de desvio entre 0,05 e 0,35 s antes do golpe; com o rolamento, 100% até 0,7 s antes. Antes da revisão, a investida acertava qualquer esquiva feita cedo.
+- O inventário aberto pausa o jogo.
+
 **Ainda falta (§6):** sons de golpe; animações por esqueleto (as poses são procedurais); o teste cego com 3 pessoas.

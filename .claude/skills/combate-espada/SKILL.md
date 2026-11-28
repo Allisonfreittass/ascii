@@ -36,7 +36,9 @@ Golpe sem antecipação visível = injusto; golpe sem impacto (hitstop, passo, f
 - **Defesa cruzada:** espada horizontal à frente do peito, ponta para a esquerda e para cima (orientação imposta no mundo em `_apply_weapon_pose`), mão esquerda na lâmina por IK; cobre ~200° à frente. Com a espada guardada, defender saca às pressas (metade do tempo).
 - **Feedback da defesa:** faíscas azuis na lâmina e um tranco; **sem vinheta vermelha** (ela só aparece quando o golpe passa). Sem isso o jogador acha que a defesa "não bloqueia". Perfeita nos primeiros 0,15 s (sem dano, +20 de estamina); comum: 10% do dano, gasta estamina; chute (`quebra_defesa`) quebra a guarda.
 - **Combo:** `combo_next` encadeia leve → leve_2 → leve_3 se o botão vier com a fase ≥ 2,1.
-- **Esquiva:** invulnerável de 0,06 a 0,36 s, por trilha `Combatant:invulneravel`.
+- **Esquiva:** passo curto, invulnerável de 0,03 a 0,36 s, por trilha `Combatant:invulneravel`. **Dois toques** (o segundo em até 0,3 s) emendam um **rolamento**: 0,62 s, invulnerável de 0 a 0,5 s, 25% mais rápido, 90% do custo a mais.
+- **Mira do inimigo trava** nos últimos 40% da antecipação. Se o inimigo mira até o golpe sair, nenhuma esquiva para o lado funciona e o jogador sente que "acerta sempre".
+- **Janelas ativas longas são inesquiváveis:** a janela ativa não pode passar muito da invulnerabilidade da esquiva (investida de Garran: era 0,45 s com 5,5 m de corrida, agora 0,35 s e 4 m).
 
 ## 4. Movimentação com peso de armadura
 
@@ -69,6 +71,7 @@ godot --path jogo -- --shot=/tmp/s.png --pos=4,14 --swing=pesado   # pose no imp
 godot --path jogo -- --shot=/tmp/f.png --finisher              # golpe final (imprime "FINAL cabeça/braço/flag")
 godot --path jogo -- --shot=/tmp/bl.png --block-test           # desertor de verdade contra a defesa: resultados por golpe
 godot --path jogo -- --shot=/tmp/k.png --kill-test             # mortes: decepado, deitado, sem colisão
+godot --path jogo -- --shot=/tmp/d.png --dodge-test            # cada golpe de Garran × tempo de esquiva × passo/rolamento
 godot --path jogo -- --shot=/tmp/b.png --walk-left --run --pos=8,14 --brake   # frenagem: tempo e distância
 godot --path jogo -- --shot=/tmp/fl.png --flicker               # a imagem parada não pode piscar
 ```
@@ -78,4 +81,6 @@ godot --path jogo -- --shot=/tmp/fl.png --flicker               # a imagem parad
 - Acrescente uma checagem ao `--combat-test` para cada regra nova.
 - Teste com a IA de verdade, não só chamando `receive_hit`: o `--combat-test` passava enquanto, jogando, a defesa parecia não funcionar (vinheta vermelha, chute em excesso, saque lento).
 - Nós com nome repetido ganham nome automático (`@Desertor@2`): dê nomes únicos aos atores para os testes acharem todos.
+- **Meta do `--dodge-test`:** com o passo, desviar de tudo entre 0,05 e 0,35 s antes do golpe; com o rolamento, desviar de tudo até 0,7 s antes. Esquiva curta cedo demais contra golpe largo (corte, varredura) pode acertar: é de propósito.
+- **UI aberta pausa o jogo** (`get_tree().paused`, HUD com `PROCESS_MODE_ALWAYS`): sem isso, o clique na janela vira ataque.
 - Quem decide se "está bom" é quem joga: peça ao usuário um teste concreto ("corra e inverta", "defenda o corte do Garran") depois de cada mudança de sensação.

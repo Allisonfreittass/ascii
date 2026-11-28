@@ -21,11 +21,11 @@ O jogo renderiza sempre em **1920×1080** (`display/window/stretch/mode = viewpo
 | J / clique | golpe leve (apertando de novo: combo de 3) |
 | K / botão direito | golpe pesado |
 | L / Ctrl (segurar) | defender (no tempo certo: defesa perfeita) |
-| Espaço | esquivar |
+| Espaço | esquivar (duas vezes: rolar) |
 | Q | curar (bandagem ou pão duro) |
 | E | interagir (abrir baú, descansar na fogueira) |
 | F10 | painel de telemetria de combate |
-| Tab ou I | inventário |
+| Tab ou I | inventário (pausa o jogo) |
 | F8 ou G | depuração: dá Garran por resolvido (abre a grade norte) |
 | T / Shift+T | avança / volta uma hora |
 | F5 | próximo clima (limpo → nublado → chuva → tempestade) |
