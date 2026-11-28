@@ -21,6 +21,6 @@ void vertex() {
 
 void fragment() {
 	float d = clamp(-VERTEX.z / far_dist, 0.0, 1.0);
-	// ids espaçados de 16 em 16 para sobreviver à quantização
-	ALBEDO = vec3(float(material_id) * 16.0 / 255.0, d, 0.0);
+	// id / 32: a viewport de ID é float16, então até 24 IDs são exatos
+	ALBEDO = vec3(float(material_id) / 32.0, d, 0.0);
 }

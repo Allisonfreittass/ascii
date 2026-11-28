@@ -3,7 +3,7 @@
 ## por uma cena montada no editor no M8.
 extends Node3D
 
-enum M { CEU, NEVOA, PEDRA, MADEIRA, AGUA, VEGETACAO, PERSONAGEM, TECIDO, METAL, SOMBRA, FOLHAGEM, PEDRA_MACICA, ESTANDARTE, CACHOEIRA }
+enum M { CEU, NEVOA, PEDRA, MADEIRA, AGUA, VEGETACAO, PERSONAGEM, TECIDO, METAL, SOMBRA, FOLHAGEM, PEDRA_MACICA, ESTANDARTE, CACHOEIRA, INSIGNIA, ARMADURA, INTERATIVO, BRASA }
 
 const GrassField := preload("res://world/props/grass_field.gd")
 const LightBeacon := preload("res://world/props/light_beacon.gd")
@@ -11,6 +11,17 @@ const Wind := preload("res://world/ambience/wind.gd")
 const WATER_SHADER := preload("res://world/props/water.gdshader")
 const WATERFALL_SHADER := preload("res://world/props/waterfall.gdshader")
 const FOLIAGE_SHADER := preload("res://world/props/foliage.gdshader")
+const Chest := preload("res://world/props/chest.gd")
+const RegionArea := preload("res://world/props/region_area.gd")
+const Gate := preload("res://world/props/gate.gd")
+const Hud := preload("res://ui/hud/hud.gd")
+const Layout := preload("res://world/greybox/ponte_arken_layout.gd")
+
+## Lagoa na margem sul (desvio opcional com píer e baú).
+const POND := Rect2(14, 15, 10, 8)
+## Arena de Garran: a ponte alarga numa plataforma sobre o rio.
+const ARENA := Rect2(-6, -4.5, 12, 9)
+const DECK_Y := 0.3
 
 ## Lago e cachoeira na margem norte, à esquerda da ponte.
 const LAKE := Rect2(-33, -13, 10, 6)      # x, z, largura, profundidade
@@ -34,6 +45,10 @@ func _ready() -> void:
 	_city(world)
 	_trees(world)
 	_rocks(world)
+	_bounds(world)
+	_rest_area(world)
+	_chests(world)
+	_regions(world)
 	var aren := _aren(world)
 	_grass(world, aren)
 	_ambience(world)
@@ -48,6 +63,10 @@ func _ready() -> void:
 	view.rig = rig
 	view.world_root = world
 	layer.add_child(view)
+	var hud := CanvasLayer.new()
+	hud.set_script(Hud)
+	hud.name = "HUD"
+	add_child(hud)
 	_shot_harness()
 
 # ---------- helpers
@@ -125,7 +144,23 @@ func _terrain(w: Node3D) -> void:
 	# margem próxima (z > 7) e distante (z < -7); rio entre elas
 	# a base das margens fica no nível da água: o que está abaixo do plano
 	# apareceria no reflexo planar (render-ascii.md §7)
-	_bank(w, Rect2(-40, 7, 80, 30), Color(0.02, 0.03, 0.03), M.VEGETACAO)
+	# margem sul em quatro pedaços, com o buraco da lagoa
+	var near := Color(0.02, 0.03, 0.03)
+	_bank(w, Rect2(-40, 7, POND.position.x + 40, 30), near, M.VEGETACAO)
+	_bank(w, Rect2(POND.end.x, 7, 40 - POND.end.x, 30), near, M.VEGETACAO)
+	_bank(w, Rect2(POND.position.x, 7, POND.size.x, POND.position.y - 7), near, M.VEGETACAO)
+	_bank(w, Rect2(POND.position.x, POND.end.y, POND.size.x, 37 - POND.end.y), near, M.VEGETACAO)
+	var pond := _water(w, POND, Vector2(0.05, 0.03))
+	(pond.material_override as ShaderMaterial).set_shader_parameter("sparkle_density", 0.08)
+	# píer de madeira até o meio da lagoa
+	var plank := Color(0.5, 0.4, 0.28)
+	var pier_len := 6.2
+	var px := POND.position.x - 0.8 + pier_len * 0.5
+	_box(w, Vector3(px, -0.04, POND.get_center().y), Vector3(pier_len, 0.12, 1.3), plank, M.MADEIRA)
+	_static(w, Vector3(px, -0.5, POND.get_center().y), Vector3(pier_len, 1.0, 1.3))
+	for i in 4:
+		for sz in [-0.6, 0.6]:
+			_box(w, Vector3(POND.position.x + 0.6 + i * 1.6, -0.3, POND.get_center().y + sz), Vector3(0.12, 0.6, 0.12), plank.darkened(0.3), M.MADEIRA)
 	# margem norte em três pedaços, com o buraco do lago
 	var far := Color(0.18, 0.19, 0.21)
 	_bank(w, Rect2(-40, -37, LAKE.position.x + 40, 30), far, M.PEDRA)
@@ -205,18 +240,76 @@ func _waterfall(w: Node3D) -> void:
 	mp.initial_velocity_max = 0.5
 	mp.gravity = Vector3.ZERO
 
+## Ponte e arena de Garran. A ponte (4,4 m) alarga no meio numa plataforma de
+## 12 × 9 m sobre o rio: espaço para um chefe pesado e para ler os avisos dele
+## (a câmera mostra ~14 m de largura). O mastro do estandarte fica no centro e é
+## o marco visível de longe. Pilares quebrados nos cantos dão cobertura e
+## leitura de escala. Ao norte, a grade levadiça só abre com Garran resolvido.
 func _bridge(w: Node3D) -> void:
 	var stone := Color(0.42, 0.44, 0.48)
-	_box(w, Vector3(0, 0.0, 0), Vector3(4.4, 0.6, 18), stone, M.PEDRA)
-	_static(w, Vector3(0, 0.0, 0), Vector3(4.4, 0.6, 18))
-	for sx in [-2.3, 2.3]:
-		_box(w, Vector3(sx, 0.6, 0), Vector3(0.35, 0.8, 18), stone.darkened(0.1), M.PEDRA)
-		_static(w, Vector3(sx, 0.6, 0), Vector3(0.35, 1.6, 18))
-	for z in [-4.5, 0.0, 4.5]:
+	# tabuleiro: dois lances de ponte e a plataforma
+	for seg in [Rect2(-2.2, ARENA.end.y, 4.4, 9.0 - ARENA.end.y), Rect2(-2.2, -9.0, 4.4, ARENA.position.y + 9.0), ARENA]:
+		var r: Rect2 = seg
+		var c := Vector3(r.get_center().x, 0.0, r.get_center().y)
+		_box(w, c, Vector3(r.size.x, 0.6, r.size.y), stone, M.PEDRA)
+		_static(w, c, Vector3(r.size.x, 0.6, r.size.y))
+	# parapeitos dos lances
+	for z0 in [ARENA.end.y, -9.0]:
+		var ln := 9.0 - ARENA.end.y
+		for sx in [-2.3, 2.3]:
+			var c := Vector3(sx, 0.6, z0 + ln * 0.5)
+			_box(w, c, Vector3(0.35, 0.8, ln), stone.darkened(0.1), M.PEDRA)
+			_static(w, c, Vector3(0.35, 1.6, ln))
+	# mureta baixa em volta da plataforma, aberta onde os lances chegam
+	var low := stone.darkened(0.15)
+	for sx in [-1.0, 1.0]:
+		var c := Vector3(sx * (ARENA.size.x * 0.5 - 0.2), 0.55, 0)
+		_box(w, c, Vector3(0.4, 0.5, ARENA.size.y), low, M.PEDRA)
+		_static(w, c, Vector3(0.4, 1.6, ARENA.size.y))
+	for sz in [-1.0, 1.0]:
+		for sx in [-1.0, 1.0]:
+			var lw := ARENA.size.x * 0.5 - 2.5
+			var c := Vector3(sx * (2.5 + lw * 0.5), 0.55, sz * (ARENA.size.y * 0.5 - 0.2))
+			_box(w, c, Vector3(lw, 0.5, 0.4), low, M.PEDRA)
+			_static(w, c, Vector3(lw, 1.6, 0.4))
+	# pilares de arrimo sob a plataforma e sob os lances
+	for z in [-6.8, ARENA.position.y + 1.0, ARENA.end.y - 1.0, 6.8]:
 		_box(w, Vector3(0, -0.45, z), Vector3(3.6, 0.3, 1.4), stone.darkened(0.25), M.PEDRA)
-	# mastro do estandarte (Garran)
-	_box(w, Vector3(1.2, 1.8, -2), Vector3(0.18, 3.6, 0.18), Color(0.35, 0.27, 0.2), M.MADEIRA)
-	_box(w, Vector3(1.75, 3.0, -2), Vector3(1.0, 1.4, 0.05), Color(0.45, 0.16, 0.14), M.ESTANDARTE)
+	# pilares quebrados nos cantos (cobertura e escala)
+	var hs := [1.6, 2.4, 1.1, 2.0]
+	var k := 0
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var pil := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.38
+			cm.bottom_radius = 0.45
+			cm.height = hs[k]
+			cm.radial_segments = 10
+			cm.material = _mat(stone.darkened(0.05))
+			pil.mesh = cm
+			pil.position = Vector3(sx * 4.3, DECK_Y + hs[k] * 0.5, sz * 2.9)
+			pil.rotation.z = (k - 1.5) * 0.04
+			pil.set_meta("ascii_material", M.PEDRA)
+			w.add_child(pil)
+			_static(w, pil.position, Vector3(0.8, hs[k], 0.8))
+			k += 1
+	# mastro do estandarte no centro: o marco da arena
+	_box(w, Vector3(0, DECK_Y + 2.1, 0), Vector3(0.2, 4.2, 0.2), Color(0.35, 0.27, 0.2), M.MADEIRA)
+	_box(w, Vector3(0, DECK_Y + 4.0, 0), Vector3(1.3, 0.1, 0.1), Color(0.35, 0.27, 0.2), M.MADEIRA)
+	_box(w, Vector3(0.0, DECK_Y + 3.25, 0.02), Vector3(1.15, 1.5, 0.05), Color(0.45, 0.16, 0.14), M.ESTANDARTE)
+	_static(w, Vector3(0, DECK_Y + 1.0, 0), Vector3(0.3, 2.0, 0.3))
+	# grade levadiça entre a arena e a margem norte, com batentes de pedra
+	var gate := Node3D.new()
+	gate.set_script(Gate)
+	gate.name = "GradeNorte"
+	gate.boss_id = "garran"
+	gate.position = Vector3(0, DECK_Y, -7.4)
+	w.add_child(gate)
+	for sx in [-2.7, 2.7]:
+		_box(w, Vector3(sx, 1.9, -7.4), Vector3(0.7, 3.8, 0.8), stone.darkened(0.1), M.PEDRA_MACICA)
+		_static(w, Vector3(sx, 1.9, -7.4), Vector3(0.7, 3.8, 0.8))
+	_box(w, Vector3(0, 3.6, -7.4), Vector3(6.1, 0.6, 0.8), stone.darkened(0.1), M.PEDRA_MACICA)
 
 func _city(w: Node3D) -> void:
 	var wall := Color(0.30, 0.32, 0.36)
@@ -225,6 +318,8 @@ func _city(w: Node3D) -> void:
 	_box(w, Vector3(11, 2.5, -10), Vector3(18, 5, 1.5), wall, M.PEDRA_MACICA)
 	_box(w, Vector3(0, 4.5, -10), Vector3(4, 1, 1.5), wall, M.PEDRA_MACICA)
 	_box(w, Vector3(0, 2.0, -10.6), Vector3(4, 4, 0.2), Color(0.01, 0.01, 0.02), M.CEU)
+	# a cidade está fechada neste capítulo: muralha e portão têm colisão
+	_static(w, Vector3(0, 2.5, -10), Vector3(40, 5, 1.5))
 	# casas e telhados
 	for i in 14:
 		var x := -26.0 + i * 4.0 + rng.randf_range(-0.6, 0.6)
@@ -261,9 +356,9 @@ func _city(w: Node3D) -> void:
 	lantern.known = true
 	lantern.light_range = 3.0
 	lantern.energy = 0.6
-	lantern.position = Vector3(-2.75, 1.5, -3.0)
+	lantern.position = Vector3(-6.45, 1.8, -2.5)
 	w.add_child(lantern)
-	_box(w, Vector3(-2.6, 0.75, -3.0), Vector3(0.12, 1.5, 0.12), Color(0.3, 0.25, 0.2), M.MADEIRA)
+	_box(w, Vector3(-6.3, 1.05, -2.5), Vector3(0.12, 1.5, 0.12), Color(0.3, 0.25, 0.2), M.MADEIRA)
 
 ## Árvores: coníferas (cones empilhados) e copadas (cachos de esferas).
 ## As copas balançam com o vento (foliage.gdshader e o gêmeo de ID).
@@ -458,9 +553,145 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	g.area = Rect2(-40, 7.6, 80, 28)
 	# caminho de terra até a ponte
 	g.exclude.append(Rect2(-1.4, 7.6, 2.8, 4.5))
+	g.exclude.append(POND.grow(0.1))
+	g.exclude.append(Rect2(-8.6, 8.0, 5.2, 4.6))  # abrigo
+	# juncos em volta da lagoa: lâminas longas, escuras e mais retas
+	var reeds := Node3D.new()
+	reeds.set_script(GrassField)
+	reeds.name = "Juncos"
+	reeds.area = POND.grow(1.2)
+	reeds.exclude.append(POND.grow(-0.2))
+	reeds.exclude.append(Rect2(POND.position.x - 1.3, POND.get_center().y - 0.9, 3.0, 1.8))  # entrada do píer
+	reeds.density = 34.0
+	reeds.blade_length = Vector2(0.7, 1.3)
+	reeds.max_lean = 0.22
+	reeds.flower_ratio = 0.0
+	reeds.trample = false
+	reeds.colors.assign([Color(0.25, 0.32, 0.2), Color(0.35, 0.36, 0.2), Color(0.2, 0.3, 0.26)])
+	reeds.seed = 23
+	reeds.set_meta("ascii_material", M.VEGETACAO)
+	w.add_child(reeds)
 	g.clear_target = aren
 	g.set_meta("ascii_material", M.VEGETACAO)
 	w.add_child(g)
+
+## Limites invisíveis: beiras do rio (menos a ponte), do lago, da lagoa (menos
+## o píer), as laterais do píer e as bordas do mapa. Sem eles Aren caía no rio.
+func _bounds(w: Node3D) -> void:
+	var walls := [
+		# rio, margem sul e norte (a ponte passa no meio)
+		Rect2(-40, 6.85, 37.8, 0.3), Rect2(2.2, 6.85, 37.8, 0.3),
+		Rect2(-40, -7.15, LAKE.position.x + 40, 0.3), Rect2(LAKE.end.x, -7.15, -2.2 - LAKE.end.x, 0.3), Rect2(2.2, -7.15, 37.8, 0.3),
+		# lago da cachoeira
+		Rect2(LAKE.position.x - 0.15, LAKE.position.y, 0.3, LAKE.size.y), Rect2(LAKE.end.x - 0.15, LAKE.position.y, 0.3, LAKE.size.y),
+		# lagoa: oeste com abertura do píer, e as outras três beiras
+		Rect2(POND.position.x - 0.15, POND.position.y, 0.3, POND.size.y * 0.5 - 0.65),
+		Rect2(POND.position.x - 0.15, POND.get_center().y + 0.65, 0.3, POND.size.y * 0.5 - 0.65),
+		Rect2(POND.end.x - 0.15, POND.position.y, 0.3, POND.size.y),
+		Rect2(POND.position.x, POND.position.y - 0.15, POND.size.x, 0.3), Rect2(POND.position.x, POND.end.y - 0.15, POND.size.x, 0.3),
+		# laterais e ponta do píer
+		Rect2(POND.position.x, POND.get_center().y - 0.8, 5.4, 0.15), Rect2(POND.position.x, POND.get_center().y + 0.65, 5.4, 0.15),
+		Rect2(POND.position.x + 5.4, POND.get_center().y - 0.8, 0.15, 1.6),
+		# bordas do mapa
+		Rect2(-40.3, -37, 0.3, 74), Rect2(40, -37, 0.3, 74), Rect2(-40, 37, 80, 0.3),
+	]
+	for r in walls:
+		var rr: Rect2 = r
+		_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(maxf(rr.size.x, 0.1), 3.0, maxf(rr.size.y, 0.1)))
+
+## Abrigo antes da ponte: o descanso antes do clímax (skill de level design:
+## descanso antes de cada pico). Fogueira baixa, toras, saco de dormir, fumaça.
+func _rest_area(w: Node3D) -> void:
+	var c := Vector3(-6.0, 0, 10.3)
+	for i in 8:
+		var a := i * TAU / 8.0
+		var st := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.16
+		sm.height = 0.2
+		sm.radial_segments = 8
+		sm.rings = 4
+		sm.material = _mat(Color(0.3, 0.3, 0.32))
+		st.mesh = sm
+		st.position = c + Vector3(cos(a) * 0.55, 0.05, sin(a) * 0.55)
+		st.set_meta("ascii_material", M.PEDRA)
+		w.add_child(st)
+	# brasas: material próprio, claro e alaranjado
+	for i in 5:
+		var e := MeshInstance3D.new()
+		var em := SphereMesh.new()
+		em.radius = 0.09
+		em.height = 0.12
+		var m := _mat(Color(1.0, 0.4, 0.12), 0.9, 2.0)
+		em.material = m
+		e.mesh = em
+		e.position = c + Vector3(rng.randf_range(-0.25, 0.25), 0.04, rng.randf_range(-0.25, 0.25))
+		e.set_meta("ascii_material", M.BRASA)
+		w.add_child(e)
+	var fire := OmniLight3D.new()
+	fire.name = "Fogueira"
+	fire.light_color = Color(1.0, 0.55, 0.25)
+	fire.light_energy = 0.7
+	fire.omni_range = 4.5
+	fire.position = c + Vector3(0, 0.5, 0)
+	w.add_child(fire)
+	# toras para sentar e o saco de dormir
+	for t in [[Vector3(-1.2, 0.15, 0.2), 0.3], [Vector3(0.4, 0.15, -1.1), 1.4]]:
+		var log := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.16
+		cm.bottom_radius = 0.17
+		cm.height = 1.3
+		cm.material = _mat(Color(0.25, 0.18, 0.12))
+		log.mesh = cm
+		log.position = c + t[0]
+		log.rotation = Vector3(0, t[1], PI / 2)
+		log.set_meta("ascii_material", M.MADEIRA)
+		w.add_child(log)
+	_box(w, c + Vector3(1.3, 0.05, 0.6), Vector3(0.7, 0.1, 1.8), Color(0.35, 0.3, 0.24), M.MADEIRA, 0.4)
+	var smoke := _particles(w, "Fumaca", 18, 5.0, c + Vector3(0, 0.6, 0), Vector3(0.15, 0.1, 0.15),
+		Color(0.5, 0.52, 0.56, 0.1), 0.9, true)
+	var sp := smoke.process_material as ParticleProcessMaterial
+	sp.direction = Vector3(0.2, 1, 0)
+	sp.spread = 12.0
+	sp.initial_velocity_min = 0.4
+	sp.initial_velocity_max = 0.7
+	sp.gravity = Vector3(0.25, 0.1, 0)
+
+## Baús: um por desvio opcional, mais o do abrigo (suprimento antes do chefe)
+## e o da margem norte (recompensa depois do chefe). A tabela de onde cada item
+## está fica em ponte_arken_layout.gd (Layout.ROOMS[...].grants).
+func _chests(w: Node3D) -> void:
+	var spots := {
+		"carta_sem_destinatario": [Vector3(POND.position.x + 4.6, 0.02, POND.get_center().y), -PI / 2],  # ponta do píer
+		"pedra_amolar": [Vector3(-21.5, 0, 22.5), 0.4],            # no bosque oeste
+		"bandagens": [Vector3(-7.9, 0, 9.2), 0.9],                 # no abrigo
+		"correia_reforcada": [Vector3(-21.6, 0, -11.2), 0.0],      # beira do lago da cachoeira
+	}
+	for id in spots:
+		var ch := Node3D.new()
+		ch.set_script(Chest)
+		ch.name = "Bau_" + id
+		ch.item_id = id
+		ch.position = spots[id][0]
+		ch.rotation.y = spots[id][1]
+		w.add_child(ch)
+
+## Regiões do grafo do nível (ponte_arken_layout.gd). Cada uma anuncia o lugar
+## na primeira entrada; a arena anuncia o chefe.
+func _regions(w: Node3D) -> void:
+	for id in Layout.ROOMS:
+		var r: Dictionary = Layout.ROOMS[id]
+		var a := Area3D.new()
+		a.set_script(RegionArea)
+		a.name = "Regiao_" + id
+		a.room_id = id
+		a.title = r.title
+		var rect: Rect2 = r.rect
+		a.size = Vector3(rect.size.x, 4.0, rect.size.y)
+		a.position = Vector3(rect.get_center().x, -0.5, rect.get_center().y)
+		a.boss_id = r.get("boss", "")
+		w.add_child(a)
 
 ## Aren: cápsula de colisão; o modelo de cruzado e a animação ficam em
 ## actors/aren/ (aren_model.gd e aren.gd).
@@ -472,6 +703,7 @@ func _aren(w: Node3D) -> CharacterBody3D:
 	body.rotation.y = 2.5  # de frente para a câmera, olhando para a esquerda
 	body.set_meta("ascii_material", M.PERSONAGEM)
 	body.add_to_group("ascii_halo")
+	body.add_to_group("jogador")
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.35
@@ -485,10 +717,14 @@ func _aren(w: Node3D) -> CharacterBody3D:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_L:
 		Events.light_owner_known.emit("torre_arken")
+	# G: dá Garran por resolvido (o combate é do M6); abre a grade norte
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_G:
+		Events.boss_resolved.emit("garran", "derrotado")
 
 # ---------- captura para testes:
 # -- --shot=arquivo.png [--raw] [--vision] [--walk] [--pos=x,z] [--known]
 #    [--dither] [--palette=N] [--bench] [--flicker] [--debug] [--walk-left] [--run] [--hide=No1,No2]
+#    [--interact] [--inventory] [--resolve]
 func _key(code: Key) -> void:
 	var ev := InputEventKey.new()
 	ev.physical_keycode = code
@@ -520,6 +756,8 @@ func _shot_harness() -> void:
 				var n := find_child(nm, true, false)
 				if n:
 					n.visible = false
+	if "--resolve" in args:
+		Events.boss_resolved.emit.call_deferred("garran", "derrotado")
 	if "--known" in args:
 		Events.light_owner_known.emit.call_deferred("torre_arken")
 	if "--dither" in args:
@@ -540,6 +778,20 @@ func _shot_harness() -> void:
 		await _flicker_test("--walk" in args)
 	if "--bench" in args:
 		await _bench()
+	if "--interact" in args:
+		var ev := InputEventAction.new()
+		ev.action = "interagir"
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		for i in 40:
+			await get_tree().process_frame
+	if "--inventory" in args:
+		var ev2 := InputEventAction.new()
+		ev2.action = "inventario"
+		ev2.pressed = true
+		Input.parse_input_event(ev2)
+		for i in 10:
+			await get_tree().process_frame
 	if "--vision" in args:
 		_key(KEY_V)
 		for i in 90:
@@ -554,6 +806,8 @@ func _shot_harness() -> void:
 		v.id_vp.get_texture().get_image().save_png(path.replace(".png", "_id.png"))
 		v.state_vp.get_texture().get_image().save_png(path.replace(".png", "_state.png"))
 		v.refl_vp.get_texture().get_image().save_png(path.replace(".png", "_refl.png"))
+		v.xray_vp.get_texture().get_image().save_png(path.replace(".png", "_xray.png"))
+		print("AREN em ", aren.global_position)
 		var idimg := v.id_vp.get_texture().get_image()
 		var rc: PackedVector2Array = v.mat.get_shader_parameter("refl_cells")
 		var lc: PackedVector2Array = v.mat.get_shader_parameter("light_cells")
@@ -563,7 +817,7 @@ func _shot_harness() -> void:
 			if rc[i].x >= 0 and rc[i].y >= 0 and rc[i].x < 160 and rc[i].y < 52:
 				var uv := (rc[i] + Vector2(0.5, 0.5)) * v.cell_px / Vector2(get_viewport().get_visible_rect().size)
 				var px := idimg.get_pixelv(Vector2i(uv * Vector2(idimg.get_size())))
-				info += " material_no_reflexo=%d" % roundi(px.r * 255.0 / 16.0)
+				info += " material_no_reflexo=%d" % roundi(px.r * 32.0)
 			print(info)
 			i += 1
 	get_tree().quit()
@@ -652,7 +906,7 @@ func _flicker_test(walking: bool) -> void:
 					if absf(cx - ac.x) < 14 and absf(cy - ac.y) < 12:
 						continue
 					var cuv := (Vector2(cx, cy) + Vector2(0.5, 0.5)) * v.cell_px / Vector2(img.get_size())
-					var mid := roundi(idimg.get_pixelv(Vector2i(cuv * idsz)).r * 255.0 / 16.0)
+					var mid := roundi(idimg.get_pixelv(Vector2i(cuv * idsz)).r * 32.0)
 					if not STATIC_MATS.has(mid):
 						continue
 					var pcx := cx + d.x

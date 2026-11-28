@@ -14,6 +14,9 @@ Marco atual: **M1 (filtro ASCII sobre greybox)**, em andamento. Ver `../producao
 |---|---|
 | W A S D | andar |
 | Shift | correr |
+| E | interagir (abrir baú) |
+| Tab ou I | inventário |
+| G | depuração: dá Garran por resolvido (abre a grade norte) |
 | F9 | alterna ASCII / imagem 3D crua (depuração) |
 | V | alterna o modo de visão "terminal verde", com transição em glitch |
 | B | modo de comparação: pontilhado Bayer 4×4 em vez de glifos |
@@ -69,8 +72,17 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--flicker` (com ou sem `--walk`): conta células de material estático que mudam entre quadros, descontado o passo da câmera. Só vale com a janela em foco.
 - `--walk-left`, `--run`: anda para a esquerda (vista de lado) e corre.
 - `--hide=No1,No2`: esconde nós (ex.: `--hide=NevoaRio,VagaLumes`) para isolar a causa de uma mudança.
-- `--pos=-21.5,-8.3`: lago e cachoeira.
+- `--pos=-21.5,-8.3`: lago e cachoeira; `--pos=16.6,19`: píer da lagoa; `--pos=0,-2`: arena.
+- `--interact`, `--inventory`, `--resolve`: abre o baú ao alcance, abre o inventário, resolve Garran.
 - `--bench`: tempo de quadro por ablação (rode com `--disable-vsync --max-fps 0`).
+
+## Nível
+
+Grafo, ritmo, baús e HUD em `../tecnico/nivel-ponte-arken.md`. Para verificar o nível:
+
+```
+godot --headless --path jogo --script res://tools/level_check.gd
+```
 
 ## Desempenho: como medir e o que fazer se não bater 60 fps
 

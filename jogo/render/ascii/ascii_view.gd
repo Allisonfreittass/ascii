@@ -6,6 +6,8 @@ class_name AsciiView
 extends Control
 
 const ID_LAYER := 20
+## Camada do raio-x: gêmeos de ID só dos personagens, sem nada na frente.
+const XRAY_LAYER := 19
 ## Camadas visuais do reflexo (render-ascii.md §7).
 const LAYER_MUNDO := 1
 const LAYER_LUZ_DESCONHECIDA := 2
@@ -40,6 +42,8 @@ const MaterialSet := preload("res://render/ascii/ascii_material_set.gd")
 var world_vp: SubViewport
 var id_vp: SubViewport
 var refl_vp: SubViewport
+var xray_vp: SubViewport
+var cam_xray: Camera3D
 var state_vp: SubViewport
 var copy_vp: SubViewport
 var cam: Camera3D
@@ -68,7 +72,7 @@ func _ready() -> void:
 	# cor: tudo menos o passe de ID e o que só existe no reflexo
 	world_vp = _make_vp(false)
 	world_vp.msaa_3d = msaa
-	cam = _make_cam(world_vp, _mask_all_except([ID_LAYER, LAYER_SO_REFLEXO]))
+	cam = _make_cam(world_vp, _mask_all_except([ID_LAYER, XRAY_LAYER, LAYER_SO_REFLEXO]))
 
 	# ID de material + profundidade
 	id_vp = _make_vp(true)
@@ -79,9 +83,14 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	cam_id.environment = env
 
+	# raio-x: só os personagens, para desenhá-los quando algo os cobre
+	xray_vp = _make_vp(true)
+	cam_xray = _make_cam(xray_vp, 1 << (XRAY_LAYER - 1))
+	cam_xray.environment = env
+
 	# reflexo planar: câmera espelhada no plano da água
 	refl_vp = _make_vp(false)
-	cam_refl = _make_cam(refl_vp, _mask_all_except([ID_LAYER, LAYER_LUZ_DESCONHECIDA, LAYER_SEM_REFLEXO]))
+	cam_refl = _make_cam(refl_vp, _mask_all_except([ID_LAYER, XRAY_LAYER, LAYER_LUZ_DESCONHECIDA, LAYER_SEM_REFLEXO]))
 
 	# histerese: state_vp lê copy_vp (o estado do quadro anterior). copy_vp é
 	# filha de state_vp, então é desenhada antes dela em todo quadro.
@@ -261,6 +270,7 @@ func _resize() -> void:
 	var s := get_viewport().get_visible_rect().size
 	world_vp.size = Vector2i(s * color_scale)
 	id_vp.size = Vector2i(s * color_scale * id_scale)
+	xray_vp.size = id_vp.size
 	refl_vp.size = Vector2i(s * color_scale * refl_scale)
 	var grid := (s / cell_px).ceil()
 	state_vp.size = Vector2i(grid)
@@ -272,6 +282,7 @@ func _resize() -> void:
 		m.set_shader_parameter("world_tex", world_vp.get_texture())
 		m.set_shader_parameter("id_tex", id_vp.get_texture())
 		m.set_shader_parameter("refl_tex", refl_vp.get_texture())
+	mat.set_shader_parameter("xray_tex", xray_vp.get_texture())
 	if rig:
 		rig.screen_px = s
 		rig.cell_px = cell_px
@@ -301,20 +312,44 @@ func _make_id_twins(node: Node, inherited: int) -> void:
 		twin.material_override = _id_mat
 		src.add_child(twin)
 		twin.set_instance_shader_parameter("material_id", m)
+		# personagens ganham um segundo gêmeo na camada do raio-x
+		if materials.get_def(m).halo and src is MeshInstance3D:
+			var xr := MeshInstance3D.new()
+			xr.mesh = (src as MeshInstance3D).mesh
+			xr.set_meta("ascii_twin", true)
+			xr.layers = 1 << (XRAY_LAYER - 1)
+			xr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			xr.material_override = _id_mat
+			src.add_child(xr)
+			xr.set_instance_shader_parameter("material_id", m)
 		if src.has_meta("ascii_sway"):
 			twin.set_instance_shader_parameter("sway_amount", float(src.get_meta("ascii_sway")))
 	for child in node.get_children():
 		if not child.has_meta("ascii_twin"):
 			_make_id_twins(child, m)
 
+## Troca o material ASCII de um nó em tempo de jogo (ex.: baú aberto deixa de
+## ser "interativo"): atualiza o metadado e os gêmeos de ID abaixo dele.
+static func set_ascii_material(node: Node, id: int) -> void:
+	node.set_meta("ascii_material", id)
+	_retint_twins(node, id)
+
+static func _retint_twins(node: Node, id: int) -> void:
+	for c in node.get_children():
+		if c.has_meta("ascii_twin"):
+			(c as GeometryInstance3D).set_instance_shader_parameter("material_id", id)
+		elif not c.has_meta("ascii_material"):
+			_retint_twins(c, id)
+
 func _process(delta: float) -> void:
 	if rig:
-		for c in [cam, cam_id, cam_refl]:
+		for c in [cam, cam_id, cam_refl, cam_xray]:
 			c.size = rig.size
 			c.near = rig.near
 			c.far = rig.far
 		cam.global_transform = rig.global_transform
 		cam_id.global_transform = rig.global_transform
+		cam_xray.global_transform = rig.global_transform
 		cam_refl.global_transform = _mirrored(rig.global_transform)
 		# passo da câmera em células: a histerese lê o estado anterior deslocado
 		var cc: Vector2i = rig.cell_coord
@@ -385,15 +420,22 @@ func _update_lights() -> void:
 func _update_halo_boxes() -> void:
 	var boxes := PackedVector4Array()
 	var vs := Vector2(world_vp.size)
-	for n in get_tree().get_nodes_in_group("ascii_halo"):
-		if boxes.size() >= 4:
+	var r := Vector2(halo_radius / (rig.size * vs.x / vs.y), halo_radius / rig.size) if rig else Vector2(0.1, 0.1)
+	# o jogador primeiro; depois o que estiver na tela, até 8
+	var nodes := get_tree().get_nodes_in_group("ascii_halo")
+	nodes.sort_custom(func(a, b): return a.is_in_group("jogador") and not b.is_in_group("jogador"))
+	for n in nodes:
+		if boxes.size() >= 8:
 			break
 		var p: Vector3 = (n as Node3D).global_position
+		if cam.is_position_behind(p):
+			continue
 		var c := cam.unproject_position(p) / vs
-		var r := Vector2(halo_radius / (rig.size * vs.x / vs.y), halo_radius / rig.size) if rig else Vector2(0.1, 0.1)
+		if c.x < -r.x or c.y < -r.y or c.x > 1.0 + r.x or c.y > 1.0 + r.y:
+			continue
 		boxes.append(Vector4(c.x - r.x, c.y - r.y, c.x + r.x, c.y + r.y))
 	var count := boxes.size()
-	while boxes.size() < 4:
+	while boxes.size() < 8:
 		boxes.append(Vector4(-1, -1, -1, -1))
 	mat.set_shader_parameter("halo_boxes", boxes)
 	mat.set_shader_parameter("halo_count", count)

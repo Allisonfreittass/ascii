@@ -75,6 +75,12 @@ A tabela vive em `jogo/render/ascii/materials.tres` (um `AsciiMaterialDef` por I
 | 13 | cachoeira | **passagem** | — | — | riscos caindo desenhados no shader da queda |
 | 14 | insígnia | grade | 0,5 | ` .:+#@` | cruz vermelha de Aren; valor mínimo 0,75 |
 | 15 | armadura | grade | 0,5 | ` =+x%#@` | placa escura: glifo denso, cor escura |
+| 16 | interativo | grade | 0,5 | ` .:=+#@` | baú fechado: dourado, com halo; a mesma cor para tudo que se pode usar |
+| 17 | brasa | grade | 0,5 | ` .,:*` | fogueira do abrigo |
+
+**Codificação:** até 24 IDs. O passe de ID escreve `id / 32` (a viewport é float16), e o estado por célula guarda `material*80 + nível*5 + aresta`, que é exato em float16 até 2048.
+
+**Raio-x:** os personagens (materiais com halo) ganham um segundo gêmeo na camada 19, renderizado sem mais nada (`xray_vp`). Onde o pixel visível não é personagem, mas o raio-x é, o filtro desenha a silhueta apagada, com contorno claro (`xray_strength`). Halo, brilho e raio-x são testados só dentro de até 8 retângulos de tela em volta dos nós do grupo `ascii_halo` (o jogador primeiro, depois o que está na tela).
 
 **Contorno do personagem:** nos materiais com halo, a aresta é só a da silhueta (vizinho que não é personagem, nos quatro lados) e é desenhada clara. Arestas internas (placa × sobreveste) viravam ruído em células de 4 px. Aren também tem uma luz de recorte própria (`LuzPersonagem`, camada visual 5, que só ilumina o personagem): com a lua atrás da cidade, a frente dele ficava na sombra e a silhueta apagava.
 

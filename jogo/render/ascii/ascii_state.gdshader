@@ -32,5 +32,5 @@ void fragment() {
 		}
 	}
 	int e = edge_code(cuv, cell_uv, m);
-	COLOR = vec4(float(m) * 16.0 + k + float(e) / 8.0, c);
+	COLOR = vec4(float(m) * 80.0 + k * 5.0 + float(e), c);
 }

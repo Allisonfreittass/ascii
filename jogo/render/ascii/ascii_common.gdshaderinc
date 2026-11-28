@@ -19,18 +19,18 @@ uniform vec2 cell_px = vec2(8.0, 14.0);
 // mat_tint = (cor do material, força)
 // mat_col  = (ganho, força da paleta, reflexivo, -)
 // mat_glow = (cor do brilho, -)
-uniform vec4 mat_ms[16];
-uniform vec4 mat_expo[16];
-uniform vec4 mat_tint[16];
-uniform vec4 mat_col[16];
-uniform vec4 mat_glow[16];
+uniform vec4 mat_ms[24];
+uniform vec4 mat_expo[24];
+uniform vec4 mat_tint[24];
+uniform vec4 mat_col[24];
+uniform vec4 mat_glow[24];
 
 const int MODE_GRADE = 0;
 const int MODE_PASSAGEM = 1;
 const int MODE_VAZIO = 2;
 const float LEVELS = 16.0;
 
-int mat_at(vec2 uv) { return clamp(int(round(texture(id_tex, uv).r * 255.0 / 16.0)), 0, 15); }
+int mat_at(vec2 uv) { return clamp(int(round(texture(id_tex, uv).r * 32.0)), 0, 23); }
 float depth_at(vec2 uv) { return texture(id_tex, uv).g; }
 float lum(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -107,8 +107,8 @@ int edge_code(vec2 cuv, vec2 cell_uv, int m) {
 	return ang < 67.5 ? 3 : 4;
 }
 
-// Estado por célula (ascii_state): R = material*16 + nível + aresta/8, GBA = cor média.
-// Inteiros e múltiplos de 1/8 são exatos em float16 até 2048.
-int state_mat(vec4 s) { return int(floor(s.r / 16.0)); }
-float state_level(vec4 s) { return floor(s.r - floor(s.r / 16.0) * 16.0); }
-int state_edge(vec4 s) { return int(round(fract(s.r) * 8.0)); }
+// Estado por célula (ascii_state): R = material*80 + nível*5 + aresta, GBA = cor média.
+// Inteiros são exatos em float16 até 2048 (23*80 + 15*5 + 4 = 1919).
+int state_mat(vec4 s) { return int(floor((s.r + 0.5) / 80.0)); }
+float state_level(vec4 s) { return floor((s.r - float(state_mat(s)) * 80.0 + 0.5) / 5.0); }
+int state_edge(vec4 s) { return int(round(s.r - float(state_mat(s)) * 80.0 - state_level(s) * 5.0)); }

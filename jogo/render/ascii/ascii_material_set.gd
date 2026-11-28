@@ -2,7 +2,7 @@
 ## (índice = ID, ver tecnico/render-ascii.md §4) e uma paleta por região.
 extends Resource
 
-const MAX_MATERIALS := 16
+const MAX_MATERIALS := 24
 
 ## Índice = ID de material. Entradas vazias usam o material 2 (pedra).
 @export var materials: Array[Resource] = []

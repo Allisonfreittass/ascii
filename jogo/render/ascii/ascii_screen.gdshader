@@ -8,6 +8,9 @@ uniform sampler2D glyph_atlas : filter_linear, repeat_disable;
 uniform sampler2D ramp_lut : filter_nearest, repeat_disable;
 uniform sampler2D palette_lut : filter_linear, repeat_disable;
 uniform sampler2D state_tex : filter_nearest, repeat_disable;
+// raio-x: material dos personagens sem nada na frente (ascii_view.gd)
+uniform sampler2D xray_tex : filter_nearest, repeat_disable;
+uniform float xray_strength = 0.5;
 uniform vec2 atlas_grid = vec2(16.0, 2.0);
 uniform vec2 grid = vec2(160.0, 52.0);
 
@@ -29,7 +32,7 @@ uniform float glow_px = 14.0;
 uniform float glow_strength = 0.22;
 // retângulos (uv) em volta dos personagens: halo e brilho só são testados ali
 uniform int halo_count = 0;
-uniform vec4 halo_boxes[4];
+uniform vec4 halo_boxes[8];
 uniform float small_ink = 2.6;
 
 // luzes habitadas: célula na tela, um único caractere âmbar com anel vazio
@@ -87,7 +90,7 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	bool in_halo = false;
 	bool near_char = false;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 8; i++) {
 		if (i >= halo_count) break;
 		vec4 b = halo_boxes[i];
 		near_char = near_char || (uv.x >= b.x && uv.y >= b.y && uv.x <= b.z && uv.y <= b.w);
@@ -105,11 +108,31 @@ void fragment() {
 	if (is_char) glow *= 0.4;
 	else if (in_halo) mode = MODE_VAZIO;
 
+	// raio-x: personagem coberto (árvore, estandarte, muralha) aparece apagado
+	// por cima do que o cobre, com o contorno claro
+	int mx = clamp(int(round(texture(xray_tex, uv).r * 32.0)), 0, 23);
+	bool xray = !is_char && near_char && mat_ms[mx].w > 0.5 && mode != MODE_VAZIO;
+
 	vec3 outc = background;
 	float v = 0.0;
 	float a = 0.0;
 
-	if (dither_mode && mode != MODE_VAZIO) {
+	if (xray) {
+		vec2 cs = cell_px * mat_ms[mx].y;
+		vec2 cellf = floor(px / cs);
+		vec2 cuv = (cellf + 0.5) * cs / screen_px;
+		vec2 o = cs / screen_px;
+		// contorno: célula na borda da silhueta do raio-x
+		bool rim = false;
+		vec2 nb[4] = { vec2(o.x, 0.0), vec2(-o.x, 0.0), vec2(0.0, o.y), vec2(0.0, -o.y) };
+		for (int k = 0; k < 4; k++)
+			rim = rim || mat_ms[clamp(int(round(texture(xray_tex, cuv + nb[k]).r * 32.0)), 0, 23)].w < 0.5;
+		v = rim ? 0.9 : 0.45;
+		int idx = int(round(texelFetch(ramp_lut, ivec2(int(v * LEVELS), mx), 0).r * 255.0));
+		a = clamp(glyph(idx, fract(px / cs)) * small_ink, 0.0, 1.0);
+		outc = background + mat_tint[mx].rgb * xray_strength * (rim ? 1.4 : 1.0) * a;
+		glow = vec3(0.0);
+	} else if (dither_mode && mode != MODE_VAZIO) {
 		// comparação com estilo pixelado: blocos de dither_px com limiar Bayer
 		vec2 db = floor(px / dither_px);
 		vec2 duv = (db + 0.5) * dither_px / screen_px;

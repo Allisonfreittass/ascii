@@ -25,11 +25,16 @@ const TRAIL_RES := 6.0
 @export var clear_target: Node3D
 @export var seed := 11
 
-const COLORS := [
+const DEFAULT_COLORS := [
 	Color(0.20, 0.55, 0.50), Color(0.25, 0.62, 0.42), Color(0.45, 0.62, 0.32),
 	Color(0.18, 0.46, 0.58), Color(0.30, 0.66, 0.58),
 ]
 
+## Cores das lâminas (vazio = verdes-azulados padrão).
+@export var colors: Array[Color] = []
+## Se este campo grava o mapa de pisoteio (só o campo principal; os outros
+## leem o mesmo mapa global).
+@export var trample := true
 ## Fração de lâminas com flor (ponto branco maior na ponta).
 @export var flower_ratio := 0.035
 
@@ -40,7 +45,9 @@ var _trail_vp: SubViewport
 var _trail_mat: ShaderMaterial
 
 func _ready() -> void:
-	_setup_trail()
+	if trample:
+		_setup_trail()
+	var palette: Array = colors if not colors.is_empty() else DEFAULT_COLORS
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var mesh := _blade_mesh()
@@ -69,7 +76,7 @@ func _ready() -> void:
 					c = FLOWER * rng.randf_range(0.75, 1.0)
 					c.a = 1.3  # ponto maior
 				else:
-					c = COLORS[rng.randi() % COLORS.size()] * rng.randf_range(0.45, 1.0)
+					c = palette[rng.randi() % palette.size()] * rng.randf_range(0.45, 1.0)
 					c.a = 1.0
 				cols.append(c)
 			var mm := MultiMesh.new()
@@ -98,6 +105,8 @@ func _excluded(p: Vector2) -> bool:
 	return false
 
 func _process(delta: float) -> void:
+	if not trample:
+		return
 	_trail_mat.set_shader_parameter("recover", pow(0.5, delta / trail_half_life))
 	if clear_target:
 		var p := clear_target.global_position

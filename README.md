@@ -14,6 +14,7 @@ RPG de exploração com combate difícil e estética de ASCII generativo. Um car
 - [`tecnico/estado-narrativo.md`](tecnico/estado-narrativo.md): flags, tendências, diálogo em Ink e o cálculo dos finais.
 - [`tecnico/cartografia.md`](tecnico/cartografia.md): o mapa que Aren desenha.
 - [`tecnico/combate.md`](tecnico/combate.md): combate, telemetria e chefes.
+- [`tecnico/nivel-ponte-arken.md`](tecnico/nivel-ponte-arken.md): grafo, ritmo, arena de Garran, baús, itens e HUD da Ponte de Arken.
 
 ### Produção
 - [`producao/fatia-vertical.md`](producao/fatia-vertical.md): escopo, marcos e critérios de pronto da primeira versão jogável (prólogo, capítulo 1 e o Porta-Estandarte).
