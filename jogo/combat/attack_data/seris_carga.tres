@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"seris_carga"
+antecipacao = 0.0
+ativa = 0.2
+recuperacao = 0.2
+dano = 20
+dano_equilibrio = 40
+custo_estamina = 0
+aviso = true
+alcance = 1.2
+tamanho = Vector3(1.6, 1.4, 1.5)
+avanco = 0.0
+empurrao = 6.0
+quebra_defesa = false
+punicao_se_errar = 0.0
+pose = &"corte"

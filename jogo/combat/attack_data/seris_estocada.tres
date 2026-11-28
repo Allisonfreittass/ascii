@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"seris_estocada"
+antecipacao = 0.5
+ativa = 0.12
+recuperacao = 0.45
+dano = 15
+dano_equilibrio = 14
+custo_estamina = 0
+aviso = true
+alcance = 1.6
+tamanho = Vector3(1.6, 1.4, 1.5)
+avanco = 0.7
+empurrao = 2.5
+quebra_defesa = false
+punicao_se_errar = 0.0
+pose = &"estocada"

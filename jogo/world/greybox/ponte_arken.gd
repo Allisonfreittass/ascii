@@ -2191,6 +2191,83 @@ func _shot_harness() -> void:
 			for xx in range(maxi(px.x - 12, 0), mini(px.x + 13, img.get_width())):
 				v = maxf(v, img.get_pixel(xx, yy).r)
 		print("RASTRO %s  janela em %s cobre Aren (%s), pisoteio sob ele %.2f" % ["OK    " if r.has_point(q) and v > 0.2 else "FALHA ", r.position.round(), r.has_point(q), v])
+	if "--seris-test" in args:
+		# Chefe 2: começa ao entrar no cais depois da barricada; interrompe o
+		# golpe pesado com uma carga; e cada uma das quatro resoluções
+		var fight: Node = find_child("LutaSeris", true, false)
+		var res6 := []
+		NarrativeState.set_flag("cap4.resposta", "sei")
+		aren.rig.combatant.invulneravel = true
+		var dbx: Node = find_child("Dialogo", true, false)
+		var finish := func() -> void:
+			# leva a conversa até o fim, como o jogador (primeira opção)
+			for i in 120:
+				if not InkBridge.active:
+					break
+				if dbx._cur.get("type", "") == "choices":
+					dbx._pick(0)
+				else:
+					dbx._advance()
+				await get_tree().process_frame
+		var enter := func() -> void:
+			aren.revive(Vector3(440.0, 1.2, -17.0))
+			await get_tree().create_timer(1.2).timeout
+		await enter.call()
+		res6.append(["a luta começa ao entrar no cais", fight.state == "luta" and is_instance_valid(fight.seris), fight.state])
+		await get_tree().create_timer(3.2).timeout
+		res6.append(["toca a faixa de Seris", Sound.track_now == "seris" or not Sound.has_tracks(), Sound.track_now])
+		# interrupção: Aren começa o golpe pesado perto dela
+		fight.seris.global_position = aren.global_position + Vector3(2.5, 0, 0)
+		var c0: int = fight.stats.interrupcoes
+		aren._drawn = true
+		aren.model.put_sword(true)
+		aren.attack(&"aren_pesado")
+		await get_tree().create_timer(1.2).timeout
+		res6.append(["golpe pesado perto dela vira carga caindo", fight.stats.interrupcoes > c0, "%d cargas" % fight.stats.cargas])
+		# (a) proteger: fica junto dos moradores presos
+		aren.revive(Vector3(fight.TRAPPED.x, 1.2, fight.TRAPPED.y + 0.4))
+		await get_tree().create_timer(8.0).timeout
+		res6.append(["proteger os moradores resolve", str(NarrativeState.get_flag("cap4.seris", "")) == "protegeu", str(NarrativeState.get_flag("cap4.seris", ""))])
+		await get_tree().create_timer(1.5).timeout
+		res6.append(["a cena do depois começa", InkBridge.active and InkBridge.current == "cap4_depois", InkBridge.current])
+		await finish.call()
+		fight.skip_scene = true
+		# (b) correntes: E nos três postes
+		fight.reset_for_test()
+		await enter.call()
+		for i in 3:
+			var q: Vector2 = fight.POSTS[i]
+			aren.revive(Vector3(q.x, 1.2, q.y - 0.9))
+			await get_tree().create_timer(0.5).timeout
+			Input.action_press("interagir")
+			await get_tree().create_timer(0.15).timeout
+			Input.action_release("interagir")
+			await get_tree().create_timer(0.2).timeout
+		res6.append(["soltar as três correntes resolve", str(NarrativeState.get_flag("cap4.seris", "")) == "correntes", str(NarrativeState.get_flag("cap4.seris", ""))])
+		await get_tree().create_timer(1.5).timeout
+		await finish.call()
+		# (c) recuar: ela pede distância; Aren se afasta sem atacar
+		fight.reset_for_test()
+		await enter.call()
+		fight.seris.rig.combatant.health_changed.emit(0.5)
+		aren.revive(Vector3(fight.seris.global_position.x - 14.0, 1.2, -17.0))
+		await get_tree().create_timer(0.5).timeout
+		res6.append(["recuar quando ela pede distância resolve", str(NarrativeState.get_flag("cap4.seris", "")) == "recuou", str(NarrativeState.get_flag("cap4.seris", ""))])
+		await get_tree().create_timer(1.5).timeout
+		await finish.call()
+		# (d) derrotar: ela se senta, não morre
+		fight.reset_for_test()
+		await enter.call()
+		fight.seris.rig.combatant.health_changed.emit(0.1)
+		await get_tree().create_timer(0.5).timeout
+		res6.append(["derrotada, ela se senta (não morre)", str(NarrativeState.get_flag("cap4.seris", "")) == "derrotou" and not fight.seris.is_dead(), str(NarrativeState.get_flag("cap4.seris", ""))])
+		await get_tree().create_timer(4.0).timeout
+		res6.append(["a música volta à ambientação", Sound.track_now == "ambiente" or not Sound.has_tracks(), Sound.track_now])
+		var ok6 := 0
+		for r6 in res6:
+			print("SERIS %s  %s  %s" % ["OK    " if r6[1] else "FALHA ", r6[0], r6[2]])
+			ok6 += 1 if r6[1] else 0
+		print("SERIS resultado: %d ok, %d falhas" % [ok6, res6.size() - ok6])
 	if "--porto-test" in args:
 		# Porto Velho (Cap. 4, 1ª etapa): passagem do rio, mapa, lugares,
 		# cena da barricada, Seris e Tovan, e a passagem alagada que devolve

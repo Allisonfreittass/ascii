@@ -180,6 +180,8 @@ func _spawn_npcs(root: Node3D, key: Vector2i) -> void:
 				{"material": 24, "elmo": "nenhum", "cruz": false, "carta": false, "escudo_costas": false, "capa": false, "ombreiras": false,
 				"cores": {"WHITE": Color(0.42, 0.36, 0.28), "MAIL": Color(0.4, 0.37, 0.33), "PLATE": Color(0.28, 0.22, 0.16)}})
 	for n in LumenCity.npcs() + PortoVelho.npcs():
+		if n.nome == "Seris" and str(NarrativeState.get_flag("cap4.seris", "")) != "":
+			continue   # depois do confronto, Seris não volta para a barricada
 		if r.has_point(n.p):
 			var q: Vector2 = n.p
 			_npc(root, n.nome, Vector3(q.x, 1.2, q.y), n.rot, n.knot, n.prompt, n.look)
@@ -237,7 +239,14 @@ func _npc(root: Node3D, nm: String, pos: Vector3, rot: float, knot: String, prom
 	return s
 
 ## A guarda abre o portão quando a conversa termina ("Ela abre caminho.").
+## A luta com Seris (Chefe 2) fica num nó próprio, fora dos chunks.
+var seris_fight: Node3D
+
 func _ready() -> void:
+	seris_fight = Node3D.new()
+	seris_fight.set_script(load("res://actors/bosses/seris/fight.gd"))
+	seris_fight.name = "LutaSeris"
+	add_child(seris_fight)
 	Events.dialogue_ended.connect(func(k):
 		if k == "cap3_guarda" and _npcs.has("Guarda") and is_instance_valid(_npcs["Guarda"]):
 			var g: Node = _npcs["Guarda"].get_meta("portao")
