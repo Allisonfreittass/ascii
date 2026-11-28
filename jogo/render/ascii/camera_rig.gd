@@ -25,6 +25,7 @@ var cell_coord := Vector2i.ZERO
 var _smooth := Vector3.ZERO
 
 func _ready() -> void:
+	add_to_group("camera_rig")
 	if target:
 		_smooth = target.global_position
 	_place(0.0)

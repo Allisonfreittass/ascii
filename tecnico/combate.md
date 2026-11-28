@@ -82,3 +82,68 @@ O Homem que Voltou lê esses valores ao começar e monta seus pesos de comportam
 - Garran com as duas fases e a mecânica do estandarte.
 - Telemetria gravando e visível no painel de depuração.
 - Um teste cego com 3 pessoas: todas conseguem dizer, sem ajuda, quando Garran está vulnerável.
+
+## 7. Implementação (M5 e M6)
+
+### Peças
+
+| Arquivo | O que faz |
+|---|---|
+| `jogo/combat/attack_data.gd` + `attack_data/*.tres` | `AttackData` desta especificação, mais `alcance`, `tamanho` (hitbox), `avanco`, `empurrao`, `quebra_defesa`, `punicao_se_errar`, `pose` e `combo_next` |
+| `jogo/combat/combat_rig.gd` | Gera um `AnimationPlayer` por lutador, com uma animação por `AttackData`. Trilhas: `.:atk_phase` (0→1 antecipação, 1→2 ativa, 2→3 recuperação), **`Hitbox:active`** (liga e desliga a hitbox: por trilha de animação, nunca por temporizador) e o método `_attack_finished`. A esquiva é uma animação igual, com a trilha `Combatant:invulneravel` |
+| `jogo/combat/combatant.gd` | Vida, estamina (recupera só depois de 0,6 s sem agir), equilíbrio, defesa (perfeita nos primeiros 0,15 s: sem dano e devolve estamina) e "vulnerável" (dano ×1,5 e equilíbrio ×2) |
+| `jogo/combat/hitbox.gd` | Área ligada pela trilha; acerta cada corpo uma vez por golpe |
+| `jogo/combat/attack_poses.gd` | Poses procedurais: preparação e impacto por golpe, com passar do ponto e segurar no impacto, mais poses mantidas (defesa, cura, golpeado, atordoado, abaixado, morto) |
+| `jogo/actors/aren/aren.gd` | O mesmo lutador serve a Aren e aos inimigos (cérebro em vez de teclado): estados, ações, mira suave, combo, reação a golpes, faíscas e rastro da espada |
+| `jogo/actors/enemies/desertor/brain.gd` | Desertor (§3) |
+| `jogo/actors/bosses/garran/brain.gd` | Garran (§5) |
+| `jogo/core/telemetry.gd` | Autoload `Telemetry` (§4); painel no F10 |
+| `jogo/core/narrative_state.gd` | Flags (`cap1.garran_fim`) e registros (aba do inventário) até o M3 |
+
+### Controles
+
+J ou clique: golpe leve (apertando de novo no fim, o combo corte → corte de volta → estocada) · K ou botão direito: golpe pesado · L ou Ctrl (segurar): defender · Espaço: esquivar (cancela a recuperação de um golpe pagando o dobro) · Q: curar (bandagem; sem ela, pão duro).
+
+### Números de partida
+
+| | Antecipação | Ativa | Recuperação | Dano | Equilíbrio | Estamina |
+|---|---|---|---|---|---|---|
+| Aren, leve 1 / 2 / 3 | 0,20 / 0,16 / 0,28 | 0,12 / 0,12 / 0,14 | 0,34 / 0,32 / 0,50 | 14 / 14 / 22 | 12 / 12 / 28 | 16 / 16 / 20 |
+| Aren, pesado | 0,55 | 0,15 | 0,55 | 34 | 45 | 32 |
+| Desertor: corte, estocada, chute | 0,55 / 0,70 / 0,45 | | | 16 / 20 / 6 | 15 / 18 / 60 | — |
+| Garran: corte, investida, golpe de cima, varredura | 0,9 / 1,1 / 1,4 / 1,6 | | | 28 / 22 / 45 / 30 | | — |
+
+Aren: 100 de vida e de estamina (+15% com a correia), esquiva de 22 de estamina com invulnerabilidade de 0,06 a 0,36 s. Desertor: 80 de vida, 35 de equilíbrio. Garran: 650 de vida, 140 de equilíbrio (não recua com golpe comum).
+
+### Desertor
+
+Máquina de estados com pesos: aproxima, rodeia, golpeia e às vezes defende. Dois desertores revezam a "vez de atacar"; o outro rodeia a uma distância segura. Memória das 6 últimas ações do jogador; com 3 iguais seguidas:
+
+- golpe leve → defende e responde com estocada;
+- golpe pesado → interrompe a antecipação com um chute;
+- esquiva para o mesmo lado → espera e estoca onde Aren vai cair;
+- defesa → chute que quebra a guarda.
+
+Silhueta clara na antecipação (material 19) e `!` piscando na célula de onde o golpe sai. Ao morrer, deixa moedas e às vezes pão.
+
+### Garran
+
+- Introdução com as falas do roteiro (legendas até o Ink do M3) ao entrar na arena.
+- Escolhe o golpe pela distância; controla o espaço avançando devagar.
+- Estandarte com 70%, 45% e 20% de vida. Ele larga o que está fazendo e vai buscá-lo; se Aren estiver no caminho, investe. Fica 2,5 s abaixado e vulnerável. Na segunda queda, arranca o mastro (fase 2, varredura). Na terceira, os nomes caem e ficam no chão, em caracteres, na camada nítida.
+- Golpe de cima que erra: 1,2 s de punição. Investida perto da mureta derruba o equilíbrio.
+- **Golpe final:** câmera lenta (20%), clarão, faíscas, a câmera se aproxima entre os dois (8 → 4,5 m), faixas de cinema e a HUD some. Ele ajoelha, o estandarte desce devagar ao lado dele, vêm as falas finais e `Events.boss_resolved` abre a grade. `cap1.garran_fim` = `morreu` se o último golpe foi pesado, `sucumbiu` nos outros casos.
+
+### Morte e descanso
+
+Aren morto volta à fogueira do abrigo depois de ~3 s. Descansar na fogueira (E) cura, reabastece as bandagens até 3 e reinicia os desertores e Garran (se ainda não resolvido).
+
+### Verificação
+
+```
+godot --path jogo -- --shot=/tmp/c.png --combat-test
+```
+
+Confere 11 regras na cena real: gasto e recuperação da estamina, defesa perfeita e comum, chute que quebra a defesa, invulnerabilidade da esquiva, quebra de equilíbrio, hitbox pela trilha, desertor percebendo repetição, estandarte caindo com 70% e Garran vulnerável. Resultado atual: 11 ok, 0 falhas.
+
+**Ainda falta (§6):** sons de golpe; animações por esqueleto (as poses são procedurais); o teste cego com 3 pessoas.

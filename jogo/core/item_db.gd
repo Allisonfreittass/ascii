@@ -30,6 +30,21 @@ const ITEMS := {
 		"descricao": "Endereçada a um soldado morto há nove anos. Alguém ainda espera por ela.",
 		"icone": [" _______ ", "|\\  x  /|", "| \\___/ |", "|___?___|"],
 	},
+	"pao_duro": {
+		"nome": "Pão duro",
+		"glifo": "o",
+		"tipo": Tipo.SUPRIMENTO,
+		"descricao": "Pão de campanha, duro como pedra. Cura pouco, mas cura.",
+		"icone": ["  ____  ", " /....\\ ", "(......)", " \\____/ "],
+		"cura": 1,
+	},
+	"moedas": {
+		"nome": "Moedas cunhadas",
+		"glifo": "$",
+		"tipo": Tipo.HISTORIA,
+		"descricao": "Moedas da cruzada, com o rosto de um rei que morreu. Os desertores ainda as guardam.",
+		"icone": ["  ___  ", " /(o)\\ ", " \\___/ "],
+	},
 	"bandagens": {
 		"glifo": "+",
 		"nome": "Bandagens",
@@ -55,6 +70,44 @@ const ITEMS := {
 		"bonus": {"dano": 0.1},
 	},
 }
+
+## Equipamento de Aren (o que ele veste; aba por peça no inventário).
+## material: "chip" da referência (glifos + nome do material).
+const EQUIP := [
+	{"slot": "Arma", "nome": "Espada desgastada", "glifo": "/", "material": "@%. Aço gasto", "defesa": 0,
+		"descricao": "A lâmina da cruzada. Treze anos de uso: o fio volta com pedra de amolar, a guarda não.",
+		"icone": ["   o   ", "  =|=  ", "   |   ", "   |   ", "   |   ", "   V   "]},
+	{"slot": "Elmo", "nome": "Elmo fechado", "glifo": "^", "material": "#%: Ferro", "defesa": 6,
+		"descricao": "Elmo pontudo de ferro com fenda e respiro. A cruz do topo foi refeita com arame.",
+		"icone": ["   +   ", "  /^\\  ", " |---| ", " |=-=| ", " |___| "]},
+	{"slot": "Ombros", "nome": "Ombreiras de placa", "glifo": "*", "material": "#%: Ferro", "defesa": 4,
+		"descricao": "Duas lâminas sobrepostas em cada ombro. Uma é de outro homem.",
+		"icone": [" __   __ ", "(  ) (  )", " ~~   ~~ "]},
+	{"slot": "Peito", "nome": "Cota e sobreveste", "glifo": "+", "material": "&o, Malha", "defesa": 10,
+		"descricao": "Cota de malha sob a sobreveste branca da ordem, com a cruz vermelha costurada à mão.",
+		"icone": [" _____ ", "|  +  |", "| -+- |", "|  +  |", " \\___/ "]},
+	{"slot": "Manoplas", "nome": "Manoplas de placa", "glifo": "z", "material": "#%: Ferro", "defesa": 3,
+		"descricao": "Os dedos rangem. A esquerda segura a carta há semanas.",
+		"icone": [" ___ ", "|||||", "\\___/"]},
+	{"slot": "Pernas", "nome": "Grevas", "glifo": "~", "material": "#%: Ferro", "defesa": 5,
+		"descricao": "Grevas e joelheiras de placa sobre calças de malha.",
+		"icone": [" | | ", " o o ", " | | ", " | | "]},
+	{"slot": "Botas", "nome": "Sapatos de placa", "glifo": ">", "material": "=-. Couro", "defesa": 2,
+		"descricao": "Couro por dentro, placa por cima. Pesados na lama.",
+		"icone": ["  |  |  ", " _|  |_ ", "(__)(__)"]},
+	{"slot": "Capa", "nome": "Capa vermelha", "glifo": "§", "material": "$s. Lã tingida", "defesa": 1,
+		"descricao": "Lã tingida de vermelho, desbotada pelo sol de outras terras.",
+		"icone": [" _____ ", "/     \\", "|     |", "|_/\\_|"]},
+	{"slot": "Escudo", "nome": "Escudo em amêndoa", "glifo": "°", "material": "Oo. Carvalho", "defesa": 6,
+		"descricao": "Carvalho e couro, cruz pintada. Vai nas costas enquanto ele carrega a carta.",
+		"icone": [" _____ ", "|  +  |", "| -+- |", " \\ + / ", "  \\_/  "]},
+]
+
+static func defesa_total() -> int:
+	var t := 0
+	for e in EQUIP:
+		t += int(e.defesa)
+	return t
 
 static func get_item(id: String) -> Dictionary:
 	return ITEMS.get(id, {})

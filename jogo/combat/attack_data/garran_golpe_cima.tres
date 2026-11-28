@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"garran_golpe_cima"
+antecipacao = 1.4
+ativa = 0.18
+recuperacao = 1.0
+dano = 45
+dano_equilibrio = 60
+custo_estamina = 0
+aviso = true
+alcance = 1.9
+tamanho = Vector3(1.5, 2.0, 2.4)
+avanco = 0.4
+empurrao = 3.0
+quebra_defesa = false
+punicao_se_errar = 1.2
+pose = &"pesado"

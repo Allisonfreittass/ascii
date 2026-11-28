@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"garran_corte"
+antecipacao = 0.9
+ativa = 0.2
+recuperacao = 0.7
+dano = 28
+dano_equilibrio = 30
+custo_estamina = 0
+aviso = true
+alcance = 1.9
+tamanho = Vector3(7.0, 1.8, 2.6)
+avanco = 0.5
+empurrao = 3.0
+quebra_defesa = false
+punicao_se_errar = 0.0
+pose = &"corte_largo"

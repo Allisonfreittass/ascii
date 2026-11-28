@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"garran_investida"
+antecipacao = 1.1
+ativa = 0.45
+recuperacao = 0.8
+dano = 22
+dano_equilibrio = 45
+custo_estamina = 0
+aviso = true
+alcance = 1.0
+tamanho = Vector3(1.8, 1.8, 1.6)
+avanco = 5.5
+empurrao = 9.0
+quebra_defesa = false
+punicao_se_errar = 0.0
+pose = &"investida"

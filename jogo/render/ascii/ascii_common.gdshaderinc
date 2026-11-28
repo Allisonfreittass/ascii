@@ -7,6 +7,8 @@ uniform sampler2D refl_tex : filter_linear, repeat_disable;
 uniform float refl_strength = 0.45;
 // ondulação horizontal do reflexo, em pixels
 uniform float refl_wobble = 3.0;
+// metros de altura do plano refletor → uv (ascii_view.gd); mat_col.w = altura - rio
+uniform float refl_k = 0.186;
 // posição da câmera em células (inteira): ancora ruído e ondulação no mundo (§6.3)
 uniform vec2 cam_cell = vec2(0.0);
 
@@ -42,7 +44,7 @@ vec3 scene_color(vec2 uv, int m) {
 	if (mat_col[m].z > 0.5) {
 		// ondulação do reflexo, presa à linha do mundo (cam_cell) e não à tela
 		float wy = uv.y * screen_px.y / cell_px.y - cam_cell.y;
-		vec2 ruv = vec2(1.0 - uv.x + sin(wy * 0.9 + TIME * 1.6) * refl_wobble / screen_px.x, uv.y);
+		vec2 ruv = vec2(1.0 - uv.x + sin(wy * 0.9 + TIME * 1.6) * refl_wobble / screen_px.x, uv.y + mat_col[m].w * refl_k);
 		c += texture(refl_tex, ruv).rgb * refl_strength;
 	}
 	return c;

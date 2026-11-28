@@ -59,6 +59,12 @@ Confere itens e salas existentes, saídas com volta (ou marcadas `one_way`, sem 
 
 Os itens ficam em `jogo/core/item_db.gd` (nome, tipo, descrição, ícone ASCII, bônus). O inventário é o autoload `Inventory` (`core/inventory.gd`). Baú fechado usa o material **16 (interativo, dourado)**, a mesma cor para tudo que se pode usar; aberto, vira madeira comum.
 
+## Inimigos e descanso
+
+- Dois desertores no caminho do bosque (o momento "explorar" do bosque agora tem combate). Eles revezam o ataque e punem repetição (`combate.md` §7).
+- Garran na arena; a introdução começa ao entrar nela.
+- A fogueira do abrigo é o ponto de descanso (E): cura, reabastece as bandagens até 3 e reinicia os inimigos. Aren volta para ela ao morrer.
+
 ## Limites
 
 O rio, o lago, a lagoa (menos o píer), as laterais do píer, as bordas do mapa, a muralha e o portão da cidade têm colisão invisível. Antes, Aren podia cair no rio e não voltar.
@@ -75,4 +81,6 @@ Camada nítida (`render-ascii.md` §9), em `jogo/ui/hud/hud.gd`. Os contêineres
 - Aviso "OBTIDO" no topo, com ícone e descrição.
 - Nome do lugar na primeira entrada em cada sala.
 - Prompt de interação (`E`).
-- Janela de inventário (`Tab` ou `I`): abas (Tudo, História, Melhorias, Suprimentos), lista com glifo, painel de detalhe com o ícone ASCII grande, tipo, bônus e descrição, e rodapé com totais e atalhos. Setas escolhem; ←→ trocam de aba.
+- Barra inferior: arma equipada, cura rápida (Q), vida e estamina com régua e os glifos dos itens. Local e objetivo no canto superior esquerdo.
+- Janela de inventário (`Tab` ou `I`), no layout da tela de armadura da referência: abas por peça (Arma, Elmo, Ombros, Peito, Manoplas, Pernas, Botas, Capa, Escudo), Itens e Registros; fileira de glifos dos itens; chips de material; **Aren ao vivo em ASCII** à esquerda (câmera própria só da camada do personagem; botão direito gira, roda aproxima); detalhe e atributos à direita; atalhos no rodapé.
+- Combate: barra do chefe, barrinhas ASCII sobre desertores feridos, `!` piscando na célula de origem dos golpes, legendas, vinheta de dano, "Você caiu" e faixas de cinema no golpe final.

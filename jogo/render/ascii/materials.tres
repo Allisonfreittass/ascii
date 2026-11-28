@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=26 format=3]
+[gd_resource type="Resource" load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://render/ascii/ascii_material_set.gd" id="1_set"]
 [ext_resource type="Script" path="res://render/ascii/ascii_material_def.gd" id="2_def"]
@@ -122,15 +122,15 @@ edges = false
 
 [sub_resource type="Resource" id="m10"]
 script = ExtResource("2_def")
-name = "folhagem (copas)"
+name = "folhagem (copas, miolo escuro)"
 ramp = " .,':;"
 black = 0.01
 white = 0.25
-tint = Color(0.25, 0.46, 0.42, 1)
+min_value = 0.14
+tint = Color(0.2, 0.38, 0.34, 1)
 tint_strength = 0.55
-gain = 1.6
+gain = 1.5
 palette_strength = 0.25
-edges = false
 
 [sub_resource type="Resource" id="m11"]
 script = ExtResource("2_def")
@@ -204,7 +204,7 @@ white = 0.3
 gamma = 0.8
 min_value = 0.6
 tint = Color(1, 0.82, 0.45, 1)
-tint_strength = 0.85
+tint_strength = 0.55
 gain = 2.2
 palette_strength = 0.0
 halo = true
@@ -224,6 +224,81 @@ gain = 2.0
 palette_strength = 0.0
 edges = false
 glow = Color(0.5, 0.2, 0.05, 1)
+
+[sub_resource type="Resource" id="m18"]
+script = ExtResource("2_def")
+name = "inimigo (desertor)"
+cell_size = 0
+ramp = " .:-=+xX%"
+black = 0.0
+white = 0.3
+gamma = 0.8
+min_value = 0.42
+tint = Color(0.72, 0.6, 0.45, 1)
+tint_strength = 0.7
+gain = 2.2
+palette_strength = 0.05
+halo = true
+glow = Color(0.35, 0.22, 0.12, 1)
+
+[sub_resource type="Resource" id="m19"]
+script = ExtResource("2_def")
+name = "inimigo em antecipação (aviso)"
+cell_size = 0
+ramp = " :=+#%@"
+black = 0.0
+white = 0.2
+min_value = 0.8
+tint = Color(1, 0.55, 0.35, 1)
+tint_strength = 0.9
+gain = 2.4
+palette_strength = 0.0
+halo = true
+glow = Color(0.9, 0.35, 0.15, 1)
+
+[sub_resource type="Resource" id="m20"]
+script = ExtResource("2_def")
+name = "chefe (Garran)"
+cell_size = 0
+ramp = " .:=+x#%@"
+black = 0.0
+white = 0.3
+gamma = 0.8
+min_value = 0.5
+tint = Color(0.8, 0.72, 0.6, 1)
+tint_strength = 0.7
+gain = 2.2
+palette_strength = 0.05
+halo = true
+glow = Color(0.45, 0.3, 0.2, 1)
+
+[sub_resource type="Resource" id="m21"]
+script = ExtResource("2_def")
+name = "folhagem clara (pontas das copas)"
+ramp = " .,:;+*%"
+black = 0.01
+white = 0.22
+gamma = 0.85
+min_value = 0.3
+tint = Color(0.4, 0.62, 0.46, 1)
+tint_strength = 0.55
+gain = 1.8
+palette_strength = 0.2
+
+[sub_resource type="Resource" id="m22"]
+script = ExtResource("2_def")
+name = "poça (chão molhado)"
+ramp = " .-~="
+black = 0.02
+white = 0.45
+gamma = 0.85
+tint = Color(0.3, 0.45, 0.56, 1)
+tint_strength = 0.4
+gain = 1.8
+palette_strength = 0.3
+edges = false
+reflective = true
+reflect_height = 0.015
 
 [sub_resource type="Gradient" id="pal_noite"]
 offsets = PackedFloat32Array(0, 0.25, 0.6, 1)
@@ -247,6 +322,6 @@ colors = PackedColorArray(0.015, 0.02, 0.025, 1, 0.12, 0.15, 0.18, 1, 0.38, 0.44
 
 [resource]
 script = ExtResource("1_set")
-materials = Array[Resource]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17")])
+materials = Array[Resource]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17"), SubResource("m18"), SubResource("m19"), SubResource("m20"), SubResource("m21"), SubResource("m22")])
 palettes = Array[Gradient]([SubResource("pal_noite"), SubResource("pal_veyr"), SubResource("pal_dia"), SubResource("pal_crepusculo"), SubResource("pal_chuva")])
 palette_names = PackedStringArray("Ponte de Arken (noite)", "Campos de Veyr (dia nublado)", "Ponte de Arken (dia)", "Crepúsculo", "Chuva")

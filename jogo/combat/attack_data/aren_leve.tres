@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"aren_leve"
+antecipacao = 0.2
+ativa = 0.12
+recuperacao = 0.34
+dano = 14
+dano_equilibrio = 12
+custo_estamina = 16
+alcance = 1.3
+tamanho = Vector3(1.8, 1.4, 1.5)
+avanco = 0.35
+empurrao = 1.5
+pose = &"corte"
+combo_next = &"aren_leve_2"

@@ -13,3 +13,27 @@ signal boss_arena_entered(id: String)
 signal boss_resolved(id: String, outcome: String)
 ## Algo interativo ficou ao alcance (texto) ou saiu dele (texto vazio).
 signal interaction_prompt(source: Object, text: String)
+
+# ---------- combate (tecnico/combate.md)
+## Ação do jogador em combate (telemetria e inimigos que punem repetição).
+## action: ataque_leve, ataque_pesado, esquiva, defesa, cura. info: detalhes
+## (lado da esquiva, se foi na abertura...).
+signal player_action(action: String, info: Dictionary)
+## Um inimigo terminou um golpe (paciência, na telemetria).
+signal enemy_attack_ended(enemy: Node)
+## Entrou ou saiu de combate.
+signal combat_state(in_combat: bool)
+## Um lutador morreu.
+signal actor_died(actor: Node)
+## Aviso de golpe na camada nítida: glifo piscando na origem.
+signal telegraph(source: Node3D, world_pos: Vector3, duration: float)
+## Legenda na tela (falas de chefe, até o Ink do M3).
+signal subtitle(speaker: String, text: String, duration: float)
+## Barra de chefe: frac < 0 esconde.
+signal boss_bar(boss_name: String, frac: float)
+## O jogador levou dano (vinheta vermelha).
+signal player_damaged(amount: float)
+## Os nomes costurados no estandarte caíram (Garran, terceira queda).
+signal names_revealed(world_pos: Vector3, names: PackedStringArray)
+## Cena cinematográfica (golpe final): faixas pretas, HUD some.
+signal cinematic(on: bool)

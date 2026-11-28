@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"desertor_chute"
+antecipacao = 0.45
+ativa = 0.12
+recuperacao = 0.45
+dano = 6
+dano_equilibrio = 60
+custo_estamina = 0
+aviso = true
+alcance = 1.0
+tamanho = Vector3(1.0, 1.0, 1.1)
+avanco = 0.3
+empurrao = 5.0
+quebra_defesa = true
+punicao_se_errar = 0.0
+pose = &"chute"

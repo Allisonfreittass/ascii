@@ -81,6 +81,13 @@ func _apply(force: bool, delta := 0.0) -> void:
 		var amb := AMB_NIGHT.lerp(AMB_DAY, dl).lerp(Color(0.4, 0.44, 0.5), overcast * 0.5)
 		environment.ambient_light_color = amb
 		environment.ambient_light_energy = lerpf(0.4, 0.75, dl) * (1.0 - overcast * 0.3) + flash * 2.5
+	if light:
+		# direção da sombra (por metro de altura) e força, para as sombras das
+		# copas desenhadas na grama
+		var d := -light.global_transform.basis.z
+		var k := 1.0 / maxf(-d.y, 0.35)
+		var strength := lerpf(0.55, 0.75, dl) * (1.0 - overcast * 0.7)
+		RenderingServer.global_shader_parameter_set("ascii_shadow", Vector4(d.x * k, d.z * k, strength, 0.0))
 	if fireflies:
 		fireflies.amount_ratio = clampf(1.0 - dl * 3.0, 0.0, 1.0) * (1.0 - overcast)
 	# paleta do filtro: refaz 4x por segundo (é uma mistura de 256 cores)

@@ -14,6 +14,8 @@ var _visited := false
 func _ready() -> void:
 	monitoring = true
 	monitorable = false
+	collision_layer = 0
+	collision_mask = 1 << 1  # só o jogador (camada 2)
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = size

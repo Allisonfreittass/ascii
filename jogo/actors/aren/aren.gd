@@ -1,4 +1,6 @@
-## Aren (provisório): andar em 3/4 relativo à câmera, com animação procedural.
+## Lutador humanoide: Aren (jogador) e, com outra aparência e um cérebro, os
+## inimigos (desertores, Garran). Andar em 3/4 relativo à câmera, animação
+## procedural e combate (tecnico/combate.md).
 ## O modelo (aren_model.gd) é um esqueleto de pivôs; aqui eles são girados por
 ## código a partir de tabelas de poses-chave de marcha (caminhada e corrida),
 ## interpoladas por Catmull-Rom periódico e misturadas pela velocidade.
@@ -6,6 +8,29 @@
 extends CharacterBody3D
 
 const ArenModel := preload("res://actors/aren/aren_model.gd")
+const Poses := preload("res://combat/attack_poses.gd")
+
+enum Estado { LIVRE, ATACANDO, ESQUIVANDO, DEFENDENDO, CURANDO, GOLPEADO, ATORDOADO, MORTO, CENA }
+
+signal attack_started(atk: AttackData)
+signal hit_received(result: String, atk: AttackData)
+
+## true: lê o teclado (Aren); false: um cérebro chama os métodos de ação.
+@export var is_player := true
+## Aparência (aren_model.gd: material, cores, cruz, carta, elmo...).
+@export var aparencia := {}
+## Golpes deste lutador (o primeiro é o leve, o segundo o pesado, no jogador).
+@export var ataques: Array[AttackData] = []
+## Vida, equilíbrio e estamina (Combatant).
+@export var stats := {}
+@export var model_scale := 1.0
+@export_group("Combate")
+@export var custo_esquiva := 22.0
+@export var velocidade_esquiva := 7.0
+@export var cura_tempo := 1.2
+@export var cura_valor := 45.0
+@export var velocidade_defendendo := 1.3
+@export_group("")
 
 @export var walk_speed := 2.6
 @export var run_speed := 6.0
@@ -75,11 +100,48 @@ var _pitch_v := 0.0
 var scripted := false
 var scripted_dir := Vector2.ZERO
 var scripted_run := false
+## Cérebro (inimigos): olhar para este alvo ao andar (andar de lado).
+var face_target: Node3D
+
+var rig := CombatRig.new()
+var estado: Estado = Estado.LIVRE
+var current: AttackData
+## Fase do golpe ou da esquiva (0..3), escrita pela trilha de animação.
+var atk_phase := 0.0
+var _state_t := 0.0
+var _hold_pose: StringName = &""
+var _hold_w := 0.0
+var _atk_w := 0.0
+var _anim_pose: StringName = &""
+var _dodge_dir := Vector2.ZERO
+var _knock := Vector2.ZERO
+var _buffer := ""
+var _buffer_t := 0.0
+var _punish_t := 0.0
+var _last_hit_by_heavy := false
 
 func _ready() -> void:
 	floor_snap_length = step_height + 0.05
-	model.build(self)
+	model.build(self, aparencia)
+	if model_scale != 1.0:
+		model.root.scale = Vector3.ONE * model_scale
 	_wind = get_tree().get_first_node_in_group("vento")
+	if ataques.is_empty():
+		ataques = [load("res://combat/attack_data/aren_leve.tres"), load("res://combat/attack_data/aren_pesado.tres"),
+			load("res://combat/attack_data/aren_leve_2.tres"), load("res://combat/attack_data/aren_leve_3.tres")]
+	rig.build(self, ataques, stats)
+	rig.combatant.staggered.connect(_on_staggered)
+	rig.combatant.died.connect(_on_died)
+	# camadas de física: 1 mundo, 2 jogador, 3 inimigos
+	collision_layer = 1 << (1 if is_player else 2)
+	collision_mask = 1 | (1 << 1) | (1 << 2)
+	rig.hitbox.collision_layer = 0
+	rig.hitbox.collision_mask = 1 << (2 if is_player else 1)
+	if is_player:
+		Inventory.changed.connect(func(): rig.combatant.bonus_estamina = Inventory.bonus("estamina"))
+		rig.combatant.bonus_estamina = Inventory.bonus("estamina")
+	if not is_player:
+		return
 	# luz de recorte: vem do lado da câmera, acima e à esquerda, e só ilumina o
 	# personagem (camada 5). Com a lua atrás da cidade, a frente dele ficava na
 	# sombra e a silhueta apagava no filtro.
@@ -99,12 +161,21 @@ func _ready() -> void:
 ## o direcional freia em vez de parar na hora. O corpo olha para onde o
 ## movimento vai, então os pés não escorregam de lado.
 func _physics_process(delta: float) -> void:
-	var input := scripted_dir if scripted else Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo")
+	var by_keys := is_player and not scripted
+	var input := Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo") if by_keys else scripted_dir
+	if by_keys:
+		_read_actions(input)
+	_tick_state(delta)
+	var free := estado == Estado.LIVRE or estado == Estado.DEFENDENDO
+	if not free:
+		input = Vector2.ZERO
 	var dir := Vector3(input.x, 0, input.y)
 	if camera_rig:
 		dir = dir.rotated(Vector3.UP, camera_rig.global_rotation.y)
-	var running := scripted_run if scripted else Input.is_key_pressed(KEY_SHIFT)
+	var running := (Input.is_key_pressed(KEY_SHIFT) if by_keys else scripted_run) and estado == Estado.LIVRE
 	var target_speed := run_speed if running else walk_speed
+	if estado == Estado.DEFENDENDO:
+		target_speed = velocidade_defendendo
 	var fast := clampf(_speed / run_speed, 0.0, 1.0)
 	var prev_speed := _speed
 	var brake := false
@@ -131,10 +202,16 @@ func _physics_process(delta: float) -> void:
 		brake = prev_speed > walk_speed * 0.8
 	velocity.x = _heading.x * _speed
 	velocity.z = _heading.y * _speed
-	# corpo: olha para o movimento (ou para a entrada, parado)
+	# corpo: olha para o movimento (ou para a entrada, parado); andando de lado
+	# (cérebro com alvo, ou defendendo perto de um inimigo) olha para o alvo
 	var face := _heading if _speed > 0.3 or dir.length() < 0.01 else Vector2(dir.x, dir.z).normalized()
-	if _speed > 0.05 or dir.length() > 0.01:
+	var look_at_target := _strafe_target()
+	if free and look_at_target:
+		var to := look_at_target.global_position - global_position
+		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), clampf(delta * turn_speed, 0, 1))
+	elif free and (_speed > 0.05 or dir.length() > 0.01):
 		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.y), clampf(delta * turn_speed, 0, 1))
+	_combat_motion(delta)
 	var a := (_speed - prev_speed) / maxf(delta, 1e-4)
 	_accel_fwd = lerpf(_accel_fwd, a, clampf(delta * 10.0, 0, 1))
 	if brake and _braking < 0.05:
@@ -143,11 +220,360 @@ func _physics_process(delta: float) -> void:
 	_braking = move_toward(_braking, 1.0 if brake and _speed > 0.6 else 0.0, delta * (7.0 if brake else 4.0))
 	if not is_on_floor():
 		velocity.y -= 20.0 * delta
+	if is_player and Telemetry.in_combat:
+		var e := nearest_enemy(12.0)
+		if e:
+			var to := e.global_position - global_position
+			Telemetry.report_movement(Vector2(velocity.x, velocity.z).dot(Vector2(to.x, to.z)) < -0.5, delta)
 	var wanted := Vector3(velocity.x, 0, velocity.z)
 	move_and_slide()
 	_try_step(wanted, delta)
 	# se bateu em algo, a velocidade real manda
 	_speed = minf(_speed, Vector2(velocity.x, velocity.z).length() + 0.01)
+
+# ======================================================================
+# Combate
+# ======================================================================
+
+## Teclado do jogador: ataques, esquiva, defesa e cura (com buffer de 0,25 s
+## para encadear um golpe no fim do outro).
+func _read_actions(input: Vector2) -> void:
+	if Input.is_action_just_pressed("ataque_leve"):
+		_buffer = "leve"
+		_buffer_t = 0.25
+	elif Input.is_action_just_pressed("ataque_pesado"):
+		_buffer = "pesado"
+		_buffer_t = 0.25
+	elif Input.is_action_just_pressed("esquiva"):
+		_buffer = "esquiva"
+		_buffer_t = 0.2
+	elif Input.is_action_just_pressed("curar"):
+		_buffer = "curar"
+		_buffer_t = 0.2
+	set_block(Input.is_action_pressed("defesa"))
+	if _buffer != "":
+		var done := false
+		match _buffer:
+			"leve":
+				# combo: no fim de um golpe leve, o próximo da sequência
+				if estado == Estado.ATACANDO and current and current.combo_next != &"" and atk_phase >= 2.1:
+					done = attack(current.combo_next)
+				else:
+					done = attack(ataques[0].nome)
+			"pesado":
+				done = attack(ataques[1].nome)
+			"esquiva":
+				var d := input
+				if camera_rig:
+					d = d.rotated(-camera_rig.global_rotation.y)
+				done = dodge(d)
+			"curar":
+				done = heal()
+		if done:
+			_buffer = ""
+
+func _tick_state(delta: float) -> void:
+	_state_t += delta
+	_buffer_t -= delta
+	if _buffer_t <= 0.0:
+		_buffer = ""
+	match estado:
+		Estado.CURANDO:
+			if _state_t >= cura_tempo:
+				# bandagem cura mais; sem ela, pão duro
+				if Inventory.consume("bandagens"):
+					rig.combatant.heal(cura_valor)
+				elif Inventory.consume("pao_duro"):
+					rig.combatant.heal(cura_valor * 0.45)
+				_set_state(Estado.LIVRE)
+		Estado.GOLPEADO:
+			if _state_t >= 0.3:
+				_set_state(Estado.LIVRE)
+		Estado.ATORDOADO:
+			if _state_t >= (0.8 if is_player else 1.1) + _punish_t:
+				_punish_t = 0.0
+				rig.combatant.vulneravel = false
+				_set_state(Estado.LIVRE)
+
+func _set_state(e: Estado) -> void:
+	estado = e
+	_state_t = 0.0
+	match e:
+		Estado.LIVRE, Estado.CENA:
+			_hold_pose = &""
+		Estado.DEFENDENDO:
+			_hold_pose = &"defesa"
+		Estado.CURANDO:
+			_hold_pose = &"curar"
+		Estado.GOLPEADO:
+			_hold_pose = &"golpeado"
+		Estado.ATORDOADO:
+			_hold_pose = &"atordoado"
+		Estado.MORTO:
+			_hold_pose = &"morto"
+	if e != Estado.ATACANDO and e != Estado.ESQUIVANDO:
+		if rig.player.is_playing():
+			rig.player.stop()
+		rig.hitbox.active = false
+		atk_phase = 0.0
+	if e != Estado.DEFENDENDO:
+		rig.combatant.stop_block()
+
+func is_busy() -> bool:
+	return estado != Estado.LIVRE and estado != Estado.DEFENDENDO
+
+func is_dead() -> bool:
+	return estado == Estado.MORTO
+
+## Começa um golpe. Gira para o alvo durante a antecipação (mira suave).
+func attack(id: StringName) -> bool:
+	var chaining := estado == Estado.ATACANDO and current != null and current.combo_next == id and atk_phase >= 2.1
+	if (is_busy() and not chaining) or not rig.attacks.has(id):
+		return false
+	var atk: AttackData = rig.attacks[id]
+	if not rig.combatant.spend(atk.custo_estamina):
+		return false
+	current = atk
+	_anim_pose = atk.pose
+	_set_state(Estado.ATACANDO)
+	rig.hitbox.configure(atk)
+	rig.player.play(atk.nome)
+	rig.player.seek(0.0, true)
+	attack_started.emit(atk)
+	if is_player:
+		var tgt := nearest_enemy(3.5)
+		var opening: bool = tgt != null and (tgt.estado == Estado.ATORDOADO or tgt.rig.combatant.vulneravel)
+		Events.player_action.emit("ataque_pesado" if atk == ataques[1] else "ataque_leve", {"na_abertura": opening, "golpe": String(atk.nome)})
+	if atk.aviso:
+		var origin := global_position + Vector3(0, 0.4, 0) - global_transform.basis.z * maxf(atk.alcance * 0.5, 0.6)
+		Events.telegraph.emit(self, origin, atk.antecipacao)
+	return true
+
+func _attack_finished() -> void:
+	if estado != Estado.ATACANDO:
+		return
+	var atk := current
+	atk_phase = 0.0
+	if not is_player:
+		Events.enemy_attack_ended.emit(self)
+	# golpe que abre punição se errar (golpe de cima de Garran)
+	if atk and atk.punicao_se_errar > 0.0 and rig.hitbox.hits == 0:
+		_punish_t = atk.punicao_se_errar
+		rig.combatant.vulneravel = true
+		_set_state(Estado.ATORDOADO)
+		return
+	_set_state(Estado.LIVRE)
+
+## Esquiva: rolamento curto com invulnerabilidade (trilha da animação). Pode
+## cancelar a recuperação de um golpe pagando o dobro.
+func dodge(dir: Vector2) -> bool:
+	var cancel := estado == Estado.ATACANDO and atk_phase >= 2.0
+	if is_busy() and not cancel:
+		return false
+	if not rig.combatant.spend(custo_esquiva * (2.0 if cancel else 1.0)):
+		return false
+	if dir.length() < 0.1:
+		dir = Vector2(global_transform.basis.z.x, global_transform.basis.z.z)  # para trás
+	_dodge_dir = dir.normalized()
+	_anim_pose = &"esquiva"
+	_set_state(Estado.ESQUIVANDO)
+	rig.player.play(&"esquiva")
+	rig.player.seek(0.0, true)
+	if is_player:
+		var lado := "tras"
+		var e := nearest_enemy(6.0)
+		if e:
+			var to := e.global_position - global_position
+			var cr := to.x * _dodge_dir.y - to.z * _dodge_dir.x
+			var fw := Vector2(to.x, to.z).normalized().dot(_dodge_dir)
+			lado = "frente" if fw > 0.5 else ("tras" if fw < -0.5 else ("esq" if cr > 0.0 else "dir"))
+		Events.player_action.emit("esquiva", {"lado": lado})
+	return true
+
+func _dodge_finished() -> void:
+	if estado == Estado.ESQUIVANDO:
+		_set_state(Estado.LIVRE)
+
+func set_block(on: bool) -> void:
+	if on and estado == Estado.LIVRE:
+		_set_state(Estado.DEFENDENDO)
+		rig.combatant.start_block()
+		if is_player:
+			Events.player_action.emit("defesa", {})
+	elif not on and estado == Estado.DEFENDENDO:
+		_set_state(Estado.LIVRE)
+
+## Cura: parado ~1,2 s; gasta uma bandagem no fim (golpe no meio cancela).
+func heal() -> bool:
+	if is_busy() or not (Inventory.has("bandagens") or Inventory.has("pao_duro")) or rig.combatant.vida >= rig.combatant.vida_max:
+		return false
+	_set_state(Estado.CURANDO)
+	if is_player:
+		Events.player_action.emit("cura", {})
+	return true
+
+## Fica abaixado e vulnerável por t segundos (Garran pegando o estandarte).
+func vulnerable_crouch(t: float) -> void:
+	_set_state(Estado.ATORDOADO)
+	_hold_pose = &"abaixado"
+	_punish_t = maxf(t - 1.1, 0.0)
+	rig.combatant.vulneravel = true
+
+## Trava em cena (falas): não age nem recebe golpe; hold = pose mantida.
+func set_cutscene(on: bool, hold: StringName = &"") -> void:
+	if on:
+		_set_state(Estado.CENA)
+		_hold_pose = hold
+	elif estado == Estado.CENA:
+		_set_state(Estado.LIVRE)
+
+## Volta ao estado inicial (morte do jogador, descanso no abrigo).
+func revive(at: Vector3) -> void:
+	global_position = at
+	velocity = Vector3.ZERO
+	_speed = 0.0
+	_knock = Vector2.ZERO
+	rig.combatant.reset()
+	rig.combatant.bonus_estamina = Inventory.bonus("estamina") if is_player else 0.0
+	_set_state(Estado.LIVRE)
+
+func damage_mult() -> float:
+	return 1.0 + (Inventory.bonus("dano") if is_player else 0.0)
+
+## Golpe recebido (chamado pela hitbox do atacante).
+func receive_hit(atk: AttackData, attacker: Node3D) -> String:
+	if estado == Estado.MORTO or estado == Estado.CENA:
+		return ""
+	var mult: float = attacker.damage_mult() if attacker.has_method("damage_mult") else 1.0
+	_last_hit_by_heavy = attacker.get("ataques") != null and attacker.ataques.size() > 1 and atk == attacker.ataques[1]
+	var r := rig.combatant.take_hit(atk, attacker, mult)
+	hit_received.emit(r, atk)
+	if r == "" or r == "esquivou":
+		return r
+	var push := (global_position - attacker.global_position)
+	push.y = 0.0
+	push = push.normalized() if push.length() > 0.01 else -global_transform.basis.z
+	_knock = Vector2(push.x, push.z) * atk.empurrao
+	if is_player and r != "defesa_perfeita":
+		Events.player_damaged.emit(float(atk.dano))
+	match r:
+		"acertou":
+			# lutadores pesados (equilíbrio alto) não recuam com golpe comum
+			if rig.combatant.equilibrio_max < 100.0 and estado != Estado.ATORDOADO:
+				_set_state(Estado.GOLPEADO)
+		"defendeu", "defesa_perfeita":
+			_knock *= 0.4
+	_hitstop(0.05 if r == "acertou" else 0.03)
+	return r
+
+## Faíscas no ponto de contato: laranja ao acertar, azul na defesa.
+func _on_hit_landed(target: Node, result: String) -> void:
+	if result == "" or result == "esquivou":
+		return
+	var blocked := result.begins_with("defe")
+	var at: Vector3 = (target as Node3D).global_position + Vector3(0, 0.35, 0)
+	at = at.lerp(global_position + Vector3(0, 0.35, 0), 0.35)
+	_sparks(at, Color(0.6, 0.8, 1.0) if blocked else Color(1.0, 0.7, 0.35), 26 if result == "acertou" else 40)
+
+func _sparks(at: Vector3, c: Color, n: int) -> void:
+	var gp := GPUParticles3D.new()
+	gp.amount = n
+	gp.lifetime = 0.35
+	gp.one_shot = true
+	gp.explosiveness = 0.95
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 0.6, 0)
+	pm.spread = 80.0
+	pm.initial_velocity_min = 2.5
+	pm.initial_velocity_max = 6.0
+	pm.gravity = Vector3(0, -9.0, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.2
+	gp.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.04, 0.04)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_color = c
+	q.material = m
+	gp.draw_pass_1 = q
+	gp.set_meta("ascii_no_twin", true)
+	get_tree().current_scene.add_child(gp)
+	gp.global_position = at
+	gp.emitting = true
+	get_tree().create_timer(1.0).timeout.connect(gp.queue_free)
+
+func _on_staggered() -> void:
+	if estado != Estado.MORTO:
+		_set_state(Estado.ATORDOADO)
+
+func _on_died(_atk: AttackData) -> void:
+	_set_state(Estado.MORTO)
+	Events.actor_died.emit(self)
+
+## Parada curta no impacto (todos os lutadores), dá peso ao golpe.
+func _hitstop(t: float) -> void:
+	if Engine.time_scale < 1.0:
+		return
+	Engine.time_scale = 0.05
+	get_tree().create_timer(t, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+
+## Movimento imposto pelo combate (substitui o da locomoção).
+func _combat_motion(delta: float) -> void:
+	match estado:
+		Estado.ATACANDO:
+			var fwd := -global_transform.basis.z
+			if atk_phase < 1.0:
+				# mira suave: gira para o alvo durante a antecipação
+				var tgt := _attack_target()
+				if tgt:
+					var to := tgt.global_position - global_position
+					rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), clampf(delta * 10.0, 0, 1))
+				velocity.x = 0.0
+				velocity.z = 0.0
+			elif atk_phase < 2.0 and current:
+				var sp := current.avanco / maxf(current.ativa, 0.05)
+				velocity.x = fwd.x * sp
+				velocity.z = fwd.z * sp
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
+				velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
+			_speed = 0.0
+		Estado.ESQUIVANDO:
+			var k := 1.0 if atk_phase < 2.0 else maxf(0.0, 3.0 - atk_phase)
+			velocity.x = _dodge_dir.x * velocidade_esquiva * k
+			velocity.z = _dodge_dir.y * velocidade_esquiva * k
+			_speed = 0.0
+		Estado.GOLPEADO, Estado.ATORDOADO, Estado.CURANDO, Estado.MORTO, Estado.CENA:
+			velocity.x = _knock.x
+			velocity.z = _knock.y
+			_speed = 0.0
+	_knock = _knock.move_toward(Vector2.ZERO, 30.0 * delta)
+
+func _attack_target() -> Node3D:
+	if face_target:
+		return face_target
+	return nearest_enemy(4.5) if is_player else null
+
+func _strafe_target() -> Node3D:
+	if face_target and is_instance_valid(face_target):
+		return face_target
+	if is_player and estado == Estado.DEFENDENDO:
+		return nearest_enemy(5.0)
+	return null
+
+func nearest_enemy(radius: float) -> Node3D:
+	var best: Node3D = null
+	var bd := radius
+	for e in get_tree().get_nodes_in_group("inimigo" if is_player else "jogador"):
+		if e == self or (e.has_method("is_dead") and e.is_dead()):
+			continue
+		var d := global_position.distance_to(e.global_position)
+		if d < bd:
+			bd = d
+			best = e
+	return best
 
 ## Subir degrau: CharacterBody3D não sobe quinas sozinho. Se bateu numa parede
 ## andando, testa se o corpo cabe erguido até step_height e um pouco à frente;
@@ -278,6 +704,9 @@ func _animate(delta: float) -> void:
 	model.flaps[0].rotation.x = deg_to_rad(maxf(maxf(l0.x, l1.x), 0.0) * 0.85)
 	model.flaps[1].rotation.x = deg_to_rad(minf(minf(l0.x, l1.x), 0.0) * 0.85 - 4.0 * r)
 
+	_apply_combat_pose(delta)
+	_update_trail(delta)
+
 	# sombra falsa: segue o peso (balanço lateral) e encolhe quando ele sobe
 	var gp := global_position
 	var lateral := global_transform.basis.x * model.root.position.x
@@ -285,6 +714,96 @@ func _animate(delta: float) -> void:
 	model.shadow.scale = Vector3.ONE * (1.0 - clampf(bob + 0.02, 0.0, 0.1) * 2.0)
 
 	_animate_cape(delta, spd, bob)
+
+# ---------- rastro da espada: fita clara na janela ativa do golpe
+var _trail_pts: Array = []    # [base, ponta, idade]
+var _trail_mesh: ImmediateMesh
+var _trail_mi: MeshInstance3D
+
+func _update_trail(delta: float) -> void:
+	if _trail_mi == null:
+		_trail_mesh = ImmediateMesh.new()
+		_trail_mi = MeshInstance3D.new()
+		_trail_mi.mesh = _trail_mesh
+		_trail_mi.top_level = true
+		_trail_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_trail_mi.set_meta("ascii_no_twin", true)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_trail_mi.material_override = m
+		add_child(_trail_mi)
+		_trail_mi.global_transform = Transform3D.IDENTITY
+	for p in _trail_pts:
+		p[2] += delta
+	while not _trail_pts.is_empty() and _trail_pts[0][2] > 0.16:
+		_trail_pts.pop_front()
+	var swinging := estado == Estado.ATACANDO and atk_phase >= 0.85 and atk_phase <= 2.2
+	if swinging:
+		var st := model.sword.global_transform
+		var length := 1.0 if model_scale == 1.0 else 1.0 * model_scale
+		_trail_pts.append([st * Vector3(0, -0.25, 0), st * Vector3(0, -length, 0), 0.0])
+	_trail_mesh.clear_surfaces()
+	if _trail_pts.size() < 2:
+		return
+	var col := Color(0.75, 0.88, 1.0) if is_player else Color(1.0, 0.7, 0.45)
+	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in _trail_pts.size() - 1:
+		var a: Array = _trail_pts[i]
+		var b: Array = _trail_pts[i + 1]
+		var fa := 1.0 - float(a[2]) / 0.16
+		var fb := 1.0 - float(b[2]) / 0.16
+		var ca := Color(col, 0.75 * fa)
+		var cb := Color(col, 0.75 * fb)
+		for v in [[a[0], Color(ca, 0.0)], [a[1], ca], [b[1], cb], [a[0], Color(ca, 0.0)], [b[1], cb], [b[0], Color(cb, 0.0)]]:
+			_trail_mesh.surface_set_color(v[1])
+			_trail_mesh.surface_add_vertex(v[0])
+	_trail_mesh.surface_end()
+
+## Sobrepõe a pose do golpe (pela fase da trilha) ou a pose mantida do estado
+## (defesa, cura, golpeado, atordoado, morto) à locomoção.
+func _apply_combat_pose(delta: float) -> void:
+	var anim := estado == Estado.ATACANDO or estado == Estado.ESQUIVANDO
+	_atk_w = move_toward(_atk_w, 1.0 if anim else 0.0, delta * 12.0)
+	_hold_w = move_toward(_hold_w, 1.0 if _hold_pose != &"" else 0.0, delta * 8.0)
+	var ch := {}
+	if _atk_w > 0.001 and _anim_pose != &"":
+		var sm := Poses.sample(_anim_pose, atk_phase)
+		for k in sm:
+			ch[k] = float(sm[k]) * _atk_w
+	if _hold_w > 0.001 and _hold_pose != &"":
+		var hp: Dictionary = Poses.HOLD.get(_hold_pose, {})
+		for k in hp:
+			ch[k] = float(ch.get(k, 0.0)) + float(hp[k]) * _hold_w
+	if ch.is_empty():
+		model.root.position.z = 0.0
+		model.root.rotation.y = 0.0
+		return
+	var w := maxf(_atk_w, _hold_w)
+	var R := func(k: String) -> float: return deg_to_rad(float(ch.get(k, 0.0)))
+	model.torso.rotation.y += R.call("torso_y")
+	model.torso.rotation.x += R.call("torso_x")
+	model.root.position.y += float(ch.get("crouch", 0.0))
+	model.root.position.z = -float(ch.get("lunge", 0.0))
+	model.root.rotation.y = R.call("spin")
+	for pair in [["sh_r_x", model.shoulders[1], "x"], ["sh_r_z", model.shoulders[1], "z"], ["el_r_x", model.elbows[1], "x"],
+			["sword_x", model.sword, "x"], ["sword_z", model.sword, "z"], ["sh_l_x", model.shoulders[0], "x"],
+			["sh_l_z", model.shoulders[0], "z"], ["el_l_x", model.elbows[0], "x"], ["thigh_r", model.thighs[1], "x"],
+			["knee_r", model.knees[1], "x"], ["thigh_l", model.thighs[0], "x"], ["knee_l", model.knees[0], "x"]]:
+		if not ch.has(pair[0]):
+			continue
+		var node: Node3D = pair[1]
+		var target: float = R.call(pair[0]) / maxf(w, 0.001)
+		if pair[0] == "knee_r" or pair[0] == "knee_l":
+			target = -target
+		var cur: float = node.rotation.x if pair[2] == "x" else node.rotation.z
+		var v := lerpf(cur, target, w)
+		if pair[2] == "x":
+			node.rotation.x = v
+		else:
+			node.rotation.z = v
 
 ## Capa: cada junta é uma mola que segue um ângulo-alvo. O alvo vem da
 ## velocidade (a capa vai para trás), do vento nas costas e do sobe-e-desce do

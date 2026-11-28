@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"garran_varredura"
+antecipacao = 1.6
+ativa = 0.5
+recuperacao = 0.9
+dano = 30
+dano_equilibrio = 40
+custo_estamina = 0
+aviso = true
+alcance = 0.0
+tamanho = Vector3(7.0, 1.6, 7.0)
+avanco = 0.0
+empurrao = 6.0
+quebra_defesa = false
+punicao_se_errar = 0.0
+pose = &"varredura"

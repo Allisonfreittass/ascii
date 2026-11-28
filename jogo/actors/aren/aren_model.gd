@@ -16,16 +16,25 @@ const SOMBRA := 9       # fenda do elmo
 const INSIGNIA := 14    # cruz vermelha
 const ARMADURA := 15    # placa escura
 
-const MAIL := Color(0.55, 0.57, 0.6)
-const WHITE := Color(0.88, 0.87, 0.83)
-const RED := Color(0.62, 0.1, 0.08)
-const LEATHER := Color(0.26, 0.19, 0.14)
-const PLATE := Color(0.3, 0.32, 0.36)
-const STEEL := Color(0.8, 0.83, 0.88)
+var MAIL := Color(0.55, 0.57, 0.6)
+var WHITE := Color(0.88, 0.87, 0.83)
+var RED := Color(0.62, 0.1, 0.08)
+var LEATHER := Color(0.26, 0.19, 0.14)
+var PLATE := Color(0.3, 0.32, 0.36)
+var STEEL := Color(0.8, 0.83, 0.88)
 
 ## Camada visual 5: só o personagem. A luz de recorte de aren.gd ilumina só ela.
 const LAYER_PERSONAGEM := 5
-const CAPE := Color(0.5, 0.12, 0.1)
+var CAPE := Color(0.5, 0.12, 0.1)
+
+## Aparência (para reutilizar o esqueleto em inimigos):
+## material: um ID único para todas as malhas (inimigos; troca no aviso de golpe)
+## cores: {"MAIL": Color, ...} sobrescreve as cores acima
+## cruz, carta, escudo_costas, escudo_braco, capa: bool; elmo: "fechado" | "chapeu"
+var look := {}
+## Todas as malhas, para trocar o material ASCII de uma vez (set_material).
+var meshes: Array[MeshInstance3D] = []
+var shield_arm: Node3D
 
 ## Comprimentos da perna (usados pela cinemática em aren.gd).
 const THIGH := 0.44
@@ -47,7 +56,14 @@ var flaps: Array[Node3D] = []     # abas da sobreveste [frente, trás]
 var cape: Array[Node3D] = []      # juntas da capa, de cima para baixo
 var sword: Node3D
 
-func build(body: Node3D) -> void:
+func _opt(k: String, default: Variant) -> Variant:
+	return look.get(k, default)
+
+func build(body: Node3D, aparencia := {}) -> void:
+	look = aparencia
+	var cores: Dictionary = look.get("cores", {})
+	for k in cores:
+		set(k, cores[k])
 	root = _pivot(body, Vector3.ZERO)
 	pelvis = _pivot(root, Vector3(0, HIP_Y, 0))
 
@@ -80,7 +96,7 @@ func build(body: Node3D) -> void:
 	chest.scale = Vector3(1.0, 1.0, 0.68)
 	var tab := _cone(torso, 0.285, 0.245, 0.52, Vector3(0, 0.25, 0), WHITE, PERSONAGEM)
 	tab.scale = Vector3(1.0, 1.0, 0.7)
-	for side in [-1.0, 1.0]:
+	for side in ([-1.0, 1.0] if _opt("cruz", true) else []):
 		var z: float = side * 0.193
 		var v := _box(torso, Vector3(0.11, 0.46, 0.012), Vector3(0, 0.25, z), RED, INSIGNIA)
 		v.rotation.x = side * 0.05
@@ -109,12 +125,19 @@ func build(body: Node3D) -> void:
 
 	# elmo pontudo (sugarloaf), fenda e respiro escuros, cruz no topo
 	head = _pivot(torso, Vector3(0, 0.66, 0))
-	_cone(head, 0.158, 0.168, 0.3, Vector3(0, 0.15, 0), PLATE, ARMADURA, 0.35)
-	_cone(head, 0.02, 0.158, 0.16, Vector3(0, 0.38, 0), PLATE, ARMADURA, 0.35)
-	_box(head, Vector3(0.26, 0.035, 0.02), Vector3(0, 0.2, -0.163), Color.BLACK, SOMBRA)
-	_box(head, Vector3(0.035, 0.12, 0.02), Vector3(0, 0.11, -0.168), Color.BLACK, SOMBRA)
-	_box(head, Vector3(0.025, 0.13, 0.025), Vector3(0, 0.51, 0), WHITE, PERSONAGEM)
-	_box(head, Vector3(0.09, 0.025, 0.025), Vector3(0, 0.53, 0), WHITE, PERSONAGEM)
+	if _opt("elmo", "fechado") == "chapeu":
+		# chapéu de ferro (kettle hat) de soldado comum, rosto à mostra
+		_sphere(head, 0.15, Vector3(0, 0.14, 0), MAIL, PERSONAGEM)
+		var brim := _cone(head, 0.17, 0.3, 0.06, Vector3(0, 0.22, 0), PLATE, ARMADURA)
+		brim.scale = Vector3(1, 1, 1)
+		_cone(head, 0.06, 0.17, 0.14, Vector3(0, 0.32, 0), PLATE, ARMADURA)
+	else:
+		_cone(head, 0.158, 0.168, 0.3, Vector3(0, 0.15, 0), PLATE, ARMADURA, 0.35)
+		_cone(head, 0.02, 0.158, 0.16, Vector3(0, 0.38, 0), PLATE, ARMADURA, 0.35)
+		_box(head, Vector3(0.26, 0.035, 0.02), Vector3(0, 0.2, -0.163), Color.BLACK, SOMBRA)
+		_box(head, Vector3(0.035, 0.12, 0.02), Vector3(0, 0.11, -0.168), Color.BLACK, SOMBRA)
+		_box(head, Vector3(0.025, 0.13, 0.025), Vector3(0, 0.51, 0), WHITE, PERSONAGEM)
+		_box(head, Vector3(0.09, 0.025, 0.025), Vector3(0, 0.53, 0), WHITE, PERSONAGEM)
 
 	# braços: malha em cima, braçal cônico e manopla arredondada
 	for s in [-1.0, 1.0]:
@@ -128,26 +151,63 @@ func build(body: Node3D) -> void:
 		shoulders.append(sh)
 		elbows.append(el)
 
-	# espada larga na mão direita: pomo, punho, guarda em cruz, lâmina com brilho
+	# espada longa na mão direita (ponta para baixo, ao longo de -y do pivô):
+	# pomo de disco, punho enrolado em couro, guarda com quilhões inclinados,
+	# lâmina de seção losango que afina até a ponta, com sulco central escuro
 	sword = _pivot(elbows[1], Vector3(0, -0.31, 0))
 	sword.set_meta("ascii_material", METAL)
-	_sphere(sword, 0.04, Vector3(0, 0.12, 0), STEEL, METAL)
-	_cone(sword, 0.024, 0.024, 0.2, Vector3(0, 0.01, 0), LEATHER, METAL)
-	_box(sword, Vector3(0.38, 0.05, 0.06), Vector3(0, -0.1, 0), STEEL, METAL)
-	var blade := _box(sword, Vector3(0.075, 1.05, 0.02), Vector3(0, -0.65, 0), STEEL, METAL, 0.25)
-	var bm := blade.mesh.material as StandardMaterial3D
+	var pommel := _cone(sword, 0.045, 0.045, 0.03, Vector3(0, 0.15, 0), STEEL, METAL)
+	pommel.rotation.x = PI / 2
+	_cone(sword, 0.02, 0.022, 0.18, Vector3(0, 0.04, 0), LEATHER, METAL)
+	for k in 4:
+		_cone(sword, 0.024, 0.024, 0.012, Vector3(0, -0.02 + k * 0.035, 0), LEATHER.darkened(0.3), METAL)
+	for side in [-1.0, 1.0]:
+		var q := _box(sword, Vector3(0.17, 0.035, 0.045), Vector3(side * 0.09, -0.065, 0), STEEL, METAL)
+		q.rotation.z = side * 0.22   # quilhões levemente caídos para a lâmina
+		_sphere(sword, 0.022, Vector3(side * 0.175, -0.045, 0), STEEL, METAL)
+	_box(sword, Vector3(0.06, 0.04, 0.05), Vector3(0, -0.07, 0), STEEL, METAL)  # ricasso
+	var blade := MeshInstance3D.new()
+	blade.mesh = _blade_mesh(0.95, 0.06, 0.016)
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = STEEL
+	bm.metallic = 0.6
+	bm.roughness = 0.25
 	bm.emission_enabled = true
 	bm.emission = Color(0.45, 0.65, 1.0)
-	bm.emission_energy_multiplier = 0.6
+	bm.emission_energy_multiplier = 0.55
+	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	blade.material_override = bm
+	blade.position = Vector3(0, -0.09, 0)
+	var bmid := METAL if not look.has("material") else int(look.material)
+	blade.set_meta("ascii_material", bmid)
+	blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	blade.layers = 1 | (1 << (LAYER_PERSONAGEM - 1))
+	sword.add_child(blade)
+	meshes.append(blade)
+	# sulco (fuller) escuro dos dois lados
+	for z in [-0.0085, 0.0085]:
+		_box(sword, Vector3(0.012, 0.6, 0.002), Vector3(0, -0.42, z), Color(0.25, 0.27, 0.3), METAL)
 
 	# carta na mão esquerda
+	if _opt("carta", true):
+		_letter()
+	if _opt("escudo_braco", false):
+		# escudo no antebraço esquerdo, de frente (investida)
+		shield_arm = _pivot(elbows[0], Vector3(0.02, -0.18, -0.12))
+		_box(shield_arm, Vector3(0.62, 0.72, 0.06), Vector3(0, 0, 0), PLATE, ARMADURA)
+		_box(shield_arm, Vector3(0.1, 0.6, 0.012), Vector3(0, 0, -0.035), RED, INSIGNIA)
+		_box(shield_arm, Vector3(0.48, 0.1, 0.012), Vector3(0, 0.1, -0.035), RED, INSIGNIA)
+	_rest_of_build(body)
+
+func _letter() -> void:
 	var letter := _box(elbows[0], Vector3(0.24, 0.015, 0.18), Vector3(0, -0.34, -0.09), Color(0.95, 0.92, 0.82), PERSONAGEM)
 	letter.rotation.x = -0.4
 
+func _rest_of_build(body: Node3D) -> void:
 	# capa vermelha longa: quatro faixas curvas que envolvem as costas e abrem
 	# para baixo, presas sob o manto
 	var parent := _pivot(torso, Vector3(0, 0.56, 0.2))
-	var lengths := [0.36, 0.36, 0.34, 0.3]
+	var lengths: Array = _opt("capa_comprimento", [0.36, 0.36, 0.34, 0.3])
 	var radii := [0.3, 0.34, 0.39, 0.44, 0.48]
 	for i in 4:
 		var joint := _pivot(parent, Vector3.ZERO if i == 0 else Vector3(0, -lengths[i - 1], 0))
@@ -157,6 +217,11 @@ func build(body: Node3D) -> void:
 		parent = joint
 
 	# escudo em amêndoa nas costas, por cima da capa, com a cruz
+	if _opt("escudo_costas", true):
+		_shield_back()
+	_shadow(body)
+
+func _shield_back() -> void:
 	var shield := _pivot(torso, Vector3(-0.05, 0.22, 0.3))
 	shield.rotation = Vector3(0.1, 0, 0.3)
 	_box(shield, Vector3(0.5, 0.5, 0.05), Vector3(0, 0.05, 0), PLATE, ARMADURA)
@@ -167,6 +232,7 @@ func build(body: Node3D) -> void:
 	_box(shield, Vector3(0.09, 0.62, 0.012), Vector3(0, -0.04, 0.032), RED, INSIGNIA)
 	_box(shield, Vector3(0.38, 0.09, 0.012), Vector3(0, 0.12, 0.032), RED, INSIGNIA)
 
+func _shadow(body: Node3D) -> void:
 	# sombra falsa: mancha elíptica suave no chão, um pouco para a frente (a lua
 	# está atrás da cidade). Sem gêmeo de ID: escurece o que estiver embaixo
 	# (grama em passagem, pedra em glifos) em vez de abrir um buraco.
@@ -275,9 +341,49 @@ func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, c: Color, mid: int, rough :
 		mi.material_override = m
 	mi.mesh = mesh
 	mi.position = pos
+	if look.has("material") and mid != SOMBRA:
+		mid = look.material
 	mi.set_meta("ascii_material", mid)
+	meshes.append(mi)
 	# o personagem não projeta sombra: a sombra falsa (disco) faz esse papel
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.layers = 1 | (1 << (LAYER_PERSONAGEM - 1))
 	parent.add_child(mi)
 	return mi
+
+## Troca o material ASCII de todas as malhas (e dos gêmeos de ID e raio-x).
+## Inimigos usam isso para clarear a silhueta durante a antecipação do golpe.
+func set_material(id: int) -> void:
+	for mi in meshes:
+		if int(mi.get_meta("ascii_material")) == SOMBRA:
+			continue
+		mi.set_meta("ascii_material", id)
+		for c in mi.get_children():
+			if c.has_meta("ascii_twin"):
+				(c as GeometryInstance3D).set_instance_shader_parameter("material_id", id)
+
+## Lâmina: seção em losango (largura w, espessura t), comprimento len ao longo
+## de -y, afinando a partir de 80% até a ponta.
+static func _blade_mesh(length: float, w: float, t: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := [[0.0, 1.0], [0.8, 0.82], [1.0, 0.0]]
+	var prof := func(k: float) -> Array:
+		var hw := w * 0.5 * k
+		var ht := t * 0.5 * k
+		return [Vector2(-hw, 0), Vector2(0, ht), Vector2(hw, 0), Vector2(0, -ht)]
+	for r in 2:
+		var y0 := -length * float(rings[r][0])
+		var y1 := -length * float(rings[r + 1][0])
+		var a: Array = prof.call(float(rings[r][1]))
+		var b: Array = prof.call(float(rings[r + 1][1]))
+		for i in 4:
+			var j := (i + 1) % 4
+			var p0 := Vector3(a[i].x, y0, a[i].y)
+			var p1 := Vector3(a[j].x, y0, a[j].y)
+			var q0 := Vector3(b[i].x, y1, b[i].y)
+			var q1 := Vector3(b[j].x, y1, b[j].y)
+			for v in [p0, q0, p1, p1, q0, q1]:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()

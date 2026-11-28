@@ -38,3 +38,18 @@ func bonus(stat: String) -> float:
 		var b: Dictionary = ItemDB.get_item(id).get("bonus", {})
 		total += float(b.get(stat, 0.0)) * int(items[id])
 	return total
+
+## Gasta um item consumível. Devolve false se não tinha.
+func consume(id: String, count := 1) -> bool:
+	if int(items.get(id, 0)) < count:
+		return false
+	items[id] = int(items[id]) - count
+	changed.emit()
+	return true
+
+## Reabastece um consumível até a capacidade (descanso no abrigo). Só se o
+## jogador já o encontrou alguma vez.
+func refill(id: String, capacity: int) -> void:
+	if items.has(id) and int(items[id]) < capacity:
+		items[id] = capacity
+		changed.emit()

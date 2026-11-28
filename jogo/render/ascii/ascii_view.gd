@@ -205,7 +205,7 @@ func _apply_materials() -> void:
 		ms.append(Vector4(d.mode, d.cell_scale(), 1.0 if d.edges else 0.0, 1.0 if d.halo else 0.0))
 		expo.append(Vector4(d.black, d.white, d.gamma, d.min_value))
 		tint.append(Vector4(d.tint.r, d.tint.g, d.tint.b, d.tint_strength))
-		col.append(Vector4(d.gain, d.palette_strength, 1.0 if d.reflective else 0.0, 0.0))
+		col.append(Vector4(d.gain, d.palette_strength, 1.0 if d.reflective else 0.0, d.reflect_height - water_height))
 		glow.append(Vector4(d.glow.r, d.glow.g, d.glow.b, 0.0))
 		# rampa: espaço primeiro, depois os glifos ordenados pela tinta medida
 		var chars: Array = []
@@ -395,6 +395,10 @@ func _process(delta: float) -> void:
 		_last_cell = cc
 		state_mat.set_shader_parameter("shift", Vector2(d.x, -d.y))
 		mat.set_shader_parameter("cam_cell", Vector2(cc))
+		# diferença de altura do plano refletor → deslocamento em uv (poças)
+		var rk: float = 2.0 * cos(deg_to_rad(rig.pitch_deg)) / rig.size
+		mat.set_shader_parameter("refl_k", rk)
+		state_mat.set_shader_parameter("refl_k", rk)
 		state_mat.set_shader_parameter("cam_cell", Vector2(cc))
 		RenderingServer.global_shader_parameter_set("ascii_px_world", rig.size / maxf(world_vp.size.y, 1.0))
 	_update_lights()

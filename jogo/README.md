@@ -18,12 +18,19 @@ O jogo renderiza sempre em **1920×1080** (`display/window/stretch/mode = viewpo
 |---|---|
 | W A S D | andar |
 | Shift | correr |
-| E | interagir (abrir baú) |
+| J / clique | golpe leve (apertando de novo: combo de 3) |
+| K / botão direito | golpe pesado |
+| L / Ctrl (segurar) | defender (no tempo certo: defesa perfeita) |
+| Espaço | esquivar |
+| Q | curar (bandagem ou pão duro) |
+| E | interagir (abrir baú, descansar na fogueira) |
+| F10 | painel de telemetria de combate |
 | Tab ou I | inventário |
-| G | depuração: dá Garran por resolvido (abre a grade norte) |
+| F8 ou G | depuração: dá Garran por resolvido (abre a grade norte) |
 | T / Shift+T | avança / volta uma hora |
-| K | próximo clima (limpo → nublado → chuva → tempestade) |
-| J | chama um raio perto de Aren |
+| F5 | próximo clima (limpo → nublado → chuva → tempestade) |
+| F6 | chama um raio perto de Aren |
+| F7 | torna conhecido o dono da luz da torre |
 | F9 | alterna ASCII / imagem 3D crua (depuração) |
 | V | alterna o modo de visão "terminal verde", com transição em glitch |
 | B | modo de comparação: pontilhado Bayer 4×4 em vez de glifos |
@@ -83,6 +90,9 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--interact`, `--inventory`, `--resolve`: abre o baú ao alcance, abre o inventário, resolve Garran.
 - `--hour=13`, `--weather=tempestade`, `--strike`: hora, clima e um raio perto de Aren. Nas capturas o relógio fica parado e o clima não troca sozinho; `--timelapse` deixa correr.
 - `--climb`: testa subir na ponte pela lateral e pela rampa.
+- `--combat-test`: 11 regras de combate na cena real (`tecnico/combate.md` §7).
+- `--boss`, `--boss-hp=0.69`, `--finisher`: luta com Garran sem a introdução, com vida ajustada, e o golpe final cinematográfico.
+- `--swing=leve|pesado|leve_3`: golpe e captura no impacto (`_golpe.png`, `_golpe_cru.png`).
 - `--brake`, `--reverse` (com `--walk-left --run`): corre e solta, ou corre e inverte. Imprime tempo e distância e salva `_meio.png` e `_meio_cru.png` no meio da manobra.
 - No modo de captura, Aren ignora o teclado real e só usa a entrada simulada: a janela de teste rouba o foco, e o que você digitasse em outro app chegaria ao jogo.
 - `--bench`: tempo de quadro por ablação (rode com `--disable-vsync --max-fps 0`).

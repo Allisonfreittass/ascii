@@ -26,6 +26,8 @@ const WIND := [1.0, 1.3, 1.7, 2.6]
 @export var wind: Node
 
 var rain := 0.0
+## Chão molhado: sobe com a chuva, seca devagar (~1 min).
+var wetness := 0.0
 var overcast := 0.0
 var _wind_mult := 1.0
 var _wind_base := Vector2.ZERO
@@ -70,6 +72,11 @@ func _process(delta: float) -> void:
 		wind.strength = _wind_base.x * _wind_mult
 		wind.gust_strength = _wind_base.y * _wind_mult
 	RenderingServer.global_shader_parameter_set("ascii_rain", rain)
+	wetness = move_toward(wetness, 1.0 if rain > 0.2 else 0.0, delta / (8.0 if rain > 0.2 else 60.0))
+	RenderingServer.global_shader_parameter_set("ascii_wetness", wetness)
+	for p in get_tree().get_nodes_in_group("poca"):
+		p.visible = wetness > 0.15
+		p.scale.y = 1.0
 	# chuva e respingos acompanham o jogador
 	if player:
 		var p := player.global_position

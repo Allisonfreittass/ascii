@@ -77,6 +77,11 @@ A tabela vive em `jogo/render/ascii/materials.tres` (um `AsciiMaterialDef` por I
 | 15 | armadura | grade | 0,5 | ` =+x%#@` | placa escura: glifo denso, cor escura |
 | 16 | interativo | grade | 0,5 | ` .:=+#@` | baú fechado: dourado, com halo; a mesma cor para tudo que se pode usar |
 | 17 | brasa | grade | 0,5 | ` .,:*` | fogueira do abrigo |
+| 18 | inimigo | grade | 0,5 | ` .:-=+xX%` | desertores (material único, para trocar de uma vez) |
+| 19 | inimigo em antecipação | grade | 0,5 | ` :=+#%@` | silhueta clara durante a antecipação do golpe (combate.md §2) |
+| 20 | chefe | grade | 0,5 | ` .:=+x#%@` | Garran |
+| 21 | folhagem clara | grade | 1 | ` .,:;+*%` | pontas das copas (a 10 vira o miolo escuro): profundidade |
+| 22 | poça | grade | 1 | ` .-~=` | reflexiva, plano em 0 (o filtro desloca o reflexo planar do rio pela diferença de altura) |
 
 **Codificação:** até 24 IDs. O passe de ID escreve `id / 32` (a viewport é float16), e o estado por célula guarda `material*80 + nível*5 + aresta`, que é exato em float16 até 2048.
 
@@ -215,6 +220,8 @@ A biblioteca (JavaScript, MIT) não roda no Godot e não tem entrada de imagem; 
 - **Ambiente:** vaga-lumes sobre a grama, névoa rente ao rio (só sobre a água), lua atrás da cidade, que só aparece refletida.
 - **Ciclo do dia** (`world/ambience/sky_cycle.gd`, grupo `tempo`): relógio (12 min por dia, começa às 22 h). Move a luz principal (lua fixa atrás da cidade à noite; sol de leste a oeste de dia; laranja no crepúsculo), a luz ambiente e os vaga-lumes (só à noite), e **mistura as paletas do filtro** (noite, dia, crepúsculo e chuva) numa linha dinâmica da LUT, refeita 4× por segundo (`AsciiView.set_palette_weights`). P ainda força uma paleta fixa por vez.
 - **Clima** (`weather.gd`, grupo `clima`): limpo, nublado, chuva e tempestade, com transição de ~6 s e troca automática a cada 2–5 min (para estados vizinhos). Nuvens escurecem a luz e puxam para a paleta de chuva. Chuva: riscos (2400 partículas alinhadas à velocidade, em volta do jogador), respingos, anéis na água e grama molhada (`ascii_rain`), e vento até 2,6× mais forte.
+- **Sombras das copas na grama:** a grama é desenhada sem iluminação e não recebe sombra. As árvores viram uma textura global (`ascii_trees`: x, z, raio, altura), e `grass.gdshader` escurece as lâminas sob a sombra projetada pela direção da luz (`ascii_shadow`, escrita pelo ciclo do dia), balançando com o mesmo vento das copas.
+- **Chão molhado:** `clima.wetness` sobe com a chuva e seca em ~1 min; poças (material 22) aparecem e refletem. Com chuva, pontas de lâmina piscam em azul (gotas).
 - **Raios** (tempestade, a cada 5–14 s; J chama um): fita em zigue-zague com galhos, luz forte por ~0,3 s e clarão no filtro (`flash`). Onde cai na grama, queima: o canal A do mapa de pisoteio guarda a queimada (borda irregular; meia-vida de 2 min para voltar a crescer). As lâminas queimadas ficam curtas, tortas e carbonizadas, com brasas nas pontas, e sobem brasas, fumaça e uma luz de fogo que tremula. A chuva apaga as brasas e encurta o fogo.
 - **Subir degrau** (`aren.gd`): ao bater numa parede baixa, testa se o corpo cabe erguido até 35 cm e um pouco à frente, sobe e assenta no degrau. Junto com a rampa da cabeceira sul e os lados da ponte abertos em terra, ele volta para a ponte de qualquer lado.
 - **Peso da armadura** (`aren.gd`): a velocidade tem módulo e direção separados. A direção gira com limite (9 rad/s andando, 3 correndo), e curvas fechadas custam até 45% da velocidade. Inverter correndo obriga a frear primeiro (≈0,65 s até andar para o outro lado), e soltar o direcional correndo freia em ≈0,5 s, em ≈1,3 m, com pose própria: pé da frente fincado, tronco para trás, agachado, braços e capa jogados para a frente. O corpo olha para onde o movimento vai (sem deslizar de lado), inclina para dentro nas curvas, e o tronco é uma mola puxada pela aceleração, que balança ao parar.

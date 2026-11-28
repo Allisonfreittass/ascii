@@ -17,6 +17,28 @@ global uniform sampler2D ascii_trail : filter_linear, repeat_disable;
 global uniform vec4 ascii_trail_rect;
 // chuva (weather.gd): grama molhada fica mais escura
 global uniform float ascii_rain;
+// árvores (x, z, raio, altura) e sombra (direção por metro de altura, força)
+global uniform sampler2D ascii_trees : filter_nearest;
+global uniform int ascii_tree_count;
+global uniform vec4 ascii_shadow;
+
+// Sombra das copas sobre a grama: elipses suaves deslocadas pela direção da
+// luz, balançando com o vento como as copas (foliage.gdshader).
+float canopy_shadow(vec2 p) {
+	float sh = 0.0;
+	for (int i = 0; i < 64; i++) {
+		if (i >= ascii_tree_count) break;
+		vec4 t = texelFetch(ascii_trees, ivec2(i, 0), 0);
+		vec2 c = t.xy + ascii_shadow.xy * t.w * 0.75;
+		c += wind_offset(t.xy, t.x * 0.37 + t.y * 0.21) * t.w * 0.18;
+		vec2 dd = (p - c) / vec2(t.z * 1.15, t.z * 0.95);
+		float d = length(dd);
+		// borda irregular, como folhas
+		float edge = 0.12 * sin(atan(dd.y, dd.x) * 7.0 + t.x) + 0.06 * sin(atan(dd.y, dd.x) * 13.0);
+		sh = max(sh, 1.0 - smoothstep(0.55 + edge, 1.05 + edge, d));
+	}
+	return sh * ascii_shadow.z;
+}
 
 uniform float line_px = 1.1;
 uniform float dot_px = 3.0;
@@ -72,6 +94,12 @@ void vertex() {
 		tint = mix(tint, vec3(1.0, 0.42, 0.1) * 1.6 * flick, lit);
 	}
 	tint *= 1.0 - 0.18 * ascii_rain;
+	tint *= 1.0 - canopy_shadow(base.xz) * 0.85;
+	// gotas na ponta das lâminas: pontos azuis piscando com a chuva
+	if (UV2 != vec2(0.0) && ascii_rain > 0.01) {
+		float gl = step(1.0 - 0.06 * ascii_rain, fract(sin(dot(base.xz + floor(TIME * 2.5 + phase), vec2(41.3, 17.9))) * 9731.7));
+		tint = mix(tint, vec3(0.55, 0.75, 1.0) * 1.7, gl);
+	}
 	// grama amassada fica mais escura; a sombra falsa escurece em volta de Aren
 	float dc = distance(base.xz, ascii_clear_center.xz + vec2(0.0, 0.12));
 	float shade = 1.0 - shadow_strength * (1.0 - smoothstep(0.25, shadow_radius, dc));

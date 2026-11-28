@@ -50,11 +50,13 @@ func _ready() -> void:
 	_city(world)
 	_trees(world)
 	_rocks(world)
+	_puddles(world)
 	_bounds(world)
 	_rest_area(world)
 	_chests(world)
 	_regions(world)
 	var aren := _aren(world)
+	_enemies(world)
 	_grass(world, aren)
 	_ambience(world)
 	var rig := CameraRig.new()
@@ -88,6 +90,7 @@ func _ready() -> void:
 	hud.set_script(Hud)
 	hud.name = "HUD"
 	add_child(hud)
+	Events.actor_died.connect(_on_actor_died)
 	_shot_harness()
 
 # ---------- helpers
@@ -341,11 +344,25 @@ func _bridge(w: Node3D) -> void:
 			w.add_child(pil)
 			_static(w, pil.position, Vector3(0.8, hs[k], 0.8))
 			k += 1
-	# mastro do estandarte no centro: o marco da arena
-	_box(w, Vector3(0, DECK_Y + 2.1, 0), Vector3(0.2, 4.2, 0.2), Color(0.35, 0.27, 0.2), M.MADEIRA)
-	_box(w, Vector3(0, DECK_Y + 4.0, 0), Vector3(1.3, 0.1, 0.1), Color(0.35, 0.27, 0.2), M.MADEIRA)
-	_box(w, Vector3(0.0, DECK_Y + 3.25, 0.02), Vector3(1.15, 1.5, 0.05), Color(0.45, 0.16, 0.14), M.ESTANDARTE)
-	_static(w, Vector3(0, DECK_Y + 1.0, 0), Vector3(0.3, 2.0, 0.3))
+	# mastro do estandarte no centro: o marco da arena. É um nó próprio: o
+	# estandarte cai dele e Garran o arranca na fase 2 (garran/brain.gd)
+	var mast := Node3D.new()
+	mast.name = "Mastro"
+	mast.position = Vector3(0, DECK_Y, 0)
+	w.add_child(mast)
+	_box(mast, Vector3(0, 2.1, 0), Vector3(0.2, 4.2, 0.2), Color(0.35, 0.27, 0.2), M.MADEIRA)
+	_box(mast, Vector3(0, 4.0, 0), Vector3(1.3, 0.1, 0.1), Color(0.35, 0.27, 0.2), M.MADEIRA)
+	var flag := _box(mast, Vector3(0.0, 3.25, 0.02), Vector3(1.15, 1.5, 0.05), Color(0.45, 0.16, 0.14), M.ESTANDARTE)
+	flag.name = "Estandarte"
+	var col := StaticBody3D.new()
+	col.name = "Colisao"
+	var ccs := CollisionShape3D.new()
+	var cbs := BoxShape3D.new()
+	cbs.size = Vector3(0.3, 2.0, 0.3)
+	ccs.shape = cbs
+	ccs.position.y = 1.0
+	col.add_child(ccs)
+	mast.add_child(col)
 	# grade levadiça entre a arena e a margem norte, com batentes de pedra
 	var gate := Node3D.new()
 	gate.set_script(Gate)
@@ -418,25 +435,72 @@ func _trees(w: Node3D) -> void:
 		spots.append(p)
 	# beira do lago, na margem norte
 	spots.append_array([Vector3(-36.5, 0, -9), Vector3(-38.5, 0, -12), Vector3(-21.2, 0, -14.5)])
+	var data := Image.create(64, 1, false, Image.FORMAT_RGBAF)
 	for i in spots.size():
+		var radius: float
+		var height: float
 		if i % 3 == 0:
-			_conifer(w, spots[i], rng.randf_range(4.5, 7.0))
+			height = rng.randf_range(4.5, 7.0)
+			radius = height * 0.26
+			_conifer(w, spots[i], height)
 		else:
-			_broadleaf(w, spots[i], rng.randf_range(1.3, 2.0))
+			radius = rng.randf_range(1.3, 2.0)
+			height = 2.4 + radius * 1.4
+			_broadleaf(w, spots[i], radius)
+		if i < 64:
+			data.set_pixel(i, 0, Color(spots[i].x, spots[i].z, radius, height))
+	# sombras das copas na grama (grass.gdshader): a grama não recebe sombra
+	# de luz (é desenhada sem iluminação), então a sombra é calculada lá
+	RenderingServer.global_shader_parameter_set("ascii_trees", ImageTexture.create_from_image(data))
+	RenderingServer.global_shader_parameter_set("ascii_tree_count", mini(spots.size(), 64))
+
+const FOLHAGEM_CLARA := 21
 
 func _trunk(t: Node3D, h: float, r: float) -> void:
+	var bark := Color(0.22, 0.17, 0.12)
 	var trunk := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = r * 0.6
+	cm.top_radius = r * 0.55
 	cm.bottom_radius = r
 	cm.height = h
-	cm.material = _mat(Color(0.2, 0.16, 0.12))
+	cm.radial_segments = 10
+	cm.material = _mat(bark)
 	trunk.mesh = cm
 	trunk.position.y = h * 0.5
 	trunk.set_meta("ascii_material", M.MADEIRA)
 	t.add_child(trunk)
+	# raízes: cones baixos abrindo do pé do tronco
+	for k in 4:
+		var a := k * TAU / 4.0 + rng.randf() * 0.5
+		var root := MeshInstance3D.new()
+		var rm := CylinderMesh.new()
+		rm.top_radius = r * 0.35
+		rm.bottom_radius = r * 0.12
+		rm.height = r * 2.6
+		rm.material = _mat(bark.darkened(0.1))
+		root.mesh = rm
+		root.position = Vector3(cos(a) * r * 0.9, r * 0.35, sin(a) * r * 0.9)
+		root.rotation = Vector3(sin(a) * 1.15, 0, -cos(a) * 1.15)
+		root.set_meta("ascii_material", M.MADEIRA)
+		t.add_child(root)
 
-func _crown(t: Node3D, mesh: PrimitiveMesh, pos: Vector3, c: Color, sway: float) -> void:
+func _branch(t: Node3D, from: Vector3, to: Vector3, r: float) -> void:
+	var b := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r * 0.5
+	cm.bottom_radius = r
+	cm.height = from.distance_to(to)
+	cm.radial_segments = 6
+	cm.material = _mat(Color(0.22, 0.17, 0.12))
+	b.mesh = cm
+	b.position = (from + to) * 0.5
+	var up := (to - from).normalized()
+	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+	b.basis = Basis(side, up, side.cross(up)).orthonormalized()
+	b.set_meta("ascii_material", M.MADEIRA)
+	t.add_child(b)
+
+func _crown(t: Node3D, mesh: PrimitiveMesh, pos: Vector3, c: Color, sway: float, mid := M.FOLHAGEM) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	var sm := ShaderMaterial.new()
@@ -445,38 +509,94 @@ func _crown(t: Node3D, mesh: PrimitiveMesh, pos: Vector3, c: Color, sway: float)
 	sm.set_shader_parameter("sway", sway)
 	mi.material_override = sm
 	mi.position = pos
-	mi.set_meta("ascii_material", M.FOLHAGEM)
+	mi.set_meta("ascii_material", mid)
 	mi.set_meta("ascii_sway", sway)
 	t.add_child(mi)
 
+## Conífera: cinco camadas de cone, alternando o tom (escuro dentro, claro
+## nas pontas), levemente tortas, com o topo fino.
 func _conifer(w: Node3D, p: Vector3, h: float) -> void:
 	var t := Node3D.new()
 	t.position = p
+	t.rotation.y = rng.randf() * TAU
 	w.add_child(t)
-	_trunk(t, h * 0.35, 0.22)
-	var c := Color(0.08, 0.17, 0.14)
-	for k in 3:
+	_trunk(t, h * 0.4, 0.2)
+	var dark := Color(0.06, 0.14, 0.11)
+	var light := Color(0.12, 0.24, 0.18)
+	var tiers := 5
+	for k in tiers:
+		var f := float(k) / (tiers - 1)
 		var cone := CylinderMesh.new()
 		cone.top_radius = 0.0
-		cone.bottom_radius = (1.5 - k * 0.38) * h / 6.0
-		cone.height = h * 0.38
-		_crown(t, cone, Vector3(0, h * (0.38 + k * 0.2), 0), c.lightened(k * 0.05), 0.08 + k * 0.04)
+		cone.bottom_radius = lerpf(1.55, 0.45, f) * h / 6.0
+		cone.height = h * lerpf(0.34, 0.22, f)
+		cone.radial_segments = 9
+		var y := h * lerpf(0.32, 0.88, f)
+		var light_tier := k % 2 == 1
+		_crown(t, cone, Vector3(rng.randf_range(-0.06, 0.06), y, rng.randf_range(-0.06, 0.06)),
+			light if light_tier else dark, 0.06 + f * 0.08, FOLHAGEM_CLARA if light_tier else M.FOLHAGEM)
 
+## Copada: galhos saindo do tronco e uma copa em camadas: cachos grandes e
+## escuros no miolo, cachos menores e claros nas pontas dos galhos e no topo.
 func _broadleaf(w: Node3D, p: Vector3, r: float) -> void:
 	var t := Node3D.new()
 	t.position = p
+	t.rotation.y = rng.randf() * TAU
 	w.add_child(t)
-	_trunk(t, 2.6, 0.26)
-	var c := Color(0.12, 0.2, 0.15)
-	for k in 4:
+	var th := 2.4
+	_trunk(t, th, 0.28)
+	var dark := Color(0.08, 0.15, 0.11)
+	var light := Color(0.15, 0.27, 0.18)
+	var core := SphereMesh.new()
+	core.radius = r * 0.9
+	core.height = r * 1.5
+	core.radial_segments = 12
+	core.rings = 6
+	_crown(t, core, Vector3(0, th + r * 0.55, 0), dark, 0.08)
+	var n := 5
+	for k in n:
+		var a := k * TAU / n + rng.randf_range(-0.3, 0.3)
+		var dirv := Vector3(cos(a), 0, sin(a))
+		var tip := Vector3(0, th + rng.randf_range(0.2, 0.7), 0) + dirv * r * rng.randf_range(0.75, 1.05)
+		_branch(t, Vector3(0, th - 0.4, 0), tip - Vector3(0, 0.15, 0), 0.08)
 		var sm := SphereMesh.new()
-		var rr := r * rng.randf_range(0.6, 0.85)
+		var rr := r * rng.randf_range(0.42, 0.6)
 		sm.radius = rr
-		sm.height = rr * 1.7
-		sm.radial_segments = 12
-		sm.rings = 6
-		var off := Vector3(rng.randf_range(-0.8, 0.8), 3.2 + rng.randf_range(0.0, 1.0), rng.randf_range(-0.8, 0.8)) * Vector3(r * 0.6, 1, r * 0.6)
-		_crown(t, sm, off, c.lightened(rng.randf_range(0.0, 0.12)), 0.12)
+		sm.height = rr * 1.6
+		sm.radial_segments = 10
+		sm.rings = 5
+		_crown(t, sm, tip + Vector3(0, rr * 0.3, 0), light.lightened(rng.randf_range(0.0, 0.1)), 0.13, FOLHAGEM_CLARA)
+	var top := SphereMesh.new()
+	top.radius = r * 0.55
+	top.height = r * 0.9
+	_crown(t, top, Vector3(0, th + r * 1.2, 0), light.lightened(0.08), 0.16, FOLHAGEM_CLARA)
+
+## Poças: aparecem com o chão molhado (clima.wetness) e refletem como a água
+## (material 22: reflexo planar deslocado para a altura do chão).
+func _puddles(w: Node3D) -> void:
+	var spots := [Vector3(0.4, 0, 12.5), Vector3(-2.2, 0, 15.0), Vector3(1.8, 0, 17.5), Vector3(-6.0, 0, 13.6),
+		Vector3(-11.5, 0, 17.0), Vector3(-0.6, 0, 20.5), Vector3(5.0, 0, 14.0), Vector3(9.0, 0, 18.5)]
+	for p in spots:
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = rng.randf_range(0.5, 1.1)
+		cm.bottom_radius = cm.top_radius
+		cm.height = 0.01
+		cm.radial_segments = 10
+		mi.mesh = cm
+		var sm := ShaderMaterial.new()
+		sm.shader = WATER_SHADER
+		sm.set_shader_parameter("flow", Vector2.ZERO)
+		sm.set_shader_parameter("sparkle_density", 0.12)
+		mi.material_override = sm
+		mi.position = p + Vector3(0, 0.015, 0)
+		mi.scale = Vector3(rng.randf_range(0.8, 1.6), 1, rng.randf_range(0.6, 1.1))
+		mi.rotation.y = rng.randf() * TAU
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("ascii_material", 22)
+		mi.add_to_group("poca")
+		mi.visible = false
+		w.add_child(mi)
 
 ## Pedras na beira do lago e do rio.
 func _rocks(w: Node3D) -> void:
@@ -599,7 +719,10 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	g.name = "Grama"
 	g.area = Rect2(-40, 7.6, 80, 28)
 	# caminho de terra até a ponte
-	g.exclude.append(Rect2(-1.4, 7.6, 2.8, 4.5))
+	# caminho e rampa da ponte: lâmina balançando sobre a pedra muda o glifo da
+	# célula de pedra (medido no --flicker), então a grama não encosta nela
+	g.exclude.append(Rect2(-2.7, 7.6, 5.4, 3.8))
+	g.exclude.append(Rect2(-1.4, 11.4, 2.8, 1.0))
 	g.exclude.append(POND.grow(0.1))
 	g.exclude.append(Rect2(-8.6, 8.0, 5.2, 4.6))  # abrigo
 	# juncos em volta da lagoa: lâminas longas, escuras e mais retas
@@ -675,6 +798,11 @@ func _rest_area(w: Node3D) -> void:
 		e.position = c + Vector3(rng.randf_range(-0.25, 0.25), 0.04, rng.randf_range(-0.25, 0.25))
 		e.set_meta("ascii_material", M.BRASA)
 		w.add_child(e)
+	var rp := Node3D.new()
+	rp.set_script(load("res://world/props/rest_point.gd"))
+	rp.name = "Descanso"
+	rp.position = c
+	w.add_child(rp)
 	var fire := OmniLight3D.new()
 	fire.name = "Fogueira"
 	fire.light_color = Color(1.0, 0.55, 0.25)
@@ -740,6 +868,71 @@ func _regions(w: Node3D) -> void:
 		a.boss_id = r.get("boss", "")
 		w.add_child(a)
 
+## Inimigos: dois desertores no caminho do bosque (M5: lutar contra dois ao
+## mesmo tempo) e Garran na arena da ponte.
+const Brain := preload("res://actors/enemies/desertor/brain.gd")
+const GarranBrain := preload("res://actors/bosses/garran/brain.gd")
+
+func _fighter(w: Node3D, nm: String, pos: Vector3, look: Dictionary, atks: Array, stats: Dictionary, scale := 1.0, radius := 0.35) -> CharacterBody3D:
+	var body := CharacterBody3D.new()
+	body.name = nm
+	body.set_script(load("res://actors/aren/aren.gd"))
+	body.is_player = false
+	body.aparencia = look
+	var list: Array[AttackData] = []
+	for a in atks:
+		list.append(load("res://combat/attack_data/%s.tres" % a))
+	body.ataques = list
+	body.stats = stats
+	body.model_scale = scale
+	body.walk_speed = 2.2
+	body.run_speed = 4.0
+	body.position = pos
+	body.add_to_group("inimigo")
+	body.add_to_group("ascii_halo")
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = radius
+	cap.height = 1.8 * scale
+	cs.shape = cap
+	cs.position.y = 0.9 * (scale - 1.0)
+	body.add_child(cs)
+	w.add_child(body)
+	return body
+
+func _enemies(w: Node3D) -> void:
+	var desertor := {
+		"material": 18, "cruz": false, "carta": false, "escudo_costas": false, "elmo": "chapeu",
+		"capa_comprimento": [0.3, 0.28, 0.22, 0.16],
+		"cores": {"WHITE": Color(0.42, 0.38, 0.3), "CAPE": Color(0.3, 0.26, 0.2), "PLATE": Color(0.28, 0.27, 0.25)},
+	}
+	var atks := ["desertor_corte", "desertor_estocada", "desertor_chute"]
+	var st := {"vida_max": 80.0, "equilibrio_max": 35.0, "estamina_max": 0.0}
+	for p in [Vector3(-15.0, 1.2, 19.0), Vector3(-17.5, 1.2, 21.5)]:
+		var d := _fighter(w, "Desertor", p, desertor, atks, st)
+		d.rotation.y = randf() * TAU
+		var b := Node.new()
+		b.set_script(Brain)
+		b.name = "Cerebro"
+		b.add_to_group("cerebro_inimigo")
+		d.add_child(b)
+	var garran_look := {
+		"material": 20, "carta": false, "escudo_costas": false, "escudo_braco": true,
+		"cores": {"WHITE": Color(0.5, 0.46, 0.38), "PLATE": Color(0.22, 0.22, 0.24), "CAPE": Color(0.35, 0.1, 0.08)},
+	}
+	var g := _fighter(w, "Garran", Vector3(0, DECK_Y + 1.2 * 1.25, -3.2),
+		garran_look, ["garran_corte", "garran_investida", "garran_golpe_cima", "garran_varredura"],
+		{"vida_max": 650.0, "equilibrio_max": 140.0, "estamina_max": 0.0, "regen_equilibrio": 14.0}, 1.25, 0.45)
+	g.rotation.y = PI
+	g.walk_speed = 2.0
+	var gb := Node.new()
+	gb.set_script(GarranBrain)
+	gb.name = "Cerebro"
+	gb.arena = ARENA
+	gb.mast = w.get_node("Mastro")  # antes de entrar na árvore: o _ready precisa dele
+	g.add_child(gb)
+	gb.add_to_group("cerebro_inimigo")
+
 ## Aren: cápsula de colisão; o modelo de cruzado e a animação ficam em
 ## actors/aren/ (aren_model.gd e aren.gd).
 func _aren(w: Node3D) -> CharacterBody3D:
@@ -760,29 +953,40 @@ func _aren(w: Node3D) -> CharacterBody3D:
 	w.add_child(body)
 	return body
 
-# ---------- depuração: L torna conhecido o dono da luz da torre (ela entra no reflexo)
+# ---------- depuração (teclas F: J, K e L são do combate)
+# F5: próximo clima · F6: raio · F7: dono da luz da torre conhecido ·
+# F8 ou G: Garran resolvido · T / Shift+T: hora
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_L:
-		Events.light_owner_known.emit("torre_arken")
-	# T: +1 hora (Shift: -1); K: próximo clima; J: chama um raio
-	if event is InputEventKey and event.pressed and not event.echo:
-		var sky := find_child("Tempo", false, false)
-		var weather := find_child("Clima", false, false)
-		match event.physical_keycode:
-			KEY_T:
-				sky.hour = fposmod(sky.hour + (-1.0 if event.shift_pressed else 1.0), 24.0)
-			KEY_K:
-				weather.set_estado(weather.estado + 1)
-			KEY_J:
-				weather.strike()
-	# G: dá Garran por resolvido (o combate é do M6); abre a grade norte
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_G:
-		Events.boss_resolved.emit("garran", "derrotado")
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var sky := find_child("Tempo", false, false)
+	var weather := find_child("Clima", false, false)
+	match event.physical_keycode:
+		KEY_T:
+			sky.hour = fposmod(sky.hour + (-1.0 if event.shift_pressed else 1.0), 24.0)
+		KEY_F5:
+			weather.set_estado(weather.estado + 1)
+		KEY_F6:
+			weather.strike()
+		KEY_F7:
+			Events.light_owner_known.emit("torre_arken")
+		KEY_F8, KEY_G:
+			Events.boss_resolved.emit("garran", "derrotado")
+
+## Morte de Aren: depois de um instante, volta ao último descanso.
+func _on_actor_died(actor: Node) -> void:
+	if not actor.is_in_group("jogador"):
+		return
+	await get_tree().create_timer(2.8).timeout
+	var rp := get_tree().get_first_node_in_group("descanso")
+	if rp:
+		rp.rest(true)
 
 # ---------- captura para testes:
 # -- --shot=arquivo.png [--raw] [--vision] [--walk] [--pos=x,z] [--known]
 #    [--dither] [--palette=N] [--bench] [--flicker] [--debug] [--walk-left] [--run] [--hide=No1,No2]
 #    [--interact] [--inventory] [--resolve] [--brake] [--reverse] [--climb]
+#    [--combat-test] [--boss] [--boss-hp=F] [--finisher] [--swing=leve|pesado|leve_3]
 #    [--hour=H] [--weather=limpo|nublado|chuva|tempestade] [--strike] [--timelapse]
 func _key(code: Key) -> void:
 	var ev := InputEventKey.new()
@@ -818,6 +1022,7 @@ func _shot_harness() -> void:
 			wn.set_estado(["limpo", "nublado", "chuva", "tempestade"].find(a.substr(10)))
 			wn.rain = wn.RAIN[wn.estado]
 			wn.overcast = wn.OVERCAST[wn.estado]
+			wn.wetness = 1.0 if wn.rain > 0.2 else 0.0
 	# capturas: relógio parado e sem troca automática de clima (a não ser --timelapse)
 	if not "--timelapse" in args:
 		(find_child("Tempo", false, false)).day_minutes = 0.0
@@ -832,6 +1037,35 @@ func _shot_harness() -> void:
 	if "--strike" in args:
 		var wn := find_child("Clima", false, false)
 		wn.strike.call_deferred(aren.global_position + Vector3(2.5, 0, -1.0))
+	# --boss: começa a luta com Garran sem a introdução; --boss-hp=0.69 ajusta a vida
+	if "--boss" in args:
+		var g := find_child("Garran", true, false)
+		var gb := g.get_node("Cerebro")
+		aren.global_position = Vector3(0, 1.5, 2.5)
+		gb.state = "luta"
+		gb.player = aren
+		g.add_to_group("em_combate")
+		Events.boss_bar.emit("Garran, o Porta-Estandarte", 1.0)
+		for a in args:
+			if a.begins_with("--boss-hp="):
+				var f := float(a.substr(10))
+				g.rig.combatant.vida = g.rig.combatant.vida_max * f
+				Events.boss_bar.emit("Garran, o Porta-Estandarte", f)
+				gb._on_health(f)
+	# --finisher: golpe final em Garran (testa a cena cinematográfica)
+	if "--finisher" in args:
+		var g := find_child("Garran", true, false)
+		var gb := g.get_node("Cerebro")
+		aren.global_position = Vector3(0, 1.5, -0.8)
+		g.global_position = Vector3(0, 1.8, -2.4)
+		gb.state = "luta"
+		gb.player = aren
+		await get_tree().create_timer(0.3).timeout
+		g.rig.combatant.vida = 5.0
+		g.receive_hit(load("res://combat/attack_data/aren_pesado.tres"), aren)
+		await get_tree().create_timer(0.6, true, false, true).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_lento.png"))
+		await get_tree().create_timer(2.0, true, false, true).timeout
 	if "--resolve" in args:
 		Events.boss_resolved.emit.call_deferred("garran", "derrotado")
 	if "--known" in args:
@@ -884,6 +1118,18 @@ func _shot_harness() -> void:
 			await get_tree().physics_frame
 		print("SUBIDA rampa sul: z=%.2f y=%.2f (na ponte se z < 8 e y > 1.1)" % [aren.global_position.z, aren.global_position.y])
 		aren.scripted_dir = Vector2.ZERO
+	# --swing: golpe leve (ou --swing=pesado / leve_3) e captura no impacto
+	for a in args:
+		if a.begins_with("--swing"):
+			var which := a.substr(8) if a.length() > 7 else "leve"
+			aren.rotation.y = 0.0
+			aren.attack(StringName("aren_" + which))
+			var atk: AttackData = aren.current
+			await get_tree().create_timer(atk.antecipacao + atk.ativa * 0.7).timeout
+			get_viewport().get_texture().get_image().save_png(path.replace(".png", "_golpe.png"))
+			_view().world_vp.get_texture().get_image().save_png(path.replace(".png", "_golpe_cru.png"))
+	if "--combat-test" in args:
+		await _combat_test()
 	if "--flicker" in args:
 		await _flicker_test("--walk" in args)
 	if "--bench" in args:
@@ -929,6 +1175,98 @@ func _shot_harness() -> void:
 			print(info)
 			i += 1
 	get_tree().quit()
+
+## Teste de combate na cena real (--combat-test). Imprime OK/FALHA por regra
+## de tecnico/combate.md.
+func _combat_test() -> void:
+	var aren := find_child("Aren", true, false)
+	var deserters := get_tree().get_nodes_in_group("inimigo").filter(func(e): return e.name.begins_with("Desertor"))
+	var d: CharacterBody3D = deserters[0]
+	var ok := [0, 0]
+	var check := func(nome: String, cond: bool, extra := ""):
+		ok[0 if cond else 1] += 1
+		print("COMBATE %s  %s  %s" % ["OK   " if cond else "FALHA", nome, extra])
+	var wait := func(t: float):
+		await get_tree().create_timer(t).timeout
+	var corte: AttackData = load("res://combat/attack_data/desertor_corte.tres")
+	var chute: AttackData = load("res://combat/attack_data/desertor_chute.tres")
+	var pesado: AttackData = load("res://combat/attack_data/aren_pesado.tres")
+	# estamina: gasta no golpe, só recupera depois de ~0,6 s parado
+	aren.revive(Vector3(-4, 1.2, 14))
+	await wait.call(0.3)
+	var c: Combatant = aren.rig.combatant
+	var e0 := c.estamina
+	aren.attack(&"aren_leve")
+	await wait.call(0.05)
+	check.call("golpe leve gasta estamina", is_equal_approx(c.estamina, e0 - 16.0), "%.1f → %.1f" % [e0, c.estamina])
+	await wait.call(0.4)
+	var e1 := c.estamina
+	await wait.call(1.2)
+	check.call("estamina recupera depois de parar", c.estamina > e1 + 10.0, "%.1f → %.1f" % [e1, c.estamina])
+	# defesa perfeita (0,15 s) e defesa comum
+	aren.set_block(true)
+	await get_tree().physics_frame
+	var r1: String = aren.receive_hit(corte, d)
+	check.call("defesa no tempo certo é perfeita", r1 == "defesa_perfeita", r1)
+	await wait.call(0.4)
+	var v0 := c.vida
+	var r2: String = aren.receive_hit(corte, d)
+	check.call("defesa comum reduz o dano", r2 == "defendeu" and v0 - c.vida < corte.dano * 0.5, "%s, perdeu %.1f" % [r2, v0 - c.vida])
+	var r3: String = aren.receive_hit(chute, d)
+	check.call("chute quebra a defesa", r3 == "quebrou_defesa", r3)
+	aren.set_block(false)
+	await wait.call(1.2)
+	# esquiva: invulnerável no meio
+	aren.revive(Vector3(-4, 1.2, 14))
+	aren.dodge(Vector2(1, 0))
+	await wait.call(0.15)
+	var r4: String = aren.receive_hit(corte, d)
+	check.call("esquiva tem invulnerabilidade", r4 == "esquivou", r4)
+	await wait.call(0.6)
+	# equilíbrio: golpes pesados atordoam o desertor
+	d.revive(Vector3(-4, 1.2, 12))
+	var st := [false]  # lambdas capturam por valor: usa um array
+	d.rig.combatant.staggered.connect(func(): st[0] = true, CONNECT_ONE_SHOT)
+	d.receive_hit(pesado, aren)
+	check.call("golpe pesado quebra o equilíbrio do desertor", st[0])
+	await wait.call(1.5)
+	# hitbox ligada pela trilha de animação: acerta quem está na frente
+	d.revive(Vector3(-4, 1.2, 12.8))
+	aren.revive(Vector3(-4, 1.2, 14))
+	aren.rotation.y = 0.0
+	await wait.call(0.2)
+	var hv: float = d.rig.combatant.vida
+	aren.attack(&"aren_leve")
+	await wait.call(0.8)
+	check.call("hitbox da animação acerta o golpe", d.rig.combatant.vida < hv, "%.0f → %.0f" % [hv, d.rig.combatant.vida])
+	# repetição: 3 golpes leves seguidos e o desertor marca a punição
+	var brain := d.get_node("Cerebro")
+	brain.state = "combate"
+	brain.memory.clear()
+	for i in 3:
+		Events.player_action.emit("ataque_leve", {})
+	check.call("desertor percebe a repetição", brain.punish == "ataque_leve", brain.punish)
+	brain.reset()
+	# Garran: estandarte cai com 70% e ele fica vulnerável ao pegar
+	var g := find_child("Garran", true, false)
+	var gb := g.get_node("Cerebro")
+	gb.state = "luta"
+	gb.player = aren
+	aren.revive(Vector3(4, 1.2, 14))
+	g.rig.combatant.vida = g.rig.combatant.vida_max * 0.69
+	gb._on_health(0.69)
+	await wait.call(0.3)
+	check.call("estandarte cai com 70% da vida", gb.state == "buscar", gb.state)
+	var vul := false
+	for i in 300:
+		await get_tree().physics_frame
+		if g.rig.combatant.vulneravel:
+			vul = true
+			break
+	check.call("Garran fica vulnerável ao pegar o estandarte", vul, gb.state)
+	gb.reset()
+	aren.revive(Vector3(0, 1.2, 10.5))
+	print("COMBATE resultado: %d ok, %d falhas" % ok)
 
 ## Mede o tempo de quadro (sem vsync: rode com --disable-vsync --max-fps 0).
 ## O Godot não mede GPU por viewport no Metal, então o custo de cada parte sai

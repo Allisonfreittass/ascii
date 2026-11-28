@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"desertor_estocada"
+antecipacao = 0.7
+ativa = 0.12
+recuperacao = 0.55
+dano = 20
+dano_equilibrio = 18
+custo_estamina = 0
+aviso = true
+alcance = 1.8
+tamanho = Vector3(0.8, 1.2, 2.3)
+avanco = 0.9
+empurrao = 2.5
+quebra_defesa = false
+punicao_se_errar = 0.0
+pose = &"estocada"
