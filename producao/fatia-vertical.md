@@ -27,11 +27,15 @@ Em ordem. Cada marco só começa quando o anterior cumpre o critério de pronto.
 
 ### M0 — Projeto
 
+> **Feito (2026-11-28), com mudança:** Godot 4.7 só com GDScript (sem .NET) e Ink por interpretador próprio em vez do plugin `godot-ink` (`tecnico/estado-narrativo.md` §10).
+
 - Godot 4 .NET instalado; repositório com Git LFS; estrutura de pastas de `tecnico/arquitetura.md` §3.
 - Plugin `godot-ink` funcionando com um `.ink` de teste.
 - **Pronto quando:** um botão na tela roda uma fala do Ink e grava uma variável.
 
 ### M1 — Filtro ASCII sobre greybox
+
+> **Feito (2026-11-28):** filtro em SubViewports (cor, ID de material com 25 materiais, reflexo planar, histerese por célula), em 1920×1080. Ver `tecnico/render-ascii.md` e `jogo/README.md`.
 
 - Greybox da Ponte de Arken: ponte, portão, água, torre com uma luz, cápsula no lugar de Aren.
 - `CompositorEffect` com luminância → rampa, bordas, paleta e histerese.
@@ -41,6 +45,8 @@ Em ordem. Cada marco só começa quando o anterior cumpre o critério de pronto.
 > Este é o marco de maior risco. Se a imagem não for legível ou piscar demais, ajustar aqui antes de qualquer outra coisa. A arte "A volta" no canvas de design é a referência de leitura.
 
 ### M2 — Aren e câmera
+
+> **Feito (2026-11-28):** Aren cruzado com marcha por poses, peso de armadura, câmera 3/4 ortográfica em passos de célula. Ver `.claude/skills/combate-espada` §4.
 
 - Controlador 3/4 (andar, correr, interagir), câmera em passos de célula.
 - Modelo low-poly provisório com manto, espada e carta.
@@ -65,12 +71,16 @@ Em ordem. Cada marco só começa quando o anterior cumpre o critério de pronto.
 
 ### M5 — Combate base
 
+> **Feito (2026-11-28):** golpes com combo, defesa cruzada, esquiva e rolamento, desertores que punem repetição, desmembramento, telemetria. `--combat-test` (12), `--block-test`, `--kill-test`, `--dodge-test`. Ver `tecnico/combate.md` §7.
+
 - Estamina, `AttackData`, hitboxes por animação, esquiva, defesa, cura.
 - Um inimigo comum (soldado desertor) que pune repetição.
 - `Telemetry` gravando.
 - **Pronto quando:** lutar contra dois desertores ao mesmo tempo é difícil, mas cada morte parece culpa do jogador.
 
 ### M6 — Garran
+
+> **Feito (2026-11-28):** duas fases, quatro golpes, estandarte com janela de punição, finalização cinematográfica com execução (`--finisher`).
 
 - Duas fases, quatro golpes, mecânica do estandarte, avisos na camada nítida.
 - Cena de entrada e de finalização em Ink.

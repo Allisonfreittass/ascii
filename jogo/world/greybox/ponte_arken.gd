@@ -14,6 +14,7 @@ const FOLIAGE_SHADER := preload("res://world/props/foliage.gdshader")
 const Chest := preload("res://world/props/chest.gd")
 const LowPoly := preload("res://world/props/lowpoly.gd")
 const Borders := preload("res://world/props/borders.gd")
+const Fish := preload("res://world/props/fish.gd")
 const RegionArea := preload("res://world/props/region_area.gd")
 const Gate := preload("res://world/props/gate.gd")
 const Hud := preload("res://ui/hud/hud.gd")
@@ -23,6 +24,14 @@ const Weather := preload("res://world/ambience/weather.gd")
 
 var _env: Environment
 var _moon: DirectionalLight3D
+var _moon_mesh: Node3D
+var _moon_off := Vector3.ZERO
+
+func _process(_delta: float) -> void:
+	if _moon_mesh:
+		var pl := get_tree().get_first_node_in_group("jogador") as Node3D
+		if pl:
+			_moon_mesh.global_position = Vector3(pl.global_position.x, 0, pl.global_position.z) + _moon_off
 
 ## Superfície sob um ponto, para o som dos passos (Sound.surface_at).
 func surface_at(p: Vector3) -> String:
@@ -32,10 +41,12 @@ func surface_at(p: Vector3) -> String:
 	if ARENA.grow(0.2).has_point(q):
 		return "pedra"
 	if POND.has_point(q):
-		return "madeira" if absf(p.z - POND.get_center().y) < 0.8 and p.y > -0.3 else "agua"
+		return "madeira" if absf(p.z - POND.get_center().y) < 0.8 and p.y > 0.0 else "agua"
 	if absf(p.z) < 7.0 or LAKE.has_point(q):
 		return "agua" if p.y < 0.5 else "pedra"         # vau e pedras do rio
 	if Rect2(CHAPEL.x - 2.5, CHAPEL.z - 2.5, 5, 5).has_point(q):
+		return "pedra"
+	if STAIRS.has_point(q):
 		return "pedra"
 	if Rect2(-8, 9, 4, 3).has_point(q):
 		return "madeira"                                # abrigo
@@ -44,6 +55,13 @@ func surface_at(p: Vector3) -> String:
 	if p.z < -7.0:
 		return "pedra" if p.z > -9.6 else "terra"       # cais da margem norte
 	return "grama"
+
+## Platô a leste da lagoa (M8, referência "high ground"): face de rocha para
+## a câmera, capim e pinheiros em cima, degraus de pedra no lado oeste.
+const PLATEAU := Rect2(28, 14, 9, 14)
+const PLATEAU_H := 2.5
+## Degraus: 8 de 0,31 m (Aren sobe até 0,35 m sem pular), do oeste para o leste.
+const STAIRS := Rect2(23.2, 25.0, 4.8, 2.0)
 
 ## Lagoa na margem sul (desvio opcional com píer e baú).
 const POND := Rect2(14, 15, 10, 8)
@@ -84,6 +102,7 @@ func _ready() -> void:
 	_chests(world)
 	_mill_ruins(world)
 	_chapel(world)
+	_plateau(world)
 	_banner_variants(world)
 	_regions(world)
 	# som (M8): o rio inteiro e a queda d'água; o mundo volta do silêncio do título
@@ -260,14 +279,26 @@ func _terrain(w: Node3D) -> void:
 	_bank(w, Rect2(POND.end.x, 7, 40 - POND.end.x, 30), near, M.VEGETACAO)
 	_bank(w, Rect2(POND.position.x, 7, POND.size.x, POND.position.y - 7), near, M.VEGETACAO)
 	_bank(w, Rect2(POND.position.x, POND.end.y, POND.size.x, 37 - POND.end.y), near, M.VEGETACAO)
-	var pond := _water(w, POND, Vector2(0.05, 0.03))
-	(pond.material_override as ShaderMaterial).set_shader_parameter("sparkle_density", 0.08)
+	# a Lagoa Parada: cheia até a borda e parada como espelho (material de poça,
+	# com mirror = 1: sem ondulação, reflexo forte). Reflete a lua e Aren.
+	var pond := _water(w, POND, Vector2.ZERO)
+	pond.position.y = 0.015
+	pond.set_meta("ascii_material", 22)
+	(pond.material_override as ShaderMaterial).set_shader_parameter("sparkle_density", 0.03)
+	var fish := Node3D.new()
+	fish.set_script(Fish)
+	fish.name = "Peixes"
+	fish.area = POND.grow(-0.6)
+	fish.surface_y = 0.03
+	fish.avoid = Rect2(POND.position.x - 1.0, POND.get_center().y - 0.9, 6.4, 1.8)  # píer
+	w.add_child(fish)
 	# píer de madeira até o meio da lagoa
 	var plank := Color(0.5, 0.4, 0.28)
 	var pier_len := 6.2
 	var px := POND.position.x - 0.8 + pier_len * 0.5
-	_box(w, Vector3(px, -0.04, POND.get_center().y), Vector3(pier_len, 0.12, 1.3), plank, M.MADEIRA)
-	_static(w, Vector3(px, -0.5, POND.get_center().y), Vector3(pier_len, 1.0, 1.3))
+	# (acima da água da lagoa cheia)
+	_box(w, Vector3(px, 0.12, POND.get_center().y), Vector3(pier_len, 0.12, 1.3), plank, M.MADEIRA)
+	_static(w, Vector3(px, -0.32, POND.get_center().y), Vector3(pier_len, 1.0, 1.3))
 	for i in 4:
 		for sz in [-0.6, 0.6]:
 			_box(w, Vector3(POND.position.x + 0.6 + i * 1.6, -0.3, POND.get_center().y + sz), Vector3(0.12, 0.6, 0.12), plank.darkened(0.3), M.MADEIRA)
@@ -524,7 +555,7 @@ func _trees(w: Node3D) -> void:
 	var spots: Array[Vector3] = []
 	for i in 16:
 		var p := Vector3(rng.randf_range(-38, 38), 0, rng.randf_range(12, 30))
-		if absf(p.x) < 5.0:
+		if absf(p.x) < 5.0 or PLATEAU.grow(2.5).has_point(Vector2(p.x, p.z)) or STAIRS.grow(1.5).has_point(Vector2(p.x, p.z)):
 			continue
 		spots.append(p)
 	# beira do lago, na margem norte
@@ -802,6 +833,12 @@ func _ambience(w: Node3D) -> void:
 	moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	moon.set_meta("ascii_no_twin", true)
 	w.add_child(moon)
+	# a lua está no infinito: acompanha Aren, então o reflexo dela aparece na
+	# água onde ele estiver (rio, lagoa, poças)
+	_moon_mesh = moon
+	# câmera ortográfica: o reflexo da lua cai sobre o ponto da água de onde
+	# ela foi posta (antes, a origem); agora 3,5 m à frente de Aren
+	_moon_off = moon.position - Vector3(4.0, 0, 0) + Vector3(1.5, 0, -3.5)
 
 func _grass(w: Node3D, aren: Node3D) -> void:
 	var g := Node3D.new()
@@ -814,6 +851,8 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	g.exclude.append(Rect2(-2.7, 7.6, 5.4, 3.8))
 	g.exclude.append(Rect2(-1.4, 11.4, 2.8, 1.0))
 	g.exclude.append(POND.grow(0.1))
+	g.exclude.append(PLATEAU.grow(0.2))     # platô (a grama é chão; lá em cima é a manta de capim)
+	g.exclude.append(STAIRS.grow(0.3))
 	g.exclude.append(Rect2(-8.6, 8.0, 5.2, 4.6))  # abrigo
 	# juncos em volta da lagoa: lâminas longas, escuras e mais retas
 	var reeds := Node3D.new()
@@ -1125,6 +1164,58 @@ func _mill_ruins(w: Node3D) -> void:
 	mp.knot = "cap1_registro_moinho"
 	mp.position = Vector3(MILL_X - 0.6, 1.0, -0.2)
 	w.add_child(mp)
+
+func _plateau(w: Node3D) -> void:
+	var c := Vector3(PLATEAU.get_center().x, 0, PLATEAU.get_center().y)
+	var rock := Color(0.3, 0.29, 0.27)
+	_natural = true
+	_box(w, c + Vector3(0, PLATEAU_H * 0.5 - 0.3, 0), Vector3(PLATEAU.size.x, PLATEAU_H + 0.2, PLATEAU.size.y), rock, M.PEDRA_MACICA)
+	_natural = false
+	_static(w, c + Vector3(0, PLATEAU_H * 0.5, 0), Vector3(PLATEAU.size.x, PLATEAU_H, PLATEAU.size.y))
+	_lp_seed += 1
+	var tf := MeshInstance3D.new()
+	tf.mesh = LowPoly.turf(Vector3(PLATEAU.size.x + 0.2, 0.5, PLATEAU.size.y + 0.2), Color(0.2, 0.3, 0.16), _lp_seed)
+	tf.position = c + Vector3(0, PLATEAU_H - 0.08, 0)
+	tf.set_meta("ascii_material", FOLHAGEM_CLARA)   # (VEGETACAO passa a cor crua: é o chão sob a grama)
+	w.add_child(tf)
+	# degraus de pedra no lado oeste
+	var n := 8
+	var rise := PLATEAU_H / n
+	var run := STAIRS.size.x / n
+	for i in n:
+		var x0 := STAIRS.position.x + i * run
+		var top := (i + 1) * rise
+		var sc := Vector3((x0 + PLATEAU.position.x) * 0.5, top * 0.5, STAIRS.get_center().y)
+		var sz := Vector3(PLATEAU.position.x - x0, top, STAIRS.size.y)
+		_box(w, sc, sz, Color(0.42, 0.41, 0.4), M.PEDRA)
+		_static(w, sc, sz)
+	# pinheiros, pedras e um marco de pedras empilhadas no alto
+	for p in [Vector3(35.5, 0, 15.5), Vector3(36.0, 0, 19.0), Vector3(29.5, 0, 15.0), Vector3(35.2, 0, 26.0)]:
+		_lp_seed += 1
+		var pt := MeshInstance3D.new()
+		pt.mesh = LowPoly.pine(rng.randf_range(4.0, 6.0), Color(0.14, 0.24, 0.15), _lp_seed)
+		pt.position = p + Vector3(0, PLATEAU_H, 0)
+		pt.set_meta("ascii_material", M.FOLHAGEM)
+		w.add_child(pt)
+		_static(w, pt.position + Vector3(0, 1.0, 0), Vector3(0.5, 2.0, 0.5))
+	for k in 4:
+		_lp_seed += 1
+		var st := MeshInstance3D.new()
+		var r := 0.42 - k * 0.08
+		st.mesh = LowPoly.rock(r, Color(0.45, 0.44, 0.42), _lp_seed, 0.5)
+		st.position = Vector3(31.0, PLATEAU_H + 0.12 + k * 0.3, 18.0)
+		st.rotation.y = k * 1.3
+		st.set_meta("ascii_material", M.PEDRA)
+		w.add_child(st)
+	_static(w, Vector3(31.0, PLATEAU_H + 0.6, 18.0), Vector3(0.8, 1.2, 0.8))
+	# baú no alto: o desvio paga com um item (skill de level design)
+	var ch := Node3D.new()
+	ch.set_script(Chest)
+	ch.name = "Bau_moedas"
+	ch.item_id = "moedas"
+	ch.position = Vector3(33.0, PLATEAU_H, 22.5)
+	ch.rotation.y = -0.6
+	w.add_child(ch)
 
 ## O homem na estrada (roteiro, Cap. 1, Cena 1): sentado contra uma pedra,
 ## uma flecha na lateral.
@@ -1610,8 +1701,44 @@ func _shot_harness() -> void:
 		await _audio_test(aren)
 	if "--playtest-test" in args:
 		await _playtest_test(aren)
+	if "--alto-test" in args:
+		aren.revive(Vector3(STAIRS.position.x - 1.5, 1.2, STAIRS.get_center().y))
+		await get_tree().create_timer(0.6).timeout
+		aren.scripted = true
+		aren.scripted_dir = Vector2(1, 0)
+		await get_tree().create_timer(5.0).timeout
+		aren.scripted_dir = Vector2.ZERO
+		await get_tree().create_timer(0.5).timeout
+		var top: Vector3 = aren.global_position
+		print("ALTO %s  sobe os degraus até o platô: %s" % ["OK    " if top.y > PLATEAU_H + 0.5 and PLATEAU.has_point(Vector2(top.x, top.z)) else "FALHA ", top.snapped(Vector3.ONE * 0.1)])
+	if "--pond-test" in args:
+		var fish := find_child("Peixes", true, false)
+		aren.revive(Vector3(POND.get_center().x, 1.2, POND.end.y + 1.2))
+		await get_tree().create_timer(1.5).timeout
+		var mean := func() -> float:
+			var sum := 0.0
+			for f in fish._fish:
+				sum += Vector2(f[0].position.x, f[0].position.z).distance_to(Vector2(aren.global_position.x, aren.global_position.z))
+			return sum / fish._fish.size()
+		# fica parado na beira: os peixes chegam perto
+		await get_tree().create_timer(8.0).timeout
+		var still_d: float = mean.call()
+		# corre ao longo da beira: fogem
+		aren.scripted = true
+		aren.scripted_run = true
+		aren.scripted_dir = Vector2(-1, 0)
+		await get_tree().create_timer(0.9).timeout
+		var fled := 0
+		for f in fish._fish:
+			if f[3] > 0.0:
+				fled += 1
+		aren.scripted_dir = Vector2.ZERO
+		aren.scripted_run = false
+		var lagoa := Sound.surface_at(Vector3(POND.position.x + 2.0, 0.18, POND.get_center().y))
+		print("LAGOA %s  peixes visíveis perto (%s), chegam perto com Aren parado (%.1f m), fogem quando ele corre (%d), píer é madeira (%s)" % [
+			"OK    " if fish.visible and still_d < 4.5 and fled >= 2 and lagoa == "madeira" else "FALHA ", fish.visible, still_d, fled, lagoa])
 	if "--edge-test" in args:
-		var probes := [[Vector3(-35.0, 1.2, 20.0), Vector2(-1, 0), "oeste"], [Vector3(35.0, 1.2, 20.0), Vector2(1, 0), "leste"],
+		var probes := [[Vector3(-35.0, 1.2, 20.0), Vector2(-1, 0), "oeste"], [Vector3(35.0, 1.2, 32.0), Vector2(1, 0), "leste"],
 			[Vector3(8.0, 1.2, 33.0), Vector2(0, 1), "sul (ravina)"], [Vector3(-30.0, 1.2, -33.0), Vector2(0, -1), "norte"]]
 		var all_ok := true
 		var info := []
@@ -1954,7 +2081,7 @@ func _audio_test(aren: Node3D) -> void:
 	res.append(["pedra mais seca que grama", st["passo_pedra"].seg <= st["passo_grama"].seg and st["aco_perfeito"].seg > st["aco"].seg, ""])
 	# superfícies
 	var surf := {Vector3(0, 0.3, 4): "pedra", Vector3(0, 0, 20): "terra", Vector3(-10, 0, 22): "grama",
-		Vector3(16, 0, POND.get_center().y): "madeira", Vector3(21, -0.3, 4): "agua", CHAPEL + Vector3(0, 0, 1): "pedra"}
+		Vector3(16, 0.18, POND.get_center().y): "madeira", Vector3(21, -0.3, 4): "agua", CHAPEL + Vector3(0, 0, 1): "pedra"}
 	var wrong := []
 	for p in surf:
 		if Sound.surface_at(p) != surf[p]:

@@ -78,7 +78,7 @@ func _draw() -> void:
 		var cells: PackedVector2Array = e.antigo_celulas if not e.antigo_celulas.is_empty() else e.celulas
 		_old_shape(tipo, cells)
 	# 2) o atual: primeiro as áreas (água, campo, mata), depois as linhas e os ícones
-	var order := [&"campo", &"agua", &"mata", &"estrada", &"passagem", &"muralha", &"ponte", &"ruina", &"abrigo", &"ponto", &"povoado"]
+	var order := [&"campo", &"colina", &"agua", &"mata", &"estrada", &"passagem", &"muralha", &"ponte", &"ruina", &"abrigo", &"ponto", &"povoado"]
 	for tipo in order:
 		for id in C.entries:
 			var e: MapEntry = C.entries[id]
@@ -164,6 +164,13 @@ func _known(e: MapEntry) -> void:
 					_tuft(_px(c) + Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-4, 4)))
 		&"agua":
 			_water(e.celulas)
+		&"colina":
+			_fill_cells(e.celulas, Color(0.66, 0.6, 0.4, 0.5))
+			_outline_cells(_cellset(e.celulas), Color(INK, 0.6), 1.2)
+			for c in e.celulas:
+				var ci := Vector2i(c)
+				if (ci.x * 5 + ci.y * 3) % 4 == 0:
+					_hill(_px(c) + Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-3, 3)), _rng.randf_range(9.0, 13.0))
 		&"mata":
 			_fill_cells(e.celulas, Color(FOREST, 0.3))
 			var cs := e.celulas
@@ -256,6 +263,22 @@ func _water(cells: PackedVector2Array) -> void:
 		for k in 2:
 			var o := p + Vector2(k * 7.0 - 3.5, k * 3.0)
 			draw_arc(o, 3.5, PI * 1.1, PI * 1.9, 5, Color(WATER_D, 0.9), 1.1, true)
+
+## Morrinho desenhado: arco com hachuras do lado da sombra.
+func _hill(p: Vector2, w: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 9:
+		var t := float(i) / 8.0
+		pts.append(p + Vector2(lerpf(-w, w, t), -sin(t * PI) * w * 0.7))
+	var fill := pts.duplicate()
+	fill.append(p + Vector2(w, 0))
+	fill.append(p + Vector2(-w, 0))
+	draw_colored_polygon(fill, Color(0.72, 0.66, 0.46))
+	draw_polyline(pts, INK, 1.3, true)
+	for k in 4:
+		var x := w * (0.15 + k * 0.2)
+		var top := -sin((x / w * 0.5 + 0.5) * PI) * w * 0.7
+		draw_line(p + Vector2(x, top + 2.0), p + Vector2(x - 2.0, -1.0), Color(INK, 0.5), 1.0, true)
 
 func _tuft(p: Vector2) -> void:
 	var g := Color(0.36, 0.42, 0.22, 0.8)

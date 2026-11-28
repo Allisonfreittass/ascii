@@ -1,0 +1,70 @@
+# Estado do projeto (para continuar em outra conversa)
+
+Atualizado em 2026-11-28. Leia este arquivo primeiro; ele aponta para o resto.
+
+## Onde estamos
+
+A **fatia vertical** (`producao/fatia-vertical.md`) está feita na parte do código: M0 a M8 marcados como feitos. Só falta o **teste com 5 pessoas** (M8), que é feito por quem cuida do projeto, com o guia `producao/teste-m8.md`.
+
+O que existe e roda: prólogo (Lúmen, a despedida de Mara, título) → Cap. 1 na Ponte de Arken (campos, bosque, lagoa espelhada com peixes, capela, abrigo, platô Alto de Veyr, ruínas do moinho pelo vau, arena de Garran, margem norte). Filtro ASCII, combate, narrativa em Ink com escolhas que levam aos finais, cartografia com mapa antigo e atual (tela ilustrada em pergaminho), mundo que muda com as escolhas, som sintetizado, arte low-poly procedural, bordas naturais.
+
+## Combinados (seguir sempre)
+
+- Commits **sem coautor** (sem a linha `Co-Authored-By`), e push para `main` em https://github.com/Allisonfreittass/ascii.git logo depois.
+- Jogo fixo em **1920×1080**.
+- **Só GDScript** (Godot 4.7.2, sem .NET). Ink pelo interpretador próprio (`jogo/narrative/ink_story.gd`).
+- A vida de Mara é sorteada a cada jogo novo; as escolhas de Aren podem levá-lo ao final bom (Final IV).
+- **Mundo contínuo**: sem telas de load nem paredes invisíveis; bordas são geografia (`tecnico/arquitetura.md` §8).
+- Skills do projeto: `.claude/skills/combate-espada` e `.claude/skills/roteiro-escolhas`.
+- Binário do Godot nesta máquina: `/Users/allisonfreitas/Downloads/Godot.app/Contents/MacOS/Godot`.
+
+## Testes (rodar depois de mexer)
+
+Todos em `jogo/README.md` ("Captura automática"). A bateria usada até aqui:
+
+```
+godot --path jogo -- --shot=/tmp/x.png --combat-test      # 12 ok
+godot --path jogo -- --shot=/tmp/x.png --block-test
+godot --path jogo -- --shot=/tmp/x.png --kill-test
+godot --path jogo -- --shot=/tmp/x.png --finisher
+godot --path jogo -- --shot=/tmp/x.png --carto-test       # 12 ok
+godot --path jogo -- --shot=/tmp/x.png --world-test=A     # e =B
+godot --path jogo -- --shot=/tmp/x.png --audio-test       # 14 ok
+godot --path jogo -- --shot=/tmp/x.png --playtest-test    # 5 ok
+godot --path jogo -- --shot=/tmp/x.png --hud-test
+godot --path jogo -- --shot=/tmp/x.png --ford-test
+godot --path jogo -- --shot=/tmp/x.png --edge-test
+godot --path jogo -- --shot=/tmp/x.png --alto-test
+godot --path jogo -- --shot=/tmp/x.png --pond-test
+godot --path jogo -- --narrative-test                      # 19 ok
+godot --headless --path jogo --script res://tools/ink_check.gd    # 156 ok
+godot --headless --path jogo --script res://tools/level_check.gd  # 10 salas, 9 momentos
+godot --path jogo -- --shot=/tmp/x.png --scene=prologo --story=1
+```
+
+Cuidados: os testes que fazem Aren andar por tempo podem falhar se a máquina estiver lenta (uma vez o `--carto-test` falhou numa bateria e passou nas três seguintes). Rode de novo sozinho antes de concluir que quebrou. Com a janela sem foco, o macOS não redesenha: capturas podem sair velhas e `--bench` avisa "medida inválida". O `--save-test` antigo imprime `gravado: false` quando rodado sozinho (espera vir do prólogo); use `--continue-test`.
+
+## Próximos passos (em ordem)
+
+1. **Teste com 5 pessoas** (`producao/teste-m8.md`); juntar os números com `tools/playtest_report.gd`.
+2. **Ajustes pelo resultado** (tabela no fim de `producao/teste-m8.md`).
+3. **Mundo contínuo em chunks** (backlog item 2; `tecnico/arquitetura.md` §8): prólogo e ponte no mesmo mundo, carregamento em segundo plano.
+4. **Depois da fatia** (`fatia-vertical.md` §6): exploração de Lúmen, depois Seris e o Chefe 2.
+5. Opcional: Cap. 1, Cena 2 (a carroça).
+
+Ideias guardadas para depois: `producao/backlog.md`, seção "Ideias de direção" (cena de revelação do mundo inteiro, com referência em `producao/referencias/`).
+
+## Mapa dos documentos
+
+| Assunto | Arquivo |
+|---|---|
+| História, personagens, finais | `roteiro/o-ultimo-mapa.md` (v1.2; revisão em `roteiro/revisao-v1.2.md`) |
+| Marcos e critérios | `producao/fatia-vertical.md` |
+| Pedidos feitos e pendentes | `producao/backlog.md` |
+| Teste com pessoas | `producao/teste-m8.md` |
+| Arquitetura, variantes, mundo contínuo | `tecnico/arquitetura.md` |
+| Filtro ASCII e reflexo | `tecnico/render-ascii.md` |
+| Combate | `tecnico/combate.md` |
+| Cartografia e mapa ilustrado | `tecnico/cartografia.md` |
+| Estado narrativo, Ink, finais | `tecnico/estado-narrativo.md` |
+| Como rodar, controles, flags de teste, som | `jogo/README.md` |

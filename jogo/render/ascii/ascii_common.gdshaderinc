@@ -20,7 +20,7 @@ uniform vec2 cell_px = vec2(8.0, 14.0);
 // mat_expo = (preto, branco, gamma, valor mínimo)
 // mat_tint = (cor do material, força)
 // mat_col  = (ganho, força da paleta, reflexivo, -)
-// mat_glow = (cor do brilho, -)
+// mat_glow = (cor do brilho, água parada 0..1)
 uniform vec4 mat_ms[25];
 uniform vec4 mat_expo[25];
 uniform vec4 mat_tint[25];
@@ -45,8 +45,10 @@ vec3 scene_color(vec2 uv, int m) {
 	if (mat_col[m].z > 0.5) {
 		// ondulação do reflexo, presa à linha do mundo (cam_cell) e não à tela
 		float wy = uv.y * screen_px.y / cell_px.y - cam_cell.y;
-		vec2 ruv = vec2(1.0 - uv.x + sin(wy * 0.9 + TIME * 1.6) * refl_wobble / screen_px.x, uv.y + mat_col[m].w * refl_k);
-		c += texture(refl_tex, ruv).rgb * refl_strength;
+		// água parada (mat_glow.w): sem ondulação e reflexo mais forte (espelho)
+		float still = mat_glow[m].w;
+		vec2 ruv = vec2(1.0 - uv.x + sin(wy * 0.9 + TIME * 1.6) * refl_wobble * (1.0 - still) / screen_px.x, uv.y + mat_col[m].w * refl_k);
+		c += texture(refl_tex, ruv).rgb * mix(refl_strength, 1.1, still);
 	}
 	return c;
 }

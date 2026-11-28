@@ -91,6 +91,8 @@ func entries() -> Array[MapEntry]:
 	mara.tom = &"mara"
 	capela.anotacoes.append(mara)
 	L.append(capela)
+	# o platô a leste da lagoa (sempre esteve lá)
+	L.append(_e(&"alto", "Alto de Veyr", &"colina", rect(Rect2(28, 14, 9, 14)), cell(28.2, 13.2), true))
 	# passagem só relatada (o soldado ferido conta)
 	L.append(_e(&"vau_moinho", "Vau do Moinho", &"passagem", line(Vector2(21, 7.4), Vector2(21, 1.5)), cell(22.5, 5), false))
 	return L

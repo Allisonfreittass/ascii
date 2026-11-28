@@ -13,6 +13,7 @@ Pedidos registrados durante a fatia vertical que ficam para o polimento (M8) ou 
 | 7 | ~~**HUD some andando à toa** (mais cinematográfico).~~ **Feito (M8).** | HUD | 4 s andando livre: relógio, objetivo, barra e atalhos somem; voltam ao parar 1,6 s, em combate, conversa, menu, aviso de interação, dano ou vida abaixo de 60%. |
 | 8 | ~~**Ruínas do moinho inacessíveis andando.**~~ **Feito.** | Nível | O vau era um botão de teletransporte. Agora é um caminho de pedras: some sob a água até o soldado contar dele e depois se atravessa andando. |
 | 9 | ~~**Bordas do mundo sem parede invisível.**~~ **Feito.** | Nível | Paredões a oeste, leste e norte; ravina ao sul (lado da câmera); estrada cortada por desmoronamento; no prólogo, o mar ao norte. `tecnico/arquitetura.md` §8. |
+| 10 | ~~**Água parada como espelho, peixes; terreno alto com capim** (referências de poças e "high ground").~~ **Feito.** | Render/nível | Material de poça com `mirror` (sem ondulação, reflexo forte); a Lagoa Parada cheia até a borda com ele, refletindo a lua (que acompanha Aren, como no infinito) e Aren; peixes que vagam, fogem da corrida e chegam perto de quem fica parado. Capim e pinheiros no topo dos paredões; platô "Alto de Veyr" com degraus, baú e marco de pedras. |
 
 ## Decisão: mundo contínuo em chunks
 
@@ -22,3 +23,13 @@ Pedidos registrados durante a fatia vertical que ficam para o polimento (M8) ou 
 - Estado por chunk (baús abertos, variantes de mundo) já vive em flags globais (`NarrativeState`), então descarregar um chunk não perde nada.
 - Transições do roteiro que pedem corte (prólogo → ano 16) continuam sendo cortes de cena: são saltos no tempo, não viagens.
 - O filtro ASCII, o pisoteio da grama e o mapa de sombras das árvores precisam seguir Aren (texturas centradas nele, não na região), e a cartografia passa a ter um mapa por região do roteiro sobre o mesmo mundo.
+
+## Ideias de direção (guardadas)
+
+### Cena de revelação: o mundo inteiro mostrado a Aren
+
+Referência: `producao/referencias/cena-revelacao.jpg` (uma figura pequena no alto de uma duna, de costas; à frente, um vale imenso sob uma abóbada de rocha aberta no céu, nuvens rolando pela borda, um oásis no canto).
+
+- Em algum momento da jornada, Aren caminha e a câmera se afasta e sobe até mostrar o cenário inteiro, com ele minúsculo no quadro. É uma pausa, não um combate nem uma escolha.
+- Pede: câmera que sai do enquadramento 3/4 de sempre (sequência de câmera com Aren ainda controlável, andando devagar), escala grande (o mundo contínuo em chunks ajuda) e a regra da luz (alguma luz habitada lá longe, sem reflexo).
+- Onde encaixar no roteiro: a decidir (candidatos: chegada a Lúmen; antes do Cap. 6). Não implementar antes disso.

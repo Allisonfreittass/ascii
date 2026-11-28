@@ -206,7 +206,7 @@ func _apply_materials() -> void:
 		expo.append(Vector4(d.black, d.white, d.gamma, d.min_value))
 		tint.append(Vector4(d.tint.r, d.tint.g, d.tint.b, d.tint_strength))
 		col.append(Vector4(d.gain, d.palette_strength, 1.0 if d.reflective else 0.0, d.reflect_height - water_height))
-		glow.append(Vector4(d.glow.r, d.glow.g, d.glow.b, 0.0))
+		glow.append(Vector4(d.glow.r, d.glow.g, d.glow.b, d.mirror))
 		# rampa: espaço primeiro, depois os glifos ordenados pela tinta medida
 		var chars: Array = []
 		for ch in d.ramp:

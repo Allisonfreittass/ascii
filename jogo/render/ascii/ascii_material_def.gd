@@ -40,6 +40,9 @@ enum Mode { GRADE, PASSAGEM, VAZIO }
 ## Altura do plano que reflete (o reflexo planar é do rio, em -0,6; poças no
 ## chão ficam em 0 e o filtro desloca a leitura pela diferença).
 @export var reflect_height := -0.6
+## Água parada (0..1): o reflexo deixa de ondular e fica mais forte, como um
+## espelho (poças e a Lagoa Parada). Vai no mat_glow.w.
+@export_range(0.0, 1.0) var mirror := 0.0
 
 func cell_scale() -> float:
 	return [0.5, 1.0, 2.0][cell_size]

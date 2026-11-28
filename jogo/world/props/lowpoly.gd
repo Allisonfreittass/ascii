@@ -308,3 +308,44 @@ static func planks(size: Vector3, col: Color, seed := 0, plank_w := 0.22) -> Arr
 		var o := Vector3(m.rng.randf_range(-0.04, 0.04), m.rng.randf_range(-0.01, 0.01), -size.z * 0.5 + pw * (i + 0.5))
 		m.box(Transform3D(Basis(Vector3.UP, m.rng.randf_range(-0.015, 0.015)), o), Vector3(l, size.y, pw - 0.025), c, 0.008, false)
 	return _done(m)
+
+# ------------------------------------------------------------------ alto (M8)
+
+## Manta de capim por cima de rocha (topo de penhasco e de platô): placa de
+## terra com tufos baixos e irregulares por cima.
+static func turf(size: Vector3, col: Color, seed := 0) -> ArrayMesh:
+	var m := Mesher.new(seed)
+	m.box(Transform3D(Basis.IDENTITY, Vector3(0, -size.y * 0.15, 0)), Vector3(size.x, size.y * 0.7, size.z), col.darkened(0.35), 0.04)
+	var cell := 0.9
+	var nx := maxi(1, int(size.x / cell))
+	var nz := maxi(1, int(size.z / cell))
+	for ix in nx:
+		for iz in nz:
+			var h := m.rng.randf_range(0.08, 0.32)
+			var o := Vector3(-size.x * 0.5 + (ix + 0.5) * size.x / nx + m.rng.randf_range(-0.15, 0.15), size.y * 0.2 + h * 0.5,
+				-size.z * 0.5 + (iz + 0.5) * size.z / nz + m.rng.randf_range(-0.15, 0.15))
+			var c := col.lightened(m.rng.randf_range(0.0, 0.2)) if (ix + iz) % 3 != 0 else col.darkened(m.rng.randf_range(0.05, 0.2))
+			m.box(Transform3D(Basis(Vector3.UP, m.rng.randf_range(0.0, 1.5)), o), Vector3(size.x / nx * 1.15, h, size.z / nz * 1.15), c, 0.05)
+	return _done(m)
+
+## Pinheiro low-poly: três saias de seis lados e um tronco.
+static func pine(height: float, col: Color, seed := 0) -> ArrayMesh:
+	var m := Mesher.new(seed)
+	var trunk := Color(0.24, 0.17, 0.11)
+	m.box(Transform3D(Basis.IDENTITY, Vector3(0, height * 0.12, 0)), Vector3(height * 0.06, height * 0.24, height * 0.06), trunk, 0.0)
+	var sides := 6
+	for k in 3:
+		var r := height * (0.3 - k * 0.07)
+		var y0 := height * (0.18 + k * 0.24)
+		var y1 := y0 + height * 0.42
+		var rot := m.rng.randf() * TAU
+		var c := col.lightened(0.06 * k) if k % 2 == 0 else col.darkened(0.08)
+		var apex := Vector3(0, y1, 0)
+		for s in sides:
+			var a0 := rot + s * TAU / sides
+			var a1 := rot + (s + 1) * TAU / sides
+			var p0 := Vector3(cos(a0) * r, y0, sin(a0) * r)
+			var p1 := Vector3(cos(a1) * r, y0, sin(a1) * r)
+			m.tri(p0, p1, apex, c if s % 2 == 0 else c.darkened(0.12), Vector3(0, (y0 + y1) * 0.4, 0))
+			m.tri(p0, p1, Vector3(0, y0, 0), c.darkened(0.3), Vector3(0, y1, 0))
+	return _done(m)

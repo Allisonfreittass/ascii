@@ -33,8 +33,16 @@ const ROOMS := {
 	"lagoa": {
 		"title": "A Lagoa Parada",
 		"rect": Rect2(12, 13, 14, 12),
-		"exits": [{"to": "campo"}],
+		"exits": [{"to": "campo"}, {"to": "alto"}],
 		"grants": ["carta_sem_destinatario"],
+	},
+	# platô a leste da lagoa (M8): sobe-se pelos degraus; lá de cima se vê a
+	# ponte, a torre e a lagoa espelhada
+	"alto": {
+		"title": "Alto de Veyr",
+		"rect": Rect2(28, 14, 9, 14),
+		"exits": [{"to": "lagoa"}],
+		"grants": ["moedas"],
 	},
 	"capela": {
 		"title": "Capela de Veyr",
@@ -80,6 +88,7 @@ const BEATS := [
 	{"room": "campo", "type": "teach", "intensity": 0.2},
 	{"room": "bosque", "type": "explore", "intensity": 0.3},
 	{"room": "lagoa", "type": "explore", "intensity": 0.25},
+	{"room": "alto", "type": "explore", "intensity": 0.2},
 	{"room": "capela", "type": "memory", "intensity": 0.5},
 	{"room": "abrigo", "type": "rest", "intensity": 0.05},
 	{"room": "arena", "type": "climax", "intensity": 1.0},

@@ -10,8 +10,10 @@ const LowPoly := preload("res://world/props/lowpoly.gd")
 
 ## Paredão de a até b. `out` aponta para fora do mundo (normalizado no plano).
 ## Duas fileiras: a da frente (5–9 m) e a de trás, mais alta (serra).
+## Por cima: manta de capim (top_mid) e pinheiros na fileira de trás (tree_mid);
+## top_mid < 0 deixa a rocha nua.
 static func cliff(parent: Node3D, a: Vector3, b: Vector3, out: Vector3, col: Color, mid: int, seed: int,
-		h_min := 5.0, h_max := 9.0, base_y := -0.3) -> void:
+		h_min := 5.0, h_max := 9.0, base_y := -0.3, top_mid := 21, tree_mid := 10) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var d := b - a
@@ -34,6 +36,24 @@ static func cliff(parent: Node3D, a: Vector3, b: Vector3, out: Vector3, col: Col
 			mi.rotation.y = yaw + rng.randf_range(-0.12, 0.12)
 			mi.set_meta("ascii_material", mid)
 			parent.add_child(mi)
+			if top_mid >= 0:
+				# capim no topo, cobrindo a borda irregular do rochedo
+				var tf := MeshInstance3D.new()
+				tf.mesh = LowPoly.turf(Vector3(size.x * 1.02, h * 0.22, size.z * 1.02), Color(0.2, 0.3, 0.16), seed * 53 + row * 1000 + i)
+				tf.position = Vector3(c.x, base_y + h * 0.93, c.z)
+				tf.rotation.y = mi.rotation.y
+				tf.set_meta("ascii_material", top_mid)
+				parent.add_child(tf)
+				# pinheiros (mais na fileira de trás: a serra coberta de mata)
+				var trees := rng.randi_range(1, 3) if row == 1 else (1 if rng.randf() < 0.35 else 0)
+				for k in trees:
+					var pt := MeshInstance3D.new()
+					var th := rng.randf_range(4.0, 7.5)
+					pt.mesh = LowPoly.pine(th, Color(0.14, 0.24, 0.15), seed * 59 + row * 1000 + i * 7 + k)
+					var off := d * rng.randf_range(-seg * 0.4, seg * 0.4) + out * rng.randf_range(-depth * 0.3, depth * 0.3)
+					pt.position = Vector3(c.x, base_y + h * 1.02, c.z) + off
+					pt.set_meta("ascii_material", tree_mid)
+					parent.add_child(pt)
 	_wall(parent, a + out * 0.4, b + out * 0.4, 8.0, 0.8)
 
 ## Beira de ravina de a até b (lado da câmera): pedras baixas na beira, a

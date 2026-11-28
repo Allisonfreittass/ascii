@@ -148,6 +148,8 @@ Quando `Events.light_owner_known(id)` dispara, a luz passa da camada 2 para a 1.
 
 A luz habitada também tem um caractere refletido: o filtro projeta a lâmpada pela câmera do reflexo e desenha a estrela com anel vazio só se a célula for de material reflexivo **e** o dono for conhecido. A luz de teste fica numa torre de vigia baixa na margem (≈3,6 m acima da água), para a luz e o lugar do reflexo caberem na mesma tela; com a câmera de 8 m, uma luz a 11 m de altura tinha o reflexo ~110 linhas abaixo, fora da tela, e a ausência não podia ser notada. Tecla L (depuração) torna o dono conhecido.
 
+**Água parada (M8).** O material tem `mirror` (0..1, vai em `mat_glow.w`): com 1, o reflexo não ondula e fica mais forte, como espelho. Usado nas poças e na Lagoa Parada, que fica cheia até a borda (altura 0,015, a mesma das poças, para o deslocamento do reflexo bater). A câmera é ortográfica, então a lua (posta no prolongamento do raio refletido) acompanha Aren como se estivesse no infinito e o reflexo dela cai 3,5 m à frente dele, na água onde ele estiver. O reflexo de Aren cai abaixo dele na tela: aparece quando a água está ao sul dele (no píer, na beira norte).
+
 ## 8. Luzes habitadas (a regra da luz)
 
 `world/props/light_beacon.tscn`:
