@@ -116,6 +116,9 @@ func _on_died(_atk: AttackData) -> void:
 	if rig:
 		rig.target = focus
 	actor._sparks(actor.global_position + Vector3(0, 0.6, 0), Color(1.0, 0.85, 0.6), 90)
+	# o golpe que o derruba leva o braço da espada
+	var away := (actor.global_position - player.global_position).normalized() if player else Vector3.ZERO
+	actor.sever("braco", away * 3.0)
 	Engine.time_scale = 0.2
 	var tw := create_tween().set_ignore_time_scale(true)
 	if rig:
@@ -139,6 +142,12 @@ func _on_died(_atk: AttackData) -> void:
 	for line in OUTRO:
 		Events.subtitle.emit(line[0], line[1], line_time - 0.2)
 		await get_tree().create_timer(line_time).timeout
+	if outcome == "morreu" and player:
+		await _execution(view)
+	else:
+		# sucumbe aos ferimentos: tomba
+		actor.fall_down()
+		await get_tree().create_timer(1.6).timeout
 	if rig:
 		var back := create_tween()
 		back.tween_property(rig, "size", old_size, 1.2).set_trans(Tween.TRANS_SINE)
@@ -148,6 +157,36 @@ func _on_died(_atk: AttackData) -> void:
 	if player:
 		player.set_cutscene(false)
 	Events.boss_resolved.emit("garran", outcome)
+
+## Execução (último golpe foi pesado: "morreu"): Aren se aproxima, ergue a
+## espada e decepa a cabeça em câmera lenta; o corpo tomba.
+func _execution(view: Node) -> void:
+	var to: Vector3 = player.global_position - actor.global_position
+	to.y = 0.0
+	var spot := actor.global_position + to.normalized() * 1.35
+	spot.y = player.global_position.y
+	player.set_cutscene(false)
+	var mv := create_tween()
+	mv.tween_property(player, "global_position", spot, 0.7).set_trans(Tween.TRANS_SINE)
+	await mv.finished
+	var look := actor.global_position - player.global_position
+	player.rotation.y = atan2(-look.x, -look.z)
+	player.face_target = actor
+	player.attack(&"aren_pesado")
+	var atk: AttackData = player.rig.attacks[&"aren_pesado"]
+	await get_tree().create_timer(atk.antecipacao + atk.ativa * 0.5).timeout
+	Engine.time_scale = 0.15
+	if view:
+		view.set_flash(1.0)
+		create_tween().set_ignore_time_scale(true).tween_method(func(v): view.set_flash(v), 1.0, 0.0, 0.6)
+	actor.sever("cabeca", -look.normalized() * 2.2)
+	actor._sparks(actor.global_position + Vector3(0, 0.9, 0), Color(1.0, 0.8, 0.6), 60)
+	await get_tree().create_timer(1.1, true, false, true).timeout
+	Engine.time_scale = 1.0
+	player.face_target = null
+	actor.fall_down()
+	await get_tree().create_timer(1.8).timeout
+	player.set_cutscene(true)
 
 ## Morte do jogador ou descanso: tudo volta ao começo (se ainda não acabou).
 func reset() -> void:

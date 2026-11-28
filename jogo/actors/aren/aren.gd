@@ -100,6 +100,7 @@ var _pitch_v := 0.0
 var scripted := false
 var scripted_dir := Vector2.ZERO
 var scripted_run := false
+var scripted_block := false
 ## Cérebro (inimigos): olhar para este alvo ao andar (andar de lado).
 var face_target: Node3D
 
@@ -119,6 +120,20 @@ var _buffer := ""
 var _buffer_t := 0.0
 var _punish_t := 0.0
 var _last_hit_by_heavy := false
+# ---- espada: na mão (duas mãos em guarda e nos golpes, uma correndo) ou na bainha
+const SHEATHE_AFTER := 6.0      # s sem combate para guardar
+const SHEATHE_TIME := 0.55
+const DRAW_TIME := 0.4
+var _drawn := true
+var _wpn_state := ""            # "", "guardando", "sacando"
+var _wpn_t := 0.0
+var _idle_t := 0.0
+var _ik_w := 0.0
+var _guard_w := 0.0
+var severed := {}
+var _want_block := false
+var _fall := 0.0                # 0 de pé .. 1 deitado no chão (morte)
+var _fall_dir := -1.0           # -1 cai de cara, +1 de costas
 
 func _ready() -> void:
 	floor_snap_length = step_height + 0.05
@@ -137,6 +152,9 @@ func _ready() -> void:
 	collision_mask = 1 | (1 << 1) | (1 << 2)
 	rig.hitbox.collision_layer = 0
 	rig.hitbox.collision_mask = 1 << (2 if is_player else 1)
+	if is_player and model.scabbard:
+		_drawn = false
+		model.put_sword(false)
 	if is_player:
 		Inventory.changed.connect(func(): rig.combatant.bonus_estamina = Inventory.bonus("estamina"))
 		rig.combatant.bonus_estamina = Inventory.bonus("estamina")
@@ -165,7 +183,10 @@ func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo") if by_keys else scripted_dir
 	if by_keys:
 		_read_actions(input)
+	elif is_player and scripted:
+		set_block(scripted_block)
 	_tick_state(delta)
+	_tick_weapon(delta)
 	var free := estado == Estado.LIVRE or estado == Estado.DEFENDENDO
 	if not free:
 		input = Vector2.ZERO
@@ -330,9 +351,12 @@ func attack(id: StringName) -> bool:
 	var chaining := estado == Estado.ATACANDO and current != null and current.combo_next == id and atk_phase >= 2.1
 	if (is_busy() and not chaining) or not rig.attacks.has(id):
 		return false
+	if not _ensure_drawn():
+		return false
 	var atk: AttackData = rig.attacks[id]
 	if not rig.combatant.spend(atk.custo_estamina):
 		return false
+	_idle_t = 0.0
 	current = atk
 	_anim_pose = atk.pose
 	_set_state(Estado.ATACANDO)
@@ -395,6 +419,11 @@ func _dodge_finished() -> void:
 		_set_state(Estado.LIVRE)
 
 func set_block(on: bool) -> void:
+	_want_block = on
+	if on and estado == Estado.LIVRE and not _ensure_drawn():
+		return
+	if on:
+		_idle_t = 0.0
 	if on and estado == Estado.LIVRE:
 		_set_state(Estado.DEFENDENDO)
 		rig.combatant.start_block()
@@ -429,6 +458,14 @@ func set_cutscene(on: bool, hold: StringName = &"") -> void:
 
 ## Volta ao estado inicial (morte do jogador, descanso no abrigo).
 func revive(at: Vector3) -> void:
+	if _fall > 0.0:
+		_fall = 0.0
+		model.root.rotation = Vector3.ZERO
+		model.root.position = Vector3.ZERO
+		collision_layer = 1 << (1 if is_player else 2)
+		add_to_group("ascii_halo")
+		if not is_player:
+			add_to_group("inimigo")
 	global_position = at
 	velocity = Vector3.ZERO
 	_speed = 0.0
@@ -454,8 +491,13 @@ func receive_hit(atk: AttackData, attacker: Node3D) -> String:
 	push.y = 0.0
 	push = push.normalized() if push.length() > 0.01 else -global_transform.basis.z
 	_knock = Vector2(push.x, push.z) * atk.empurrao
-	if is_player and r != "defesa_perfeita":
+	# vinheta vermelha só quando o golpe passou de verdade
+	if is_player and (r == "acertou" or r == "desequilibrou" or r == "quebrou_defesa"):
 		Events.player_damaged.emit(float(atk.dano))
+	if r == "defendeu" or r == "defesa_perfeita":
+		# defesa: faíscas azuis na lâmina e um tranco curto para trás
+		_sparks(model.sword.global_transform * Vector3(0, -0.5, 0) if model.sword.is_inside_tree() else global_position + Vector3(0, 0.4, 0),
+			Color(0.65, 0.85, 1.0), 45 if r == "defesa_perfeita" else 28)
 	match r:
 		"acertou":
 			# lutadores pesados (equilíbrio alto) não recuam com golpe comum
@@ -510,7 +552,41 @@ func _on_staggered() -> void:
 
 func _on_died(_atk: AttackData) -> void:
 	_set_state(Estado.MORTO)
+	fall_down()
 	Events.actor_died.emit(self)
+
+## Tomba até ficar deitado no chão; sem colisão (dá para passar por cima).
+## Cai de costas se o golpe veio da frente.
+func fall_down() -> void:
+	if _fall > 0.0:
+		return
+	_fall = 0.001
+	var p := get_tree().get_first_node_in_group("jogador" if not is_player else "inimigo") as Node3D
+	if p:
+		var to := p.global_position - global_position
+		_fall_dir = 1.0 if (-global_transform.basis.z).dot(to) > 0.0 else -1.0
+	collision_layer = 0
+	remove_from_group("ascii_halo")
+	remove_from_group("inimigo")
+
+func _apply_fall(delta: float) -> void:
+	if _fall <= 0.0:
+		return
+	# acelera como queda e quica de leve no fim
+	_fall = minf(_fall + delta * (0.6 + 2.6 * _fall), 1.0)
+	var k := _fall * _fall
+	var lie := 0.9 * model_scale - 0.17
+	model.root.rotation.x = _fall_dir * 1.5 * k
+	model.root.position.y = lerpf(model.root.position.y, -lie, k)
+	model.root.position.z = -_fall_dir * 0.35 * k * model_scale
+	# braços e pernas soltos no chão
+	for i in 2:
+		model.thighs[i].rotation.x = lerpf(model.thighs[i].rotation.x, deg_to_rad(6.0 + 10.0 * i), k)
+		model.knees[i].rotation.x = lerpf(model.knees[i].rotation.x, deg_to_rad(-8.0 - 14.0 * i), k)
+		model.shoulders[i].rotation.x = lerpf(model.shoulders[i].rotation.x, deg_to_rad(-_fall_dir * 40.0), k)
+		model.shoulders[i].rotation.z = lerpf(model.shoulders[i].rotation.z, deg_to_rad((-1.0 if i == 0 else 1.0) * 55.0), k)
+	model.torso.rotation = model.torso.rotation.lerp(Vector3.ZERO, k)
+	model.head.rotation.y = lerpf(model.head.rotation.y, 0.6, k)
 
 ## Parada curta no impacto (todos os lutadores), dá peso ao golpe.
 func _hitstop(t: float) -> void:
@@ -574,6 +650,202 @@ func nearest_enemy(radius: float) -> Node3D:
 			bd = d
 			best = e
 	return best
+
+# ---------- espada: guardar, sacar e empunhar
+
+## Saca se estiver guardada. Devolve true se já está na mão (a ação segue).
+func _ensure_drawn() -> bool:
+	if _drawn and _wpn_state == "":
+		return true
+	if _wpn_state == "guardando":
+		# desiste de guardar: a espada volta para a mão
+		_wpn_state = "sacando"
+		_wpn_t = DRAW_TIME * 0.5
+	elif _wpn_state == "":
+		_wpn_state = "sacando"
+		# para defender, saca às pressas (metade do tempo)
+		_wpn_t = DRAW_TIME * 0.5 if _want_block else 0.0
+	_buffer_t = maxf(_buffer_t, DRAW_TIME + 0.15)  # a ação pedida acontece ao terminar
+	return false
+
+func _tick_weapon(delta: float) -> void:
+	if not is_player or model.scabbard == null:
+		return
+	if Telemetry.in_combat or estado != Estado.LIVRE:
+		_idle_t = 0.0
+	else:
+		_idle_t += delta
+	if _wpn_state == "" and _drawn and _idle_t > SHEATHE_AFTER:
+		_wpn_state = "guardando"
+		_wpn_t = 0.0
+	if _wpn_state == "guardando":
+		_wpn_t += delta
+		if _wpn_t >= SHEATHE_TIME * 0.6 and _drawn:
+			model.put_sword(false)
+			_drawn = false
+		if _wpn_t >= SHEATHE_TIME:
+			_wpn_state = ""
+	elif _wpn_state == "sacando":
+		_wpn_t += delta
+		if _wpn_t >= DRAW_TIME * 0.45 and not _drawn:
+			model.put_sword(true)
+			_drawn = true
+		if _wpn_t >= DRAW_TIME:
+			_wpn_state = ""
+
+## Pose da mão alcançando o punho atrás do ombro (guardar e sacar).
+const POSE_BAINHA := {"sh_r_x": 165, "sh_r_z": 35, "el_r_x": 115, "torso_y": -12, "head_y": -10}
+## Guarda de duas mãos: espada em diagonal à frente, ponta para cima.
+const POSE_GUARDA := {"sh_r_x": 38, "sh_r_z": -18, "el_r_x": 72, "sword_x": 128, "sword_z": 22, "torso_y": -8, "crouch": -0.03}
+
+## Braço esquerdo por cinemática inversa de 2 ossos até um ponto do mundo
+## (punho da espada, ou o meio da lâmina na defesa cruzada).
+func _arm_ik(sh: Node3D, el: Node3D, target_world: Vector3, w: float) -> void:
+	if w <= 0.001:
+		return
+	var parent := sh.get_parent() as Node3D
+	var d := parent.global_transform.affine_inverse() * target_world - sh.position
+	var a := 0.31
+	var b := 0.33
+	var dist := clampf(d.length(), 0.1, a + b - 0.01)
+	var bend := PI - acos(clampf((a * a + b * b - dist * dist) / (2.0 * a * b), -1.0, 1.0))
+	var alpha := asin(clampf(b * sin(bend) / dist, -1.0, 1.0))
+	var y := -d.normalized()
+	var right := Vector3(1, 0, 0)
+	var x := (right - y * right.dot(y)).normalized()
+	var z := x.cross(y)
+	var target_basis := Basis(x, y, z) * Basis(Vector3.RIGHT, -alpha)
+	var q := sh.basis.get_rotation_quaternion().slerp(target_basis.get_rotation_quaternion(), w)
+	sh.basis = Basis(q)
+	el.rotation = Vector3(lerpf(el.rotation.x, bend, w), 0.0, 0.0)
+
+func _apply_weapon_pose(delta: float) -> void:
+	if severed.has("braco"):
+		return
+	# espada guardada: fica parada dentro da bainha
+	if not _drawn:
+		model.sword.transform = Transform3D.IDENTITY
+	# guarda de duas mãos andando/parado com a espada na mão; correndo, uma mão
+	var free := estado == Estado.LIVRE
+	var guard := 1.0 if (_drawn and free and _run < 0.35 and _wpn_state == "") else 0.0
+	_guard_w = move_toward(_guard_w, guard, delta * 5.0)
+	var bainha := 0.0
+	if _wpn_state != "":
+		var dur := SHEATHE_TIME if _wpn_state == "guardando" else DRAW_TIME
+		bainha = sin(clampf(_wpn_t / dur, 0.0, 1.0) * PI)
+	var R := func(v: float) -> float: return deg_to_rad(v)
+	for pose_w in [[POSE_GUARDA, _guard_w * (1.0 - _atk_w) * (1.0 - _hold_w)], [POSE_BAINHA, bainha]]:
+		var pd: Dictionary = pose_w[0]
+		var w: float = pose_w[1]
+		if w <= 0.001:
+			continue
+		model.shoulders[1].rotation.x = lerpf(model.shoulders[1].rotation.x, R.call(pd.get("sh_r_x", 0.0)), w)
+		model.shoulders[1].rotation.z = lerpf(model.shoulders[1].rotation.z, R.call(pd.get("sh_r_z", 0.0)), w)
+		model.elbows[1].rotation.x = lerpf(model.elbows[1].rotation.x, R.call(pd.get("el_r_x", 0.0)), w)
+		if _drawn and pd.has("sword_x"):
+			model.sword.rotation.x = lerpf(model.sword.rotation.x, R.call(pd.sword_x), w)
+			model.sword.rotation.z = lerpf(model.sword.rotation.z, R.call(pd.get("sword_z", 0.0)), w)
+		model.torso.rotation.y += R.call(pd.get("torso_y", 0.0)) * w
+		model.root.position.y += float(pd.get("crouch", 0.0)) * w
+	# defesa cruzada: a lâmina atravessa à frente do peito, na horizontal, com a
+	# ponta para a esquerda e um pouco para cima (orientação imposta no mundo)
+	if estado == Estado.DEFENDENDO and _drawn and _hold_w > 0.01:
+		var b := global_transform.basis
+		var blade_dir := (-b.x * 0.93 + Vector3.UP * 0.37).normalized()   # para onde a ponta aponta
+		var y_axis := -blade_dir                                          # a lâmina corre em -Y do pivô
+		var z_axis := (b.z - y_axis * b.z.dot(y_axis)).normalized()       # face larga para o inimigo
+		var target := Basis(y_axis.cross(z_axis), y_axis, z_axis).orthonormalized()
+		var cur := model.sword.global_transform.basis.orthonormalized()
+		var q := cur.get_rotation_quaternion().slerp(target.get_rotation_quaternion(), _hold_w)
+		model.sword.global_transform = Transform3D(Basis(q), model.sword.global_transform.origin)
+	# mão esquerda no punho (duas mãos) ou na lâmina (defesa cruzada)
+	var two_hands := _drawn and _wpn_state == "" and (estado == Estado.ATACANDO or estado == Estado.DEFENDENDO or (free and _run < 0.35))
+	_ik_w = move_toward(_ik_w, 1.0 if two_hands else 0.0, delta * 7.0)
+	if _ik_w > 0.001:
+		var on_blade := estado == Estado.DEFENDENDO
+		var local_pt := Vector3(0, -0.55, 0) if on_blade else Vector3(0, 0.09, 0)
+		_arm_ik(model.shoulders[0], model.elbows[0], model.sword.global_transform * local_pt, _ik_w)
+
+# ---------- desmembramento (golpe final)
+
+## Decepa a cabeça ("cabeca") ou o braço da espada ("braco"): a parte vira um
+## corpo rígido que voa, com sangue em partículas e uma poça no chão.
+func sever(part: String, push := Vector3.ZERO) -> void:
+	if severed.has(part):
+		return
+	var node: Node3D = model.head if part == "cabeca" else model.shoulders[1]
+	if node == null or not node.is_inside_tree():
+		return
+	severed[part] = true
+	var gt := node.global_transform
+	var rb := RigidBody3D.new()
+	rb.collision_layer = 0
+	rb.collision_mask = 1
+	rb.mass = 3.0
+	var cs := CollisionShape3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = 0.14 * model_scale if part == "cabeca" else 0.12 * model_scale
+	cs.shape = sh
+	rb.add_child(cs)
+	get_tree().current_scene.add_child(rb)
+	rb.global_transform = gt
+	node.get_parent().remove_child(node)
+	rb.add_child(node)
+	node.transform = Transform3D.IDENTITY
+	var side := global_transform.basis.x * (1.0 if part == "braco" else -0.4)
+	rb.linear_velocity = push + side * 1.8 + Vector3(0, 3.5 if part == "cabeca" else 2.0, 0)
+	rb.angular_velocity = Vector3(randf_range(-8, 8), randf_range(-6, 6), randf_range(-8, 8))
+	# o resto do corpo continua animando nós órfãos no lugar da parte decepada
+	if part == "cabeca":
+		model.head = Node3D.new()
+	else:
+		model.shoulders[1] = Node3D.new()
+		model.elbows[1] = Node3D.new()
+		model.sword = Node3D.new()
+	_blood(gt.origin, part)
+	get_tree().create_timer(12.0).timeout.connect(func(): if is_instance_valid(rb): rb.freeze = true)
+
+func _blood(at: Vector3, part: String) -> void:
+	var gp := GPUParticles3D.new()
+	gp.amount = 70
+	gp.lifetime = 0.9
+	gp.one_shot = true
+	gp.explosiveness = 0.85
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0) + global_transform.basis.x * (0.6 if part == "braco" else 0.0)
+	pm.spread = 35.0
+	pm.initial_velocity_min = 2.0
+	pm.initial_velocity_max = 4.5
+	pm.gravity = Vector3(0, -9.8, 0)
+	gp.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.05)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_color = Color(0.62, 0.04, 0.03)
+	q.material = m
+	gp.draw_pass_1 = q
+	gp.set_meta("ascii_no_twin", true)
+	get_tree().current_scene.add_child(gp)
+	gp.global_position = at
+	gp.emitting = true
+	# poça escura que cresce no chão
+	var pool := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.5
+	cm.bottom_radius = 0.5
+	cm.height = 0.01
+	var pmat := StandardMaterial3D.new()
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.albedo_color = Color(0.22, 0.01, 0.01)
+	cm.material = pmat
+	pool.mesh = cm
+	pool.set_meta("ascii_no_twin", true)
+	get_tree().current_scene.add_child(pool)
+	pool.global_position = Vector3(global_position.x, global_position.y - 0.88 * model_scale + 0.02, global_position.z)
+	pool.scale = Vector3(0.1, 1, 0.1)
+	create_tween().tween_property(pool, "scale", Vector3(1.4, 1, 1.1) * model_scale, 2.5)
 
 ## Subir degrau: CharacterBody3D não sobe quinas sozinho. Se bateu numa parede
 ## andando, testa se o corpo cabe erguido até step_height e um pouco à frente;
@@ -705,6 +977,8 @@ func _animate(delta: float) -> void:
 	model.flaps[1].rotation.x = deg_to_rad(minf(minf(l0.x, l1.x), 0.0) * 0.85 - 4.0 * r)
 
 	_apply_combat_pose(delta)
+	_apply_weapon_pose(delta)
+	_apply_fall(delta)
 	_update_trail(delta)
 
 	# sombra falsa: segue o peso (balanço lateral) e encolhe quando ele sobe
@@ -740,7 +1014,7 @@ func _update_trail(delta: float) -> void:
 		p[2] += delta
 	while not _trail_pts.is_empty() and _trail_pts[0][2] > 0.16:
 		_trail_pts.pop_front()
-	var swinging := estado == Estado.ATACANDO and atk_phase >= 0.85 and atk_phase <= 2.2
+	var swinging := estado == Estado.ATACANDO and atk_phase >= 0.85 and atk_phase <= 2.2 and model.sword.is_inside_tree()
 	if swinging:
 		var st := model.sword.global_transform
 		var length := 1.0 if model_scale == 1.0 else 1.0 * model_scale

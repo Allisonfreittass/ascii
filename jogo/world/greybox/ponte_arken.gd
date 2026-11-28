@@ -908,8 +908,10 @@ func _enemies(w: Node3D) -> void:
 	}
 	var atks := ["desertor_corte", "desertor_estocada", "desertor_chute"]
 	var st := {"vida_max": 80.0, "equilibrio_max": 35.0, "estamina_max": 0.0}
+	var nd := 0
 	for p in [Vector3(-15.0, 1.2, 19.0), Vector3(-17.5, 1.2, 21.5)]:
-		var d := _fighter(w, "Desertor", p, desertor, atks, st)
+		nd += 1
+		var d := _fighter(w, "Desertor%d" % nd, p, desertor, atks, st)
 		d.rotation.y = randf() * TAU
 		var b := Node.new()
 		b.set_script(Brain)
@@ -941,6 +943,8 @@ func _aren(w: Node3D) -> CharacterBody3D:
 	body.set_script(load("res://actors/aren/aren.gd"))
 	body.position = Vector3(0, 1.2, 10.5)
 	body.rotation.y = 2.5  # de frente para a câmera, olhando para a esquerda
+	# espada de duas mãos: bainha nas costas e a carta numa bolsa no cinto
+	body.aparencia = {"bainha": true, "carta_no_cinto": true}
 	body.set_meta("ascii_material", M.PERSONAGEM)
 	body.add_to_group("ascii_halo")
 	body.add_to_group("jogador")
@@ -986,7 +990,7 @@ func _on_actor_died(actor: Node) -> void:
 # -- --shot=arquivo.png [--raw] [--vision] [--walk] [--pos=x,z] [--known]
 #    [--dither] [--palette=N] [--bench] [--flicker] [--debug] [--walk-left] [--run] [--hide=No1,No2]
 #    [--interact] [--inventory] [--resolve] [--brake] [--reverse] [--climb]
-#    [--combat-test] [--boss] [--boss-hp=F] [--finisher] [--swing=leve|pesado|leve_3]
+#    [--combat-test] [--boss] [--boss-hp=F] [--finisher] [--block-test] [--kill-test] [--swing=leve|pesado|leve_3]
 #    [--hour=H] [--weather=limpo|nublado|chuva|tempestade] [--strike] [--timelapse]
 func _key(code: Key) -> void:
 	var ev := InputEventKey.new()
@@ -1056,8 +1060,8 @@ func _shot_harness() -> void:
 	if "--finisher" in args:
 		var g := find_child("Garran", true, false)
 		var gb := g.get_node("Cerebro")
-		aren.global_position = Vector3(0, 1.5, -0.8)
-		g.global_position = Vector3(0, 1.8, -2.4)
+		aren.global_position = Vector3(3.2, 1.5, 1.4)
+		g.global_position = Vector3(3.2, 1.8, -0.2)
 		gb.state = "luta"
 		gb.player = aren
 		await get_tree().create_timer(0.3).timeout
@@ -1065,7 +1069,17 @@ func _shot_harness() -> void:
 		g.receive_hit(load("res://combat/attack_data/aren_pesado.tres"), aren)
 		await get_tree().create_timer(0.6, true, false, true).timeout
 		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_lento.png"))
-		await get_tree().create_timer(2.0, true, false, true).timeout
+		_view().world_vp.get_texture().get_image().save_png(path.replace(".png", "_lento_cru.png"))
+		# espera a execução (cabeça) e captura no meio da câmera lenta
+		for i in 200:
+			await get_tree().create_timer(0.05, true, false, true).timeout
+			if g.severed.has("cabeca"):
+				break
+		print("FINAL cabeça: %s  braço: %s  flag: %s  t=%d ms" % [g.severed.has("cabeca"), g.severed.has("braco"), NarrativeState.get_flag("cap1.garran_fim"), Time.get_ticks_msec()])
+		await get_tree().create_timer(0.35, true, false, true).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_execucao.png"))
+		_view().world_vp.get_texture().get_image().save_png(path.replace(".png", "_execucao_cru.png"))
+		await get_tree().create_timer(2.5, true, false, true).timeout
 	if "--resolve" in args:
 		Events.boss_resolved.emit.call_deferred("garran", "derrotado")
 	if "--known" in args:
@@ -1123,11 +1137,45 @@ func _shot_harness() -> void:
 		if a.begins_with("--swing"):
 			var which := a.substr(8) if a.length() > 7 else "leve"
 			aren.rotation.y = 0.0
+			aren.model.put_sword(true)
+			aren._drawn = true
 			aren.attack(StringName("aren_" + which))
 			var atk: AttackData = aren.current
 			await get_tree().create_timer(atk.antecipacao + atk.ativa * 0.7).timeout
 			get_viewport().get_texture().get_image().save_png(path.replace(".png", "_golpe.png"))
 			_view().world_vp.get_texture().get_image().save_png(path.replace(".png", "_golpe_cru.png"))
+	# --block-test: um desertor ataca Aren, que segura a defesa por 8 s
+	if "--block-test" in args:
+		var d: Node3D = get_tree().get_nodes_in_group("inimigo").filter(func(e): return e.name.begins_with("Desertor"))[0]
+		for e in get_tree().get_nodes_in_group("inimigo"):
+			if e != d and e.name.begins_with("Desertor"):
+				e.global_position = Vector3(30, 1.2, 30)
+		aren.global_position = d.global_position + Vector3(0, 0, 2.0)
+		aren.scripted_block = true
+		var results := {}
+		var v0: float = aren.rig.combatant.vida
+		aren.hit_received.connect(func(r, atk): results[r] = results.get(r, 0) + 1; print("BLOQUEIO golpe %s → %s (estado %s, defendendo %s)" % [atk.nome, r, aren.estado, aren.rig.combatant.defendendo]))
+		await get_tree().create_timer(1.5).timeout
+		_view().world_vp.get_texture().get_image().save_png(path.replace(".png", "_defesa_cru.png"))
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_defesa.png"))
+		await get_tree().create_timer(6.5).timeout
+		print("BLOQUEIO resumo: %s, vida %.0f → %.0f, espada na mão: %s" % [results, v0, aren.rig.combatant.vida, aren._drawn])
+		aren.scripted_block = false
+	# --kill-test: mata os dois desertores (leve e pesado) e confere corte e queda
+	if "--kill-test" in args:
+		var ds := get_tree().get_nodes_in_group("inimigo").filter(func(e): return e.name.begins_with("Desertor"))
+		aren.global_position = Vector3(-12, 1.2, 17)
+		for k in ds.size():
+			var dd: Node3D = ds[k]
+			dd.global_position = aren.global_position + Vector3(-1.2 - k * 1.5, 0, -0.6 * k)
+			dd.rig.combatant.vida = 1.0
+			dd.receive_hit(load("res://combat/attack_data/aren_pesado.tres" if k == 0 else "res://combat/attack_data/aren_leve.tres"), aren)
+		await get_tree().create_timer(1.6).timeout
+		for k in ds.size():
+			var dd: Node3D = ds[k]
+			print("MORTE desertor %d: decepado %s, deitado %.2f (altura do corpo %.2f), colisão %d" % [k, dd.severed.keys(), dd._fall, dd.model.root.position.y, dd.collision_layer])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_mortos.png"))
+		_view().world_vp.get_texture().get_image().save_png(path.replace(".png", "_mortos_cru.png"))
 	if "--combat-test" in args:
 		await _combat_test()
 	if "--flicker" in args:
@@ -1195,6 +1243,10 @@ func _combat_test() -> void:
 	aren.revive(Vector3(-4, 1.2, 14))
 	await wait.call(0.3)
 	var c: Combatant = aren.rig.combatant
+	# começa com a espada guardada: o primeiro pedido de golpe saca
+	var drew: bool = not aren.attack(&"aren_leve")
+	await wait.call(0.6)
+	check.call("espada guardada: o golpe saca primeiro", drew and aren._drawn, "na mão: %s" % aren._drawn)
 	var e0 := c.estamina
 	aren.attack(&"aren_leve")
 	await wait.call(0.05)

@@ -146,4 +146,12 @@ godot --path jogo -- --shot=/tmp/c.png --combat-test
 
 Confere 11 regras na cena real: gasto e recuperação da estamina, defesa perfeita e comum, chute que quebra a defesa, invulnerabilidade da esquiva, quebra de equilíbrio, hitbox pela trilha, desertor percebendo repetição, estandarte caindo com 70% e Garran vulnerável. Resultado atual: 11 ok, 0 falhas.
 
+### Espada, defesa e mortes (revisão)
+
+- **Espada de duas mãos:** em guarda e nos golpes, a mão esquerda segura o punho (IK de 2 ossos); correndo, uma mão. Sem combate por 6 s, Aren guarda a espada numa **bainha nas costas**, em diagonal, com o punho sobre o ombro direito; atacar ou defender saca primeiro (0,4 s; 0,2 s para defender). A carta foi para uma bolsa no cinto.
+- **Defesa cruzada:** a lâmina atravessa à frente do peito, com a mão esquerda nela. Defende ~200° à frente, recebe 10% do dano, solta faíscas azuis e não mostra vinheta vermelha.
+- **Desmembramento:** desertores sempre perdem a cabeça (golpe pesado) ou o braço (leve) ao morrer. Garran perde o braço da espada no golpe que o derruba e, se o último golpe foi pesado, é executado depois das falas: a cabeça voa em câmera lenta.
+- **Mortos caem deitados no chão** e perdem a colisão.
+- `--block-test` (desertor de verdade contra a defesa) e `--kill-test` (mortes) além do `--combat-test` (12 regras).
+
 **Ainda falta (§6):** sons de golpe; animações por esqueleto (as poses são procedurais); o teste cego com 3 pessoas.

@@ -55,6 +55,11 @@ var elbows: Array[Node3D] = []
 var flaps: Array[Node3D] = []     # abas da sobreveste [frente, trás]
 var cape: Array[Node3D] = []      # juntas da capa, de cima para baixo
 var sword: Node3D
+## Bainha nas costas (diagonal, punho sobre o ombro direito) e a pose da espada
+## guardada dentro dela.
+var scabbard: Node3D
+var hand_mount: Node3D      # onde a espada fica na mão (filho do antebraço direito)
+const SWORD_IN_HAND := Transform3D(Basis.IDENTITY, Vector3(0, -0.31, 0))
 
 func _opt(k: String, default: Variant) -> Variant:
 	return look.get(k, default)
@@ -154,7 +159,8 @@ func build(body: Node3D, aparencia := {}) -> void:
 	# espada longa na mão direita (ponta para baixo, ao longo de -y do pivô):
 	# pomo de disco, punho enrolado em couro, guarda com quilhões inclinados,
 	# lâmina de seção losango que afina até a ponta, com sulco central escuro
-	sword = _pivot(elbows[1], Vector3(0, -0.31, 0))
+	hand_mount = _pivot(elbows[1], Vector3(0, -0.31, 0))
+	sword = _pivot(hand_mount, Vector3.ZERO)
 	sword.set_meta("ascii_material", METAL)
 	var pommel := _cone(sword, 0.045, 0.045, 0.03, Vector3(0, 0.15, 0), STEEL, METAL)
 	pommel.rotation.x = PI / 2
@@ -200,6 +206,12 @@ func build(body: Node3D, aparencia := {}) -> void:
 	_rest_of_build(body)
 
 func _letter() -> void:
+	if _opt("carta_no_cinto", false):
+		# segurando a espada com as duas mãos, a carta vai numa bolsa no cinto
+		_box(torso, Vector3(0.16, 0.14, 0.07), Vector3(-0.22, -0.04, -0.15), LEATHER, PERSONAGEM)
+		var tip := _box(torso, Vector3(0.12, 0.05, 0.01), Vector3(-0.22, 0.05, -0.17), Color(0.95, 0.92, 0.82), PERSONAGEM)
+		tip.rotation.z = 0.15
+		return
 	var letter := _box(elbows[0], Vector3(0.24, 0.015, 0.18), Vector3(0, -0.34, -0.09), Color(0.95, 0.92, 0.82), PERSONAGEM)
 	letter.rotation.x = -0.4
 
@@ -219,7 +231,34 @@ func _rest_of_build(body: Node3D) -> void:
 	# escudo em amêndoa nas costas, por cima da capa, com a cruz
 	if _opt("escudo_costas", true):
 		_shield_back()
+	if _opt("bainha", false):
+		_scabbard()
 	_shadow(body)
+
+## Bainha de couro nas costas, em diagonal: a boca fica atrás do ombro direito.
+func _scabbard() -> void:
+	scabbard = _pivot(torso, Vector3(0.08, 0.36, 0.33))
+	scabbard.rotation = Vector3(0.12, 0.0, -2.45)  # boca para cima e para a direita
+	var sheath := _cone(scabbard, 0.05, 0.035, 1.02, Vector3(0, -0.6, 0), LEATHER, ARMADURA)
+	sheath.scale = Vector3(1.0, 1.0, 0.45)
+	_cone(scabbard, 0.055, 0.055, 0.05, Vector3(0, -0.1, 0), STEEL, ARMADURA)   # boca
+	_cone(scabbard, 0.04, 0.02, 0.06, Vector3(0, -1.12, 0), STEEL, ARMADURA)    # ponteira
+	for y in [-0.35, -0.75]:
+		_cone(scabbard, 0.056, 0.056, 0.03, Vector3(0, y, 0), LEATHER.darkened(0.3), ARMADURA)
+
+## Põe a espada na mão ou na bainha (mantém a malha, os gêmeos e o rastro).
+func put_sword(in_hand: bool) -> void:
+	if sword == null:
+		return
+	var target: Node3D = hand_mount if in_hand else scabbard
+	if target == null or sword.get_parent() == target:
+		return
+	sword.get_parent().remove_child(sword)
+	target.add_child(sword)
+	if in_hand:
+		sword.transform = Transform3D.IDENTITY
+	else:
+		sword.transform = Transform3D(Basis.IDENTITY, Vector3(0, -0.0, 0))
 
 func _shield_back() -> void:
 	var shield := _pivot(torso, Vector3(-0.05, 0.22, 0.3))

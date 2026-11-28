@@ -90,7 +90,8 @@ func _facing(attacker: Node3D) -> bool:
 	var fwd := -me.global_transform.basis.z
 	var to := attacker.global_position - me.global_position
 	to.y = 0.0
-	return to.length() < 0.01 or fwd.dot(to.normalized()) > 0.2
+	# a defesa cobre o arco da frente (≈ 200°)
+	return to.length() < 0.01 or fwd.dot(to.normalized()) > -0.15
 
 ## Recebe um golpe. Devolve: "esquivou", "defesa_perfeita", "defendeu",
 ## "quebrou_defesa", "desequilibrou", "acertou", "morreu".
@@ -117,7 +118,7 @@ func take_hit(atk: AttackData, attacker: Node3D, mult := 1.0) -> String:
 			return "defesa_perfeita"
 		else:
 			if uses_stamina():
-				estamina -= dmg * 1.2
+				estamina -= dmg * 1.0
 				_since_action = 0.0
 			if uses_stamina() and estamina < 0.0:
 				estamina = 0.0
@@ -126,8 +127,8 @@ func take_hit(atk: AttackData, attacker: Node3D, mult := 1.0) -> String:
 				dmg *= 0.6
 				result = "quebrou_defesa"
 			else:
-				dmg *= 0.2
-				poise *= 0.3
+				dmg *= 0.1
+				poise *= 0.25
 				result = "defendeu"
 			stamina_changed.emit(maxf(estamina, 0.0) / maxf(max_estamina(), 1.0))
 	vida -= dmg

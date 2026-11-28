@@ -27,6 +27,8 @@ var _counter_t := -1.0
 var _counter_atk: StringName = &""
 var _rng := RandomNumberGenerator.new()
 var _alert := false
+## Intervalo entre punições de repetição (o desertor pune, não persegue).
+var _punish_cd := 0.0
 
 func _ready() -> void:
 	actor = get_parent()
@@ -58,6 +60,13 @@ func _physics_process(delta: float) -> void:
 	if actor.is_dead() and not _looted:
 		# espólio: moedas da cruzada e, às vezes, pão
 		_looted = true
+		# golpe pesado de misericórdia decepa; golpe leve às vezes leva o braço
+		var from: Vector3 = (actor.global_position - player.global_position).normalized() if player else Vector3.ZERO
+		# toda morte decepa: golpe pesado leva a cabeça; leve, o braço (às vezes a cabeça)
+		if actor._last_hit_by_heavy or _rng.randf() < 0.3:
+			actor.sever("cabeca", from * 2.5)
+		else:
+			actor.sever("braco", from * 2.0)
 		Inventory.add("moedas", _rng.randi_range(2, 5))
 		if _rng.randf() < 0.6:
 			Inventory.add("pao_duro", 1)
@@ -79,6 +88,7 @@ func _physics_process(delta: float) -> void:
 	to.y = 0.0
 	var d := to.length()
 	_cooldown -= delta
+	_punish_cd -= delta
 	match state:
 		"ocioso":
 			actor.scripted_dir = Vector2.ZERO
@@ -142,7 +152,9 @@ func _decide(d: float, dir: Vector3) -> void:
 
 func _pick_attack(d: float) -> StringName:
 	var blocking: bool = player.estado == player.Estado.DEFENDENDO
-	var w := {&"desertor_corte": 0.5, &"desertor_estocada": 0.3 if d > 1.6 else 0.15, &"desertor_chute": 0.6 if blocking else 0.08}
+	# o chute que quebra a guarda é raro: a punição de quem só defende vem
+	# pela memória de repetição (3 defesas seguidas), não por sorteio
+	var w := {&"desertor_corte": 0.55, &"desertor_estocada": 0.3 if d > 1.6 else 0.15, &"desertor_chute": 0.12 if blocking else 0.05}
 	var total := 0.0
 	for k in w:
 		total += w[k]
@@ -179,7 +191,8 @@ func _on_player_action(action: String, info: Dictionary) -> void:
 	var d: float = actor.global_position.distance_to(player.global_position)
 	if d > 3.6 or actor.is_busy():
 		return
-	if punish == key:
+	if punish == key and _punish_cd <= 0.0 and _rng.randf() < 0.6:
+		_punish_cd = 4.0
 		match action:
 			"ataque_leve":
 				actor.set_block(true)

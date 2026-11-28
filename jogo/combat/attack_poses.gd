@@ -56,12 +56,15 @@ const POSES := {
 }
 ## Poses mantidas (não têm fase): peso 0..1 controlado pelo estado.
 const HOLD := {
-	&"defesa": {"sh_r_x": 80, "sh_r_z": -40, "el_r_x": 75, "sword_x": 90, "sword_z": 75, "sh_l_x": 55, "el_l_x": 85, "crouch": -0.06},
+	# defesa cruzada: espada na horizontal à frente do peito, mão esquerda na lâmina
+	&"defesa": {"sh_r_x": 68, "sh_r_z": -50, "el_r_x": 82, "sword_x": 92, "sword_z": 92, "torso_y": 12, "torso_x": -6, "crouch": -0.1,
+		"thigh_l": 14, "knee_l": 22, "knee_r": 18},
 	&"curar": {"crouch": -0.3, "torso_x": -22, "sh_l_x": 60, "el_l_x": 100, "sh_r_x": 15, "el_r_x": 30},
 	&"golpeado": {"torso_x": 30, "torso_y": 18, "crouch": -0.08, "sh_l_x": -20, "sh_r_x": -15, "el_r_x": 35, "thigh_l": -10, "knee_r": 20},
 	&"atordoado": {"torso_x": 28, "crouch": -0.18, "sh_l_x": 5, "sh_r_x": 5, "el_r_x": 20, "sword_x": 20},
 	&"abaixado": {"torso_x": -55, "crouch": -0.42, "sh_l_x": 70, "el_l_x": 20, "sh_r_x": 30},
-	&"morto": {"torso_x": -38, "crouch": -0.55, "sh_l_x": 10, "sh_r_x": 5, "sword_x": 10},
+	&"caido": {"torso_x": -80, "crouch": -0.72, "sh_l_x": 25, "sh_r_x": 20, "thigh_l": 70, "knee_l": 110, "thigh_r": 70, "knee_r": 110},
+	&"morto": {"sword_x": 10},
 }
 
 static func _ease(t: float) -> float:
