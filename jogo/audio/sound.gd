@@ -78,6 +78,9 @@ var _tcur := 0
 var track_now := ""                       # faixa tocando (testes)
 var boss := ""                            # chefe cuja faixa deve tocar
 var _track_db := -80.0
+## Silêncio de música (o reencontro com Mara: "o silêncio precisa existir
+## antes da primeira nota"). Os sons do mundo continuam.
+var music_hold := false
 var _pad_cur := 0
 var _chord_i := 0
 var _chord_t := 0.0
@@ -345,6 +348,8 @@ func _tracks_music(delta: float, sky: Node) -> void:
 		p.volume_db = -60.0
 		p.play()
 	var base: float = TRACK_DB["chefe"] if want != "ambiente" else TRACK_DB["ambiente"]
+	if music_hold:
+		base = -60.0
 	if want == "ambiente":
 		if Telemetry.in_combat:
 			base -= 10.0

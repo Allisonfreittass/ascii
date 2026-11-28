@@ -33,6 +33,11 @@ const PORTO_ROAD_Z := -15.0
 ## alagada (o chão fica abaixo da água; anda-se com água na canela).
 const HALVEN := Rect2(441.0, -86.0, 18.0, 32.0)
 const HALVEN_FLOOR := -1.0
+## Costa de Salmar (Cap. 6): ao norte da serra, por uma passagem logo ao
+## norte de Halven. Campo baixo, o promontório do farol, a praia e o mar.
+const PASS_X := 468.0
+const FAROL := Vector2(500.0, -158.0)
+const SEA_Z := -166.0
 ## Fim do vale ao norte (a serra sobe a partir daqui).
 const NORTH_Z := -96.0
 
@@ -114,6 +119,12 @@ static func height(x: float, z: float) -> float:
 	h += 9.0 * gorge + 11.0 * ridge
 	# serra ao norte fecha o vale
 	var north := smoothstep(NORTH_Z + 8.0, NORTH_Z - 6.0, z)
+	# sobre Porto Velho e Halven, a serra é só uma faixa (depois dela, Salmar),
+	# com uma passagem logo ao norte de Halven
+	var salmar_span := smoothstep(400.0, 412.0, x) * (1.0 - smoothstep(520.0, 530.0, x))
+	var band := 1.0 - smoothstep(-106.0, -114.0, z)
+	var gap := 1.0 - smoothstep(6.0, 9.0, absf(x - PASS_X))
+	north *= lerpf(1.0, band * (1.0 - gap), salmar_span)
 	h += 16.0 * north
 	# chão plano nos lugares fixos e diante de Lúmen (a cidade é plana)
 	for lm in LANDMARKS:
@@ -140,8 +151,15 @@ static func height(x: float, z: float) -> float:
 	# depois da barricada, a passagem costeira alagada (z > -22) e a falésia
 	var flood := smoothstep(BARRICADE_X + 3.0, BARRICADE_X + 7.0, x) * smoothstep(-24.0, -21.0, z)
 	h = lerpf(h, -1.5, flood)
-	h += 22.0 * smoothstep(PORTO_X1 + 8.0, PORTO_X1 + 16.0, x) * (1.0 - flood)
+	h += 22.0 * smoothstep(PORTO_X1 + 8.0, PORTO_X1 + 16.0, x) * (1.0 - flood) * smoothstep(-104.0, -96.0, z)
 	h += 22.0 * smoothstep(516.0, 526.0, x)
+	# Salmar: campo baixo, o promontório do farol e a praia descendo ao mar
+	var coast := salmar_span * smoothstep(-108.0, -116.0, z)
+	if coast > 0.0:
+		var meadow := 0.3 + _fbm(x * 0.06, z * 0.06, 51) * 1.2
+		var head := (1.0 - smoothstep(9.0, 20.0, Vector2(x, z).distance_to(FAROL))) * 4.0
+		var sea := smoothstep(SEA_Z + 3.0, SEA_Z - 3.0, z)
+		h = lerpf(h, lerpf(meadow + head, -1.8, sea), coast)
 	# rocha não é rampa lisa: blocos e degraus irregulares onde há encosta
 	var rocky := clampf(gorge * 1.2 + ridge + north + crag / 4.5, 0.0, 1.0)
 	if rocky > 0.01:
@@ -167,8 +185,10 @@ static func ash(x: float, z: float) -> float:
 
 ## Altura para a grama: -1 onde não há grama (estrada, rocha, cinza, cidade).
 static func grass_height(p: Vector2) -> float:
-	if not in_domain(p.x, p.y) or (p.x > LUMEN_X - 2.0 and p.x < 356.0) or p.x > PORTO_X0 - 8.0:
+	if not in_domain(p.x, p.y) or (p.x > LUMEN_X - 2.0 and p.x < 356.0) or (p.x > PORTO_X0 - 8.0 and p.y > -110.0):
 		return -1.0
+	if p.y < SEA_Z + 4.0 and p.x > 400.0:
+		return -1.0   # praia
 	if ash(p.x, p.y) > 0.55:
 		return -1.0
 	if road_dist(p.x, p.y) < 1.6:
@@ -179,6 +199,10 @@ static func grass_height(p: Vector2) -> float:
 
 ## Superfície para os passos.
 static func surface(x: float, z: float) -> String:
+	if x > 400.0 and z < SEA_Z + 4.0:
+		return "terra"   # areia
+	if x > 400.0 and z < -110.0:
+		return "grama" if road_dist(x, z) > 1.6 else "terra"
 	if x > LUMEN_X - 1.0:
 		return "pedra"
 	if road_dist(x, z) < 1.6 or ash(x, z) > 0.55:

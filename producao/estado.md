@@ -48,7 +48,7 @@ Cuidados: os testes que fazem Aren andar por tempo podem falhar se a máquina es
 
 1. **Teste com 5 pessoas** (`producao/teste-m8.md`); juntar os números com `tools/playtest_report.gd`.
 2. **Ajustes pelo resultado** (tabela no fim de `producao/teste-m8.md`).
-3. **Mundo contínuo em chunks** (backlog item 2; `tecnico/arquitetura.md` §8): 1ª e 2ª etapas feitas (Estrada das Cinzas em chunks com lugares do Cap. 2, mapa próprio, pisoteio em qualquer lugar, muralhas e portão de Lúmen); Cap. 3 completo (Lúmen, cenas 1 a 6). Cap. 4 completo: Porto Velho, as cenas e a luta com Seris com as quatro resoluções (`--porto-test`, `--seris-test`). Cap. 5 completo: Catedral de Halven, Edran (Chefe 3, ilusões no reflexo), a insígnia e os mapas de Mara (`--edran-test`).
+3. **Mundo contínuo em chunks** (backlog item 2; `tecnico/arquitetura.md` §8): 1ª e 2ª etapas feitas (Estrada das Cinzas em chunks com lugares do Cap. 2, mapa próprio, pisoteio em qualquer lugar, muralhas e portão de Lúmen); Cap. 3 completo (Lúmen, cenas 1 a 6). Cap. 4 completo: Porto Velho, as cenas e a luta com Seris com as quatro resoluções (`--porto-test`, `--seris-test`). Cap. 5 completo: Catedral de Halven, Edran (Chefe 3, ilusões no reflexo), a insígnia e os mapas de Mara (`--edran-test`). Cap. 6 completo: Salmar, o farol, o reencontro e as seis cenas (`--salmar-test`). Próximo: Cap. 7 (O Homem que Voltou, Chefe 4) e Cap. 8 (o que fica, os finais).
 4. **Depois da fatia** (`fatia-vertical.md` §6): exploração de Lúmen, depois Seris e o Chefe 2.
 5. Opcional: Cap. 1, Cena 2 (a carroça).
 

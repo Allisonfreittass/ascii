@@ -18,6 +18,9 @@ const PortoVelho := preload("res://world/stream/porto_velho.gd")
 const PortoMap := preload("res://world/stream/porto_velho_map.gd")
 const Halven := preload("res://world/stream/halven.gd")
 const HalvenMap := preload("res://world/stream/halven_map.gd")
+const Salmar := preload("res://world/stream/salmar.gd")
+const SalmarMap := preload("res://world/stream/salmar_map.gd")
+const CutsceneScript := preload("res://world/cinematics/cutscene.gd")
 const WATER_SHADER := preload("res://world/props/water.gdshader")
 const CinzasMap := preload("res://world/stream/estrada_cinzas_map.gd")
 const Interactable := preload("res://world/props/interactable.gd")
@@ -43,7 +46,8 @@ var view: Node            # AsciiView (gêmeos de ID)
 var stats := {"montados": 0, "soltos": 0, "max_ms_anexar": 0.0}
 var _announced := false
 var _npcs := {}
-var _barricade_started := false            # id -> Node (personagens da estrada, na thread principal)
+var _barricade_started := false
+var _climb := false            # id -> Node (personagens da estrada, na thread principal)
 
 ## Mapa da região (Cartography troca de mapa ao cruzar x = 40) e nomes dos lugares.
 func _region_and_places(p: Vector2) -> void:
@@ -51,6 +55,8 @@ func _region_and_places(p: Vector2) -> void:
 	var want := ""
 	if p.x < Gen.X0 - 1.0:
 		want = "ponte_arken"
+	elif p.x > 400.0 and p.y < -108.0:
+		want = SalmarMap.REGIAO
 	elif Gen.HALVEN.grow(10.0).has_point(p):
 		want = HalvenMap.REGIAO
 	elif p.x > 357.0:
@@ -71,11 +77,26 @@ func _region_and_places(p: Vector2) -> void:
 			LumenMap.REGIAO:
 				Cartography.set_region(LumenMap)
 				Events.place_discovered.emit("cidade", "Lúmen")
+			SalmarMap.REGIAO:
+				Cartography.set_region(SalmarMap)
 			HalvenMap.REGIAO:
 				Cartography.set_region(HalvenMap)
 			PortoMap.REGIAO:
 				Cartography.set_region(PortoMap)
 				Events.place_discovered.emit("trilha_rio", "Porto Velho")
+	if Cartography.regiao == SalmarMap.REGIAO:
+		for pl in Salmar.places():
+			if p.distance_to(pl.p) < 7.0:
+				Events.place_discovered.emit(pl.id, pl.nome)
+		# a subida do farol é silenciosa: a música some e as faixas de cinema
+		# entram até a primeira conversa com Mara
+		var pl3 := get_tree().get_first_node_in_group("jogador") as Node3D
+		if pl3 and str(NarrativeState.get_flag("cap6.farol", "")) == "" and p.distance_to(Gen.FAROL) < Salmar.TOWER_R + 2.5 \
+				and pl3.global_position.y > Gen.height(Gen.FAROL.x, Gen.FAROL.y) + 2.0 and not _climb:
+			_climb = true
+			Sound.music_hold = true
+			Events.cinematic.emit(true)
+		return
 	if Cartography.regiao == HalvenMap.REGIAO:
 		for pl in Halven.places():
 			if p.distance_to(pl.p) < 6.0:
@@ -195,7 +216,17 @@ func _spawn_npcs(root: Node3D, key: Vector2i) -> void:
 			_npc(root, "Elian", Vector3(p.x, Gen.height(p.x, p.y) + 1.2, p.y), -2.4, "cap2_elian", "falar com o homem da carroça",
 				{"material": 24, "elmo": "nenhum", "cruz": false, "carta": false, "escudo_costas": false, "capa": false, "ombreiras": false,
 				"cores": {"WHITE": Color(0.42, 0.36, 0.28), "MAIL": Color(0.4, 0.37, 0.33), "PLATE": Color(0.28, 0.22, 0.16)}})
-	for n in LumenCity.npcs() + PortoVelho.npcs() + Halven.npcs():
+	# Mara: no topo do farol até a Cena 1 (conversa sozinha ao chegar perto);
+	# depois, na casa dela
+	if not _npcs.has("Mara") or not is_instance_valid(_npcs["Mara"]):
+		var at_top := str(NarrativeState.get_flag("cap6.farol", "")) == ""
+		var mp: Vector3 = Salmar.top() + Vector3(1.0, 1.2, 1.2) if at_top else Vector3(Salmar.MARA_HOUSE.x + 0.8, Gen.height(Salmar.MARA_HOUSE.x, Salmar.MARA_HOUSE.y) + 1.2, Salmar.MARA_HOUSE.y)
+		if r.has_point(Vector2(mp.x, mp.z)):
+			var m := _npc(root, "Mara", mp, PI if at_top else 0.0, "cap6_farol" if at_top else "cap6_mara", "falar com Mara", Salmar.mara_look())
+			if at_top:
+				m.get_node("Falar").auto = true
+				m.get_node("Falar").reach = 2.6
+	for n in LumenCity.npcs() + PortoVelho.npcs() + Halven.npcs() + Salmar.npcs():
 		if n.nome == "Seris" and str(NarrativeState.get_flag("cap4.seris", "")) != "":
 			continue   # depois do confronto, Seris não volta para a barricada
 		if r.has_point(n.p):
@@ -267,12 +298,49 @@ func _ready() -> void:
 	edran_fight.set_script(load("res://actors/bosses/edran/fight.gd"))
 	edran_fight.name = "LutaEdran"
 	add_child(edran_fight)
+	Events.dialogue_ended.connect(_on_dialogue_ended_salmar)
+	Events.story_event.connect(func(k, v): if k == "cena" and v == "noite_mapas": _night_maps())
 	Events.dialogue_ended.connect(func(k):
 		if k == "cap3_guarda" and _npcs.has("Guarda") and is_instance_valid(_npcs["Guarda"]):
 			var g: Node = _npcs["Guarda"].get_meta("portao")
 			if is_instance_valid(g):
 				g._on_boss_resolved("portao_lumen", "aberto")
 				NarrativeState.set_flag("cap3.portao_aberto", true))
+
+## Depois da Cena 1: a música volta devagar e Mara desce para a casa.
+func _on_dialogue_ended_salmar(k: String) -> void:
+	if k != "cap6_farol":
+		return
+	if _climb:
+		_climb = false
+		Events.cinematic.emit(false)
+	Sound.music_hold = false
+	if _npcs.has("Mara") and is_instance_valid(_npcs["Mara"]):
+		_npcs["Mara"].queue_free()
+		_npcs.erase("Mara")
+	var hp := Vector3(Salmar.MARA_HOUSE.x + 0.8, Gen.height(Salmar.MARA_HOUSE.x, Salmar.MARA_HOUSE.y) + 1.2, Salmar.MARA_HOUSE.y)
+	_npc(self, "Mara", hp, 0.0, "cap6_mara", "falar com Mara", Salmar.mara_look())
+
+## Cena 6: a noite e a câmera sobre os dois mapas.
+func _night_maps() -> void:
+	var sky := get_tree().get_first_node_in_group("tempo")
+	if sky:
+		sky.hour = 22.5
+	NarrativeState.set_flag("cap6.fim", true)
+	# o telhado sai do caminho da câmera, de cima para a mesa
+	for rf in get_tree().get_nodes_in_group("telhado_hospedes"):
+		rf.visible = false
+	var cs: Node = CutsceneScript.new()
+	add_child(cs)
+	var t := Vector3(Salmar.GUEST_HOUSE.x, Gen.height(Salmar.GUEST_HOUSE.x, Salmar.GUEST_HOUSE.y) + 0.8, Salmar.GUEST_HOUSE.y - 0.5)
+	await cs.play([
+		{"at": t, "size": 6.0, "pitch": 55.0, "dur": 1.5, "hold": 1.0},
+		{"at": t + Vector3(0.4, 0, 0), "size": 2.6, "pitch": 72.0, "dur": 4.0, "hold": 4.0},
+	])
+	cs.queue_free()
+	for rf in get_tree().get_nodes_in_group("telhado_hospedes"):
+		if is_instance_valid(rf):
+			rf.visible = true
 
 func _exit_tree() -> void:
 	for key in _pending:
@@ -311,6 +379,7 @@ func _build(key: Vector2i) -> void:
 	if r.end.x > Gen.PORTO_X0 - 4.0:
 		PortoVelho.build(root, r)
 		Halven.build(root, r)
+		Salmar.build(root, r)
 	_grass(root, r, key)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(root, MID_GROUND)
@@ -352,7 +421,9 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 				else:
 					for v in [a, b, c]:
 						var gc := Gen.GROUND.lerp(Gen.ASH, Gen.ash(v.x, v.z))
-						if (v.x > Gen.LUMEN_X + 0.5 and v.x < 356.0) or v.x > Gen.PORTO_X0 - 8.0:
+						if v.x > 400.0 and v.z < Gen.SEA_Z + 5.0:
+							gc = Color(0.5, 0.45, 0.33)   # areia da praia de Salmar
+						elif (v.x > Gen.LUMEN_X + 0.5 and v.x < 356.0) or (v.x > Gen.PORTO_X0 - 8.0 and v.z > -110.0):
 							gc = Color(0.3, 0.27, 0.22)   # terra batida (cidade, porto)
 						g.set_color(gc)
 						g.set_normal(Gen.normal(v.x, v.z))

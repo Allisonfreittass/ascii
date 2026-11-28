@@ -109,6 +109,10 @@ func _shallows(w: Node3D) -> void:
 func water_surface(feet: Vector3) -> Array:
 	if absf(feet.z) < 7.0 and absf(feet.x) < 40.0 and feet.y < WATER_Y + 0.15:
 		return [WATER_Y, M.AGUA, true]
+	if feet.x > 400.0 and feet.z < TerrainGen.SEA_Z + 2.0 and feet.y < WATER_Y + 0.15:
+		return [WATER_Y, M.AGUA, true]
+	if TerrainGen.HALVEN.has_point(Vector2(feet.x, feet.z)) and feet.y < WATER_Y + 0.15:
+		return [WATER_Y, M.AGUA, false]
 	if TerrainGen.in_domain(feet.x, feet.z) and feet.x > TerrainGen.LUMEN_X and feet.y < WATER_Y + 0.15:
 		return [WATER_Y, M.AGUA, true]
 	if POND.has_point(Vector2(feet.x, feet.z)) and feet.y < 0.05:
@@ -136,7 +140,12 @@ func _wade_and_current() -> void:
 		var ford_open: bool = _ford != null and _ford.is_open()
 		var in_ford := ford_open and absf(feet.x - FORD_X) < 1.0 and feet.z > 2.3 and feet.z < 7.0 - RIVER_SHALLOW
 		var on_islet := MILL_ISLET.has_point(q) and feet.y > -0.45
-		if TerrainGen.HALVEN.has_point(q) and feet.y < WATER_Y + 0.05:
+		if feet.x > 400.0 and feet.z < TerrainGen.SEA_Z + 2.0 and feet.y < WATER_Y + 0.05:
+			# o mar de Salmar: as ondas devolvem para a praia
+			a.wade = clampf((WATER_Y - feet.y) / 0.55, 0.0, 1.0)
+			var kk := clampf((TerrainGen.SEA_Z + 1.0 - feet.z) / 2.0, 0.3, 1.8)
+			cur = Vector2(0.0, 3.4 * kk * (0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.0009)))
+		elif TerrainGen.HALVEN.has_point(q) and feet.y < WATER_Y + 0.05:
 			a.wade = clampf((WATER_Y - feet.y) / 0.55, 0.0, 1.0)   # nave alagada: água parada
 		elif TerrainGen.in_domain(feet.x, feet.z) and feet.x > TerrainGen.LUMEN_X and feet.y < WATER_Y + 0.05:
 			# porto de Lúmen, Porto Velho e a passagem alagada: a água empurra
@@ -2271,6 +2280,75 @@ func _shot_harness() -> void:
 			await get_tree().process_frame
 		var second := (Time.get_ticks_msec() - t0) / 1000.0
 		print("RETRY %s  primeira entrada %.1f s de conversa; depois de cair, %.1f s até lutar" % ["OK    " if first > 10.0 and second < 3.0 else "FALHA ", first, second])
+	if "--salmar-test" in args:
+		var st5: Node = find_child("Mundo_Continuo", true, false)
+		var SalmarRef := load("res://world/stream/salmar.gd")
+		var res8 := []
+		var dbx2: Node = find_child("Dialogo", true, false)
+		var finish2 := func() -> void:
+			for i in 200:
+				if not InkBridge.active:
+					break
+				if dbx2._cur.get("type", "") == "choices":
+					dbx2._pick(0)
+				else:
+					dbx2._advance()
+				await get_tree().process_frame
+		aren.revive(Vector3(468.0, 1.2, -104.0))
+		await get_tree().create_timer(1.0).timeout
+		aren.scripted = true
+		aren.scripted_dir = Vector2(0, -1)
+		await get_tree().create_timer(4.0).timeout
+		aren.scripted_dir = Vector2.ZERO
+		res8.append(["atravessa a serra pela passagem até Salmar", Cartography.regiao == "salmar" and aren.global_position.y > 0.4, "%s z %.1f" % [Cartography.regiao, aren.global_position.z]])
+		var f: Vector2 = TerrainGen.FAROL
+		var gy := TerrainGen.height(f.x, f.y)
+		aren.revive(Vector3(f.x + cos(-PI * 0.5) * 3.6, gy + 1.2, f.y + sin(-PI * 0.5) * 3.6 + 0.6))
+		await get_tree().create_timer(1.0).timeout
+		# sobe a escada seguindo os degraus, como o jogador
+		for i in range(1, 35):
+			var a2 := -PI * 0.5 + i * (TAU * 1.5 / 34.0)
+			var tgt := Vector2(f.x + cos(a2) * 3.25, f.y + sin(a2) * 3.25)
+			for j in 40:
+				var here := Vector2(aren.global_position.x, aren.global_position.z)
+				if here.distance_to(tgt) < 0.35 or InkBridge.active:
+					break
+				aren.scripted_dir = (tgt - here).normalized()
+				await get_tree().physics_frame
+			if InkBridge.active:
+				break
+		aren.scripted_dir = (f - Vector2(aren.global_position.x, aren.global_position.z)).normalized()
+		await get_tree().create_timer(1.2).timeout
+		aren.scripted_dir = Vector2.ZERO
+		res8.append(["sobe a escada em espiral até o topo", aren.global_position.y > gy + 9.0, "y %.1f (topo %.1f)" % [aren.global_position.y, gy + 10.0]])
+		res8.append(["a subida é silenciosa (música some)", Sound.music_hold and st5._climb, ""])
+		await get_tree().create_timer(1.0).timeout
+		res8.append(["no topo, Mara fala sozinha ('Você demorou.')", InkBridge.active and InkBridge.current == "cap6_farol", InkBridge.current])
+		await finish2.call()
+		await get_tree().create_timer(0.5).timeout
+		var beacon_known := false
+		for lb in get_tree().get_nodes_in_group("luz_habitada"):
+			if lb.get("owner_id") == "farol_salmar":
+				beacon_known = lb.known
+		res8.append(["o farol passa a aparecer no reflexo", beacon_known, ""])
+		res8.append(["a música volta e Mara desce para a casa", not Sound.music_hold and st5._npcs.has("Mara") and st5._npcs["Mara"].get_node("Falar").knot == "cap6_mara", ""])
+		# a casa: as cenas em ordem até a noite
+		for k in 4:
+			InkBridge.run("cap6_mara")
+			await finish2.call()
+		res8.append(["na casa: vida, carta, o que Aren fez, passado", NarrativeState.get_flag("cap6.vida", false) and NarrativeState.get_flag("cap6.carta", false) and NarrativeState.get_flag("cap6.aren", false) and str(NarrativeState.get_flag("cap6.passado", "")) != "", ""])
+		InkBridge.run("cap6_noite")
+		await finish2.call()
+		await get_tree().create_timer(3.0).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_noite.png"))
+		await get_tree().create_timer(8.0).timeout
+		res8.append(["a noite: os dois mapas fecham o capítulo", NarrativeState.get_flag("cap6.fim", false), ""])
+		aren.scripted = false
+		var ok8 := 0
+		for r8 in res8:
+			print("SALMAR %s  %s  %s" % ["OK    " if r8[1] else "FALHA ", r8[0], r8[2]])
+			ok8 += 1 if r8[1] else 0
+		print("SALMAR resultado: %d ok, %d falhas" % [ok8, res8.size() - ok8])
 	if "--edran-test" in args:
 		# Chefe 3: a conversa leva à luta; a formação traz um soldado real e uma
 		# ilusão que só existe no reflexo; Edran caído abre a finalização

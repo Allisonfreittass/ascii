@@ -251,6 +251,46 @@ func _init() -> void:
 	check("mapas de Mara: Salmar, a cópia e a frase", m5.get_variable("cap5_mapas") == true and rmm.tags.has("item:copia_mapa_mara") and rmm.lines.has("Você continuou desenhando."))
 	m5.start("cap5_mapas")
 	check("mapas de Mara: volta curta", run(m5, []).lines.size() == 1)
+	# ---- Cap. 6 (Salmar): farol, roteador da casa, carta com ecos, o que Aren fez, noite
+	var files6 := files5 + ["res://narrative/ink/cap6.ink", "res://narrative/ink/cap6_salmar.ink"]
+	var far := ["guerra", "vencer", "escolhi", "verdade"]
+	for pick in 4:
+		var f6 := InkStory.new()
+		f6.load_files(files6)
+		check("cap6 sem erros de leitura", f6.errors().is_empty(), str(f6.errors()))
+		f6.start("cap6_farol")
+		var rf6 := run(f6, [pick])
+		check("farol %d grava %s e começa com 'Você demorou.'" % [pick, far[pick]], f6.get_variable("cap6_farol") == far[pick] and rf6.lines[0].begins_with("No alto") and rf6.lines.has("Você demorou."))
+	for prom in ["neves", "nao_espere", "medo", "silencio"]:
+		var c6 := InkStory.new()
+		c6.load_files(files6)
+		c6.variables["prologo_promessa"] = prom
+		c6.variables["prologo_gesto"] = "bussola"
+		c6.start("cap6_mara")
+		run(c6, [0])
+		check("casa: primeiro a vida de Mara (%s)" % prom, c6.get_variable("cap6_vida") == true and c6.get_variable("cap6_carta") == false)
+		c6.start("cap6_mara")
+		var rc6 := run(c6, [])
+		check("casa: depois a carta, com um eco da promessa (%s)" % prom, c6.get_variable("cap6_carta") == true and rc6.lines.filter(func(l): return l.contains("noite do portão") or l.contains("primeiras neves") or l.contains("não esperar") or l.contains("Você não respondeu")).size() == 1)
+		check("casa: a bússola volta e ela não pega (%s)" % prom, rc6.lines.has("Ela já sabe o seu caminho. O meu, eu aprendi sem ela."))
+	for case in [[[3, 5], true], [[0, 5], false]]:
+		var a6 := InkStory.new()
+		a6.load_files(files6)
+		a6.variables["cap6_vida"] = true
+		a6.variables["cap6_carta"] = true
+		a6.variables["cap4_seris"] = "recuou"
+		a6.start("cap6_mara")
+		var ra6 := run(a6, case[0])
+		check("o que Aren fez: contou Porto Velho = %s" % case[1], a6.get_variable("cap6_aren") == true and a6.get_variable("cap6_porto_velho") == case[1])
+		check("o que Aren fez: Mara já sabe se ele calou (Seris passou)", ra6.lines.any(func(l): return l.contains("Seris passou")) == (not case[1]))
+	var n6 := InkStory.new()
+	n6.load_files(files6)
+	n6.start("cap6_noite")
+	check("noite antes da conversa: mesa vazia", run(n6, []).lines.size() == 1)
+	n6.variables["cap6_aren"] = true
+	n6.start("cap6_noite")
+	var rn6 := run(n6, [0])
+	check("noite: os dois mapas e o fim do capítulo", n6.get_variable("cap6_noite") == true and rn6.tags.has("cena:noite_mapas"))
 	# ---- Cap. 6, Cena 5: as duas vidas de Mara e a insistência
 	for vida in ["sozinha", "com_alguem"]:
 		for first in 3:
