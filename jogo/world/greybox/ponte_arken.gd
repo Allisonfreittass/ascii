@@ -1256,7 +1256,8 @@ func _combat_test() -> void:
 	await wait.call(1.2)
 	check.call("estamina recupera depois de parar", c.estamina > e1 + 10.0, "%.1f → %.1f" % [e1, c.estamina])
 	# defesa perfeita (0,15 s) e defesa comum
-	aren.set_block(true)
+	aren.scripted_block = true
+	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var r1: String = aren.receive_hit(corte, d)
 	check.call("defesa no tempo certo é perfeita", r1 == "defesa_perfeita", r1)
@@ -1266,7 +1267,7 @@ func _combat_test() -> void:
 	check.call("defesa comum reduz o dano", r2 == "defendeu" and v0 - c.vida < corte.dano * 0.5, "%s, perdeu %.1f" % [r2, v0 - c.vida])
 	var r3: String = aren.receive_hit(chute, d)
 	check.call("chute quebra a defesa", r3 == "quebrou_defesa", r3)
-	aren.set_block(false)
+	aren.scripted_block = false
 	await wait.call(1.2)
 	# esquiva: invulnerável no meio
 	aren.revive(Vector3(-4, 1.2, 14))
