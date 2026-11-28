@@ -1124,10 +1124,10 @@ func _start_state() -> void:
 		Inventory.add("bandagens", 1, true)  # "Aren está ferido e possui poucos recursos."
 		if NarrativeState.get_flag("prologo.gesto", "") == "bussola":
 			Inventory.add("bussola_mara", 1, true)
+		SaveSystem.request_save("capítulo 1")
 		# eco da promessa do prólogo (narrative/ink/prologo.ink, cap1_lembranca)
 		await get_tree().create_timer(4.6).timeout
 		InkBridge.run("cap1_lembranca")
-		SaveSystem.request_save("capítulo 1")
 	elif Inventory.order.is_empty():
 		# início direto na ponte (testes, editor): o que o roteiro diz que ele carrega
 		Inventory.add("carta_mara", 1, true)
