@@ -1,0 +1,145 @@
+## Campos de Veyr como campo de batalha (pedido do usuário: "não parece um
+## campo onde uma batalha aconteceu"). Os restos de uma luta de dois anos atrás:
+## flechas cravadas, escudos e elmos caídos, lanças quebradas, carroças
+## queimadas, um cavalo morto, estandartes rasgados, uma vala comum com cruzes
+## de galho e manchas de terra queimada sem grama. Os corvos levantam voo
+## quando Aren chega perto. Tudo fora da estrada e dos lugares do capítulo.
+extends RefCounted
+
+const LowPoly := preload("res://world/props/lowpoly.gd")
+const Props := preload("res://world/stream/cinzas_props.gd")
+
+const M_WOOD := 3
+const M_METAL := 2
+const M_CLOTH := 12
+const M_DARK := 9
+const M_STONE := 2
+
+## Áreas onde não pôr nada (estrada, soldado, capela, abrigo, lagoa, bosque, platô).
+const KEEP_OUT := [Rect2(-2.6, 9.0, 5.2, 28.0), Rect2(3.5, 11.5, 4.5, 4.5), Rect2(6.5, 25.5, 7.5, 7.5),
+	Rect2(-9.5, 8.0, 7.5, 5.5), Rect2(12.0, 13.0, 14.0, 12.0), Rect2(-31.0, 14.0, 18.0, 16.0), Rect2(20.0, 12.0, 20.0, 20.0)]
+
+static func _free(p: Vector2) -> bool:
+	for r in KEEP_OUT:
+		if (r as Rect2).has_point(p):
+			return false
+	return true
+
+## Monta tudo em `root`; devolve as manchas queimadas (a grama as evita).
+static func build(root: Node3D, area: Rect2, seed: int) -> Array[Rect2]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var scorch: Array[Rect2] = []
+	# manchas de terra queimada
+	for i in 7:
+		var c := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		if not _free(c):
+			continue
+		var r := rng.randf_range(1.4, 2.6)
+		var disc := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = r
+		cm.bottom_radius = r
+		cm.height = 0.02
+		cm.radial_segments = 12
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.16, 0.13, 0.1)   # carvão e cinza (preto puro lia como buraco)
+		cm.material = m
+		disc.mesh = cm
+		disc.position = Vector3(c.x, 0.012, c.y)
+		disc.scale = Vector3(1.0, 1.0, rng.randf_range(0.6, 1.0))
+		disc.rotation.y = rng.randf() * TAU
+		disc.set_meta("ascii_material", M_DARK)
+		root.add_child(disc)
+		scorch.append(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0))
+		# no meio da queimada, uma carroça carbonizada
+		if rng.randf() < 0.5:
+			_burnt_cart(root, c, rng)
+	# flechas cravadas, em grupos (uma saraivada que caiu aqui)
+	for g in 9:
+		var c := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		if not _free(c):
+			continue
+		var tilt := Vector3(rng.randf_range(-0.5, -0.3), rng.randf_range(-0.3, 0.3), 0.0)
+		for k in rng.randi_range(5, 11):
+			var q := c + Vector2(rng.randf_range(-1.6, 1.6), rng.randf_range(-1.2, 1.2))
+			var a := Props._mesh(root, Props._box_mesh(Vector3(0.025, 0.75, 0.025), Color(0.42, 0.34, 0.24)), Vector3(q.x, 0.3, q.y), M_WOOD)
+			a.rotation = tilt + Vector3(rng.randf_range(-0.12, 0.12), 0.0, rng.randf_range(-0.12, 0.12))
+			var fl := Props._mesh(root, Props._box_mesh(Vector3(0.09, 0.12, 0.01), Color(0.75, 0.72, 0.66)), a.position + a.basis.y * 0.36, M_CLOTH)
+			fl.rotation = a.rotation
+	# escudos, elmos e lanças quebradas pelo chão
+	for i in 26:
+		var q := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		if not _free(q):
+			continue
+		var roll := rng.randf()
+		if roll < 0.4:
+			var sh := MeshInstance3D.new()
+			var sm := CylinderMesh.new()
+			sm.top_radius = 0.38
+			sm.bottom_radius = 0.38
+			sm.height = 0.05
+			sm.radial_segments = 10
+			var smat := StandardMaterial3D.new()
+			smat.albedo_color = [Color(0.45, 0.12, 0.1), Color(0.55, 0.52, 0.44), Color(0.25, 0.3, 0.38)][rng.randi() % 3]
+			sm.material = smat
+			sh.mesh = sm
+			sh.position = Vector3(q.x, 0.05, q.y)
+			sh.rotation = Vector3(rng.randf_range(-0.35, 0.35), rng.randf() * TAU, rng.randf_range(-0.35, 0.35))
+			sh.set_meta("ascii_material", M_CLOTH)
+			root.add_child(sh)
+		elif roll < 0.65:
+			var hm := Props._mesh(root, LowPoly.rock(0.18, Color(0.4, 0.41, 0.44), rng.randi(), 0.6), Vector3(q.x, 0.08, q.y), M_METAL)
+			hm.scale = Vector3(1.0, 0.8, 1.1)
+		else:
+			var sp := Props._mesh(root, Props._box_mesh(Vector3(0.04, 0.04, rng.randf_range(1.2, 2.2)), Color(0.36, 0.28, 0.2)), Vector3(q.x, 0.04, q.y), M_WOOD, rng.randf() * TAU)
+			sp.rotation.x = rng.randf_range(-0.05, 0.05)
+	# estandartes rasgados em mastros cravados
+	for i in 3:
+		var q := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		if not _free(q):
+			continue
+		var pole := Props._mesh(root, Props._box_mesh(Vector3(0.08, 2.6, 0.08), Color(0.3, 0.22, 0.15)), Vector3(q.x, 1.2, q.y), M_WOOD)
+		pole.rotation.z = rng.randf_range(-0.25, 0.25)
+		var flag := Props._mesh(root, Props._box_mesh(Vector3(0.6, 0.7, 0.03), Color(0.42, 0.14, 0.12)), Vector3(q.x + 0.32, 2.15, q.y), M_CLOTH)
+		flag.rotation.z = pole.rotation.z + rng.randf_range(-0.2, 0.2)
+		Props._solid(root, Vector3(q.x, 1.2, q.y), Vector3(0.2, 2.4, 0.2))
+	# o cavalo morto (perto da estrada, mas fora dela)
+	_horse(root, Vector2(-5.5, 24.5), rng)
+	# vala comum com cruzes de galho, a oeste
+	_mass_grave(root, Vector2(-10.0, 31.0), rng)
+	return scorch
+
+static func _burnt_cart(root: Node3D, c: Vector2, rng: RandomNumberGenerator) -> void:
+	var rot := rng.randf() * TAU
+	var bed := Props._mesh(root, LowPoly.planks(Vector3(2.2, 0.1, 1.3), Color(0.12, 0.1, 0.08), rng.randi()), Vector3(c.x, 0.35, c.y), M_DARK, rot)
+	bed.rotation.z = 0.35
+	var wheel := Props._mesh(root, Props._box_mesh(Vector3(0.9, 0.9, 0.08), Color(0.1, 0.08, 0.07)), Vector3(c.x + 0.6, 0.45, c.y + 0.7), M_DARK, rot)
+	wheel.rotation.x = 0.2
+	Props._solid(root, Vector3(c.x, 0.4, c.y), Vector3(2.0, 0.8, 1.2), rot)
+
+static func _horse(root: Node3D, c: Vector2, rng: RandomNumberGenerator) -> void:
+	var coat := Color(0.28, 0.2, 0.14)
+	var body := Props._mesh(root, LowPoly.rock(0.75, coat, 7001, 0.5), Vector3(c.x, 0.4, c.y), M_STONE)
+	body.scale = Vector3(1.7, 0.7, 0.9)
+	var neck := Props._mesh(root, Props._box_mesh(Vector3(0.9, 0.3, 0.32), coat), Vector3(c.x + 1.4, 0.25, c.y + 0.4), M_STONE, 0.5)
+	neck.rotation.z = -0.15
+	Props._mesh(root, Props._box_mesh(Vector3(0.55, 0.28, 0.3), coat.darkened(0.1)), Vector3(c.x + 1.9, 0.16, c.y + 0.75), M_STONE, 0.8)
+	for k in 4:
+		var leg := Props._mesh(root, Props._box_mesh(Vector3(0.12, 0.12, 0.9), coat.darkened(0.2)), Vector3(c.x - 0.6 + k * 0.4, 0.2, c.y - 0.7 - (k % 2) * 0.2), M_STONE, rng.randf_range(-0.4, 0.4))
+		leg.rotation.x = 0.3
+	# a sela ainda presa
+	Props._mesh(root, Props._box_mesh(Vector3(0.6, 0.12, 0.55), Color(0.35, 0.16, 0.1)), Vector3(c.x, 0.78, c.y), M_CLOTH, 0.1)
+	Props._solid(root, Vector3(c.x, 0.4, c.y), Vector3(2.6, 0.8, 1.6))
+
+static func _mass_grave(root: Node3D, c: Vector2, rng: RandomNumberGenerator) -> void:
+	var mound := Props._mesh(root, LowPoly.rock(1.6, Color(0.2, 0.16, 0.12), 7101, 0.85), Vector3(c.x, -0.1, c.y), M_STONE)
+	mound.scale = Vector3(2.6, 0.35, 0.9)
+	Props._solid(root, Vector3(c.x, 0.15, c.y), Vector3(8.0, 0.3, 2.6))
+	for k in 7:
+		var q := c + Vector2(-3.4 + k * 1.1, -1.5 + rng.randf_range(-0.15, 0.15))
+		var tilt := rng.randf_range(-0.2, 0.2)
+		var post := Props._mesh(root, Props._box_mesh(Vector3(0.07, 0.9, 0.07), Color(0.34, 0.26, 0.18)), Vector3(q.x, 0.45, q.y), M_WOOD)
+		post.rotation.z = tilt
+		var bar := Props._mesh(root, Props._box_mesh(Vector3(0.45, 0.06, 0.06), Color(0.34, 0.26, 0.18)), Vector3(q.x, 0.65, q.y), M_WOOD)
+		bar.rotation.z = tilt

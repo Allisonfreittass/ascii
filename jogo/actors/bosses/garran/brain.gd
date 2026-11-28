@@ -79,6 +79,8 @@ func _on_arena(id: String) -> void:
 	# a conversa só na primeira vez; depois de cair, Aren volta e a luta
 	# recomeça com uma linha só (o save guarda a flag)
 	var lines: Array = INTRO if not NarrativeState.get_flag("cap1.garran_intro", false) else RETRY
+	if lines == INTRO:
+		_intro_shots()
 	for line in lines:
 		if seq != _seq_id:
 			return
@@ -92,6 +94,22 @@ func _on_arena(id: String) -> void:
 	actor.add_to_group("em_combate")
 	Events.boss_bar.emit("Garran, o Porta-Estandarte", 1.0)
 	state = "luta"
+
+## A entrada em planos (só na primeira vez), junto com as falas: o estandarte
+## de baixo, Garran revelado de baixo para cima (câmera baixa, subindo devagar)
+## e os dois frente a frente na ponte; depois a câmera volta para a luta.
+func _intro_shots() -> void:
+	var cs: Node = load("res://world/cinematics/cutscene.gd").new()
+	get_tree().current_scene.add_child(cs)
+	var g := actor.global_position
+	var mid := (g + player.global_position) * 0.5
+	await cs.play([
+		{"at": (mast.global_position if mast else g) + Vector3(0, 3.0, 0), "size": 6.0, "pitch": 20.0, "dur": 1.6, "hold": 2.2},
+		{"at": g + Vector3(0, -0.6, 0), "size": 4.2, "pitch": 14.0, "dur": 1.8, "hold": 0.8},
+		{"at": g + Vector3(0, 1.6, 0), "size": 4.8, "pitch": 18.0, "dur": 3.2, "hold": 2.2},
+		{"at": mid, "size": 8.5, "pitch": 34.0, "dur": 2.2, "hold": 4.8},
+	], false)
+	cs.queue_free()
 
 ## Golpe final: câmera lenta, clarão, câmera se aproxima entre os dois, faixas
 ## de cinema; Garran cai de joelhos, o estandarte desce devagar ao lado dele e

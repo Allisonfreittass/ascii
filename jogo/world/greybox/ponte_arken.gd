@@ -18,6 +18,10 @@ const Borders := preload("res://world/props/borders.gd")
 const PENHASCO := 25
 const Fish := preload("res://world/props/fish.gd")
 const Ripples := preload("res://world/props/ripples.gd")
+const Battlefield := preload("res://world/props/battlefield.gd")
+const Crows := preload("res://world/props/crows.gd")
+const CutsceneScript := preload("res://world/cinematics/cutscene.gd")
+var _scorch: Array[Rect2] = []
 const TerrainGen := preload("res://world/stream/terrain_gen.gd")
 const WorldStreamer := preload("res://world/stream/world_streamer.gd")
 const LumenCityRef := preload("res://world/stream/lumen_city.gd")
@@ -306,6 +310,14 @@ func _ready() -> void:
 	_bounds(world)
 	_rest_area(world)
 	_chests(world)
+	# os Campos de Veyr como campo de batalha (restos da guerra; corvos)
+	_scorch = Battlefield.build(world, Rect2(-14, 12.6, 28, 23.4), 2024)
+	var crows := Node3D.new()
+	crows.set_script(Crows)
+	crows.name = "Corvos"
+	var cs_spots: Array[Vector2] = [Vector2(-5.5, 24.5), Vector2(-10.0, 30.0), Vector2(7.0, 21.0), Vector2(-8.0, 17.5)]
+	crows.spots = cs_spots
+	world.add_child(crows)
 	_mill_ruins(world)
 	_chapel(world)
 	_plateau(world)
@@ -1086,6 +1098,8 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	g.exclude.append(Rect2(-2.7, 7.6, 5.4, 3.8))
 	g.exclude.append(Rect2(-1.4, 11.4, 2.8, 1.0))
 	g.exclude.append(Rect2(-2.0, 11.0, 4.0, 25.5))   # Estrada de Veyr
+	for r in _scorch:
+		g.exclude.append(r)                          # terra queimada
 	g.exclude.append(POND.grow(0.1))
 	# a grama segue o chão: sobe a rampa, cobre o platô e o alto das bordas
 	g.area = Rect2(-47, 7.6, 94, 28)
@@ -1315,6 +1329,29 @@ func _enemies(w: Node3D) -> void:
 	gb.mast = w.get_node("Mastro")  # antes de entrar na árvore: o _ready precisa dele
 	g.add_child(gb)
 	gb.add_to_group("cerebro_inimigo")
+
+## Cutscene da chegada ao capítulo 1: plano aberto do campo de batalha, a
+## câmera passa pelos restos da luta e desce até Aren, que vem andando pela
+## Estrada de Veyr. (Esc pula.)
+func arrival_cutscene(aren: Node3D) -> void:
+	await get_tree().create_timer(0.6).timeout
+	var cs: Node = CutsceneScript.new()
+	add_child(cs)
+	# Aren só anda no último plano (a câmera desce até ele na estrada)
+	get_tree().create_timer(7.2).timeout.connect(func():
+		if is_instance_valid(aren):
+			aren.scripted = true
+			aren.scripted_dir = Vector2(0, -1))
+	await cs.play([
+		{"at": Vector3(-2.0, 0.0, 21.0), "size": 26.0, "pitch": 32.0, "dur": 0.0, "hold": 3.2,
+			"line": ["", "Campos de Veyr. A guerra acabou há dois anos. O campo ainda não sabe."]},
+		{"at": Vector3(-7.0, 0.0, 27.0), "size": 13.0, "pitch": 36.0, "dur": 3.5, "hold": 1.2},
+		{"at": aren, "size": 8.0, "pitch": 42.0, "dur": 3.0, "hold": 2.6,
+			"line": ["", "Ano 16. A carta chegou há um ano, quando ele já estava longe demais para responder."]},
+	], false)
+	aren.scripted_dir = Vector2.ZERO
+	aren.scripted = false
+	cs.queue_free()
 
 ## Onde Aren chega no capítulo 1 (vindo do prólogo ou de um jogo novo): fim
 ## sul da Estrada de Veyr, junto do desmoronamento. O início direto na ponte
@@ -1782,8 +1819,7 @@ func _start_state() -> void:
 		NarrativeState.set_flag("jogo.vindo_do_prologo", false)
 		if not Inventory.has("mapa_lumen"):
 			Inventory.add("mapa_lumen", 1, true)
-		await get_tree().create_timer(1.2).timeout
-		Events.subtitle.emit("", "Ano 16. A carta chegou há um ano, quando ele já estava longe demais para responder.", 4.0)
+		await arrival_cutscene(aren)
 		Inventory.add("carta_mara")
 		Inventory.add("bandagens", 1, true)  # "Aren está ferido e possui poucos recursos."
 		if NarrativeState.get_flag("prologo.gesto", "") == "bussola":
@@ -2191,6 +2227,31 @@ func _shot_harness() -> void:
 			for xx in range(maxi(px.x - 12, 0), mini(px.x + 13, img.get_width())):
 				v = maxf(v, img.get_pixel(xx, yy).r)
 		print("RASTRO %s  janela em %s cobre Aren (%s), pisoteio sob ele %.2f" % ["OK    " if r.has_point(q) and v > 0.2 else "FALHA ", r.position.round(), r.has_point(q), v])
+	if "--cutscene-test" in args:
+		# chegada do capítulo 1 em planos e a entrada de Garran: capturas no
+		# meio de cada plano e a câmera devolvida ao fim
+		var rig := get_tree().get_first_node_in_group("camera_rig")
+		var size0: float = rig.size
+		NarrativeState.set_flag("jogo.vindo_do_prologo", true)
+		_start_state()
+		await get_tree().create_timer(2.2).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_chegada1.png"))
+		var wide: float = rig.size
+		await get_tree().create_timer(4.5).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_chegada2.png"))
+		await get_tree().create_timer(10.0).timeout
+		var back: float = rig.size
+		var walked: float = 33.0 - aren.global_position.z
+		print("CINE %s  chegada: plano aberto (size %.0f), volta à câmera de jogo (size %.1f de %.1f), Aren andou %.1f m sem chegar à ponte" % ["OK    " if wide > 20.0 and absf(back - size0) < 0.3 and walked > 3.0 and aren.global_position.z > 12.0 else "FALHA ", wide, back, size0, walked])
+		# entrada de Garran
+		aren.revive(Vector3(0, DECK_Y + 1.2, 4.0))
+		await get_tree().create_timer(0.5).timeout
+		Events.boss_arena_entered.emit("garran")
+		await get_tree().create_timer(5.0).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_garran.png"))
+		var low: float = rig.pitch_deg
+		await get_tree().create_timer(16.0).timeout
+		print("CINE %s  Garran: câmera baixa na revelação (pitch %.0f), volta ao normal (pitch %.0f)" % ["OK    " if low < 25.0 and absf(rig.pitch_deg - 42.0) < 0.5 else "FALHA ", low, rig.pitch_deg])
 	if "--garran-retry-test" in args:
 		# a conversa de entrada só na primeira vez; depois, uma linha e luta
 		var gb: Node = find_child("Garran", true, false).get_node("Cerebro")
@@ -2391,18 +2452,14 @@ func _shot_harness() -> void:
 		# sai do lugar enquanto Aren não entra na arena
 		NarrativeState.set_flag("jogo.vindo_do_prologo", true)
 		await _start_state()
+		# (a cutscene da chegada já faz Aren andar pela estrada até perto do soldado)
 		var g := find_child("Garran", true, false) as Node3D
 		var g0: Vector3 = g.global_position
-		var d0: float = aren.global_position.distance_to(g0)
+		var d0: float = ARRIVAL.distance_to(g0)
 		var brain := g.get_node("Cerebro")
-		aren.scripted = true
-		aren.scripted_dir = Vector2(0, -1)
-		await get_tree().create_timer(4.0).timeout
-		aren.scripted_dir = Vector2.ZERO
-		aren.scripted = false
 		var moved: float = g.global_position.distance_to(g0)
-		var ok: bool = d0 > 30.0 and moved < 0.3 and brain.state == "espera"
-		print("CHEGADA %s  Aren nasce a %.0f m de Garran; andando 4 s pela estrada, Garran se mexe %.2f m e segue em %s" % ["OK    " if ok else "FALHA ", d0, moved, brain.state])
+		var ok: bool = d0 > 30.0 and moved < 0.3 and brain.state == "espera" and aren.global_position.z > 10.0
+		print("CHEGADA %s  Aren chega a %.0f m de Garran; depois da cutscene está em z %.1f, Garran se mexe %.2f m e segue em %s" % ["OK    " if ok else "FALHA ", d0, aren.global_position.z, moved, brain.state])
 	if "--edge-test" in args:
 		var probes := [[Vector3(-35.0, 1.2, 20.0), Vector2(-1, 0), "oeste"], [Vector3(35.0, 1.2, 32.0), Vector2(1, 0), "leste"],
 			[Vector3(8.0, 1.2, 33.0), Vector2(0, 1), "sul (ravina)"], [Vector3(-30.0, 1.2, -33.0), Vector2(0, -1), "norte"]]

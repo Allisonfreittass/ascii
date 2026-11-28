@@ -111,6 +111,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--river-test`: entra no raso do rio (o pé afunda), deixa rastros, a correnteza segura, sai pela margem; e rastros numa poça.
 - `--river-walk-test`: segue o rio pelo raso dos dois lados da ponte sem bater em parede invisível.
 - `--scene=prologo --sea-test`: entra no mar do prólogo, as ondas seguram, volta à praia.
+- `--cutscene-test`: a chegada do Cap. 1 em planos (plano aberto do campo de batalha, câmera descendo até Aren) e a entrada de Garran (câmera baixa, revelando de baixo para cima); grava `_chegada1.png`, `_chegada2.png`, `_garran.png`.
 - `--garran-retry-test`: a conversa de entrada de Garran só na primeira vez; depois de cair, uma linha ("De novo.") e a luta.
 - `--seris-test`: Chefe 2: começa no cais, faixa de Seris, golpe pesado vira carga caindo e as quatro resoluções (proteger, correntes, recuar, derrotar).
 - `--porto-test`: Porto Velho: atravessa o morro pela trilha do rio, troca de mapa, a cena da barricada começa sozinha, Seris e Tovan, a barricada no mapa.
