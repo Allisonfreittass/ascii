@@ -104,6 +104,11 @@ func _ready() -> void:
 	_build_clock()
 	_build_combat()
 	_build_narrative_debug()
+	var mv := CanvasLayer.new()
+	mv.set_script(load("res://ui/map_view/map_view.gd"))
+	mv.name = "Mapa"
+	add_child(mv)
+	Cartography.noted.connect(func(_id, texto): Events.subtitle.emit("", "Anotado no mapa: “%s”" % texto, 3.0))
 	var db := CanvasLayer.new()
 	db.set_script(load("res://ui/dialogue/dialogue_box.gd"))
 	db.name = "Dialogo"
@@ -324,11 +329,11 @@ func _update_status() -> void:
 			bar.visible = fight
 			var hints := _root.get_node_or_null("Atalhos") as Label
 			if hints:
-				hints.text = HINTS_COMBATE if fight else "WASD — andar  ·  Shift — correr  ·  E — interagir / falar  ·  Tab — inventário"
+				hints.text = HINTS_COMBATE if fight else "WASD — andar  ·  Shift — correr  ·  E — interagir / falar  ·  M — mapa  ·  Tab — inventário"
 		_objective.text = "%s\nobjetivo  ·  %s" % [_spaced(_place), obj]
 
 # ---------- linha de atalhos
-const HINTS_COMBATE := "WASD — andar  ·  Shift — correr  ·  J/clique — golpe (combo)  ·  K/botão dir. — pesado  ·  L/Ctrl — defender  ·  Espaço — esquivar (2x: rolar)  ·  Q — curar  ·  E — interagir  ·  Tab — inventário"
+const HINTS_COMBATE := "WASD — andar  ·  Shift — correr  ·  J/clique — golpe (combo)  ·  K/botão dir. — pesado  ·  L/Ctrl — defender  ·  Espaço — esquivar (2x: rolar)  ·  Q — curar  ·  E — interagir  ·  M — mapa  ·  Tab — inventário"
 func _build_hints() -> void:
 	var l := _label(HINTS_COMBATE, FS_PEQ, FRACO)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

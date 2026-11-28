@@ -39,6 +39,7 @@ func new_game() -> void:
 	capitulo = "prologo"
 	mara_vida = "sozinha" if randf() < 0.5 else "com_alguem"
 	flags["jogo.mara_vida"] = mara_vida
+	Cartography.reset()
 
 # ---------------------------------------------------------------- flags
 func set_flag(key: String, value: Variant) -> void:

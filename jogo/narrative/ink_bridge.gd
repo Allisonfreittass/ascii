@@ -103,8 +103,20 @@ func _finish() -> void:
 func tendencia_dominante() -> String:
 	return NarrativeState.tendencia_dominante()
 
-func map_add(id: String) -> void:
-	Events.place_discovered.emit(id, "")
+func map_add(id: String, nivel := 2, fonte := "explorado") -> void:
+	Cartography.map_add(StringName(id), nivel, StringName(fonte))
+
+func map_note(id: String, texto: String, tom: String) -> void:
+	Cartography.add_note(StringName(id), texto, StringName(tom))
+
+func tom_atual() -> String:
+	return String(Cartography.tom_atual())
+
+func tem_item(id: String) -> bool:
+	return Inventory.has(id)
+
+func usar_item(id: String) -> void:
+	Inventory.consume(id)
 
 # ---------------------------------------------------------------- save
 func to_dict() -> Dictionary:

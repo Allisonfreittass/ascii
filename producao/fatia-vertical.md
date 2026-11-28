@@ -57,6 +57,8 @@ Em ordem. Cada marco só começa quando o anterior cumpre o critério de pronto.
 
 ### M4 — Cartografia
 
+> **Feito (2026-11-28):** ver `tecnico/cartografia.md` §8.
+
 - `Cartography` com `MapEntry`/`MapNote`; tela do mapa com antigo e atual sobrepostos.
 - Registro automático, deliberado e relatado (a passagem ao norte, dita pelo soldado).
 - **Pronto quando:** os critérios de `tecnico/cartografia.md` §7 forem cumpridos.

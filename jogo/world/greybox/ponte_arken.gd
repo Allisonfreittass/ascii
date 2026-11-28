@@ -54,9 +54,11 @@ func _ready() -> void:
 	_bounds(world)
 	_rest_area(world)
 	_chests(world)
+	_mill_ruins(world)
 	_regions(world)
 	var aren := _aren(world)
 	_enemies(world)
+	_soldier(world)
 	_grass(world, aren)
 	_ambience(world)
 	var rig := CameraRig.new()
@@ -978,6 +980,99 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F8, KEY_G:
 			Events.boss_resolved.emit("garran", "derrotado")
 
+# ---------- cartografia: ruínas da Ponte do Moinho e o soldado ferido
+const MapPoint := preload("res://world/props/map_point.gd")
+const Ford := preload("res://world/props/ford.gd")
+const Interactable := preload("res://world/props/interactable.gd")
+const MILL_X := 21.0
+
+## Ruínas da Ponte do Moinho, no rio a leste: uma ilhota com os pilares da
+## ponte velha. Só se chega pelo vau (as pedras do fundo), que o soldado ferido
+## relata. É a ponte que o mapa antigo de Aren e Mara ainda mostra inteira.
+func _mill_ruins(w: Node3D) -> void:
+	var stone := Color(0.4, 0.41, 0.44)
+	var isle := Vector3(MILL_X, -0.3, 0.6)
+	_box(w, isle, Vector3(4.6, 0.6, 4.2), Color(0.22, 0.22, 0.2), M.PEDRA)
+	_static(w, isle + Vector3(0, -0.2, 0), Vector3(4.6, 1.0, 4.2))
+	# muretas invisíveis em volta da ilhota (não cair no rio)
+	for r in [Rect2(MILL_X - 2.45, -1.6, 0.2, 4.4), Rect2(MILL_X + 2.25, -1.6, 0.2, 4.4), Rect2(MILL_X - 2.3, -1.6, 4.6, 0.2), Rect2(MILL_X - 2.3, 2.65, 4.6, 0.2)]:
+		var rr: Rect2 = r
+		_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(rr.size.x, 3.0, rr.size.y))
+	# pilares quebrados e um pedaço do tabuleiro caído
+	for z in [-4.6, 0.2, 4.8]:
+		var h := 2.2 if z == 0.2 else 1.1
+		_box(w, Vector3(MILL_X, -0.6 + h * 0.5, z), Vector3(1.2, h, 1.0), stone.darkened(0.15), M.PEDRA)
+	var deck := _box(w, Vector3(MILL_X + 0.8, 0.15, -0.9), Vector3(2.6, 0.25, 1.6), stone, M.PEDRA)
+	deck.rotation = Vector3(0.12, 0.3, -0.18)
+	# pedras do vau, da margem sul até a ilhota
+	for i in 5:
+		var z := 6.6 - i * 1.0
+		var st := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.32
+		sm.height = 0.3
+		sm.material = _mat(Color(0.35, 0.35, 0.37))
+		st.mesh = sm
+		st.position = Vector3(MILL_X + (0.25 if i % 2 == 0 else -0.25), -0.55, z)
+		st.set_meta("ascii_material", M.PEDRA)
+		w.add_child(st)
+	var go := Node3D.new()
+	go.set_script(Ford)
+	go.name = "VauIda"
+	go.position = Vector3(MILL_X, 1.0, 7.9)
+	go.to = Vector3(MILL_X, 0, 2.0)
+	w.add_child(go)
+	var back := Node3D.new()
+	back.set_script(Ford)
+	back.name = "VauVolta"
+	back.prompt = "voltar pelo vau"
+	back.position = Vector3(MILL_X, 1.0, 2.0)
+	back.to = Vector3(MILL_X, 0, 7.9)
+	w.add_child(back)
+	var mp := Node3D.new()
+	mp.set_script(MapPoint)
+	mp.name = "RegistroMoinho"
+	mp.entry_id = &"ruinas_moinho"
+	mp.knot = "cap1_registro_moinho"
+	mp.position = Vector3(MILL_X - 0.6, 1.0, -0.2)
+	w.add_child(mp)
+
+## O homem na estrada (roteiro, Cap. 1, Cena 1): sentado contra uma pedra,
+## uma flecha na lateral.
+func _soldier(w: Node3D) -> void:
+	var rock := MeshInstance3D.new()
+	var rm := SphereMesh.new()
+	rm.radius = 0.7
+	rm.height = 1.0
+	rm.material = _mat(Color(0.32, 0.32, 0.34))
+	rock.mesh = rm
+	rock.position = Vector3(5.6, 0.2, 14.4)
+	rock.set_meta("ascii_material", M.PEDRA)
+	w.add_child(rock)
+	_static(w, rock.position, Vector3(1.2, 1.0, 1.0))
+	var s := CharacterBody3D.new()
+	s.name = "SoldadoFerido"
+	s.set_script(load("res://actors/aren/aren.gd"))
+	s.is_player = false
+	s.combat_enabled = false
+	s.aparencia = {"material": 24, "elmo": "chapeu", "cruz": false, "carta": false, "escudo_costas": false, "capa": false,
+		"cores": {"WHITE": Color(0.45, 0.4, 0.32), "MAIL": Color(0.5, 0.48, 0.44), "PLATE": Color(0.3, 0.28, 0.25)}}
+	s.position = Vector3(5.5, 1.2, 13.5)
+	s.rotation.y = PI * 0.85
+	s.add_to_group("ascii_halo")
+	var cs := CollisionShape3D.new()
+	cs.shape = CapsuleShape3D.new()
+	s.add_child(cs)
+	w.add_child(s)
+	s.set_cutscene.call_deferred(true, &"sentado")
+	var talk := Node3D.new()
+	talk.set_script(Interactable)
+	talk.name = "Falar"
+	talk.knot = "cap1_soldado"
+	talk.prompt = "falar com o soldado"
+	talk.reach = 1.6
+	s.add_child(talk)
+
 # ---------- save (SaveSystem): estado da cena e chegada ao capítulo
 func save_scene_state() -> Dictionary:
 	var aren := find_child("Aren", true, false) as Node3D
@@ -987,6 +1082,8 @@ func save_scene_state() -> Dictionary:
 	return {"pos": [p.x, p.y, p.z], "rot": aren.rotation.y, "hour": sky.hour, "day": sky.day, "clima": wn.estado}
 
 func _start_state() -> void:
+	if Cartography.regiao != "ponte_arken":
+		Cartography.set_region(load("res://world/greybox/ponte_arken_map.gd"))
 	NarrativeState.capitulo = "cap1"
 	Telemetry.capitulo = "cap1"
 	var st: Dictionary = SaveSystem.pending_scene_state
@@ -1024,6 +1121,7 @@ func _start_state() -> void:
 		await get_tree().create_timer(1.2).timeout
 		Events.subtitle.emit("", "Ano 16. A carta chegou há um ano, quando ele já estava longe demais para responder.", 4.0)
 		Inventory.add("carta_mara")
+		Inventory.add("bandagens", 1, true)  # "Aren está ferido e possui poucos recursos."
 		if NarrativeState.get_flag("prologo.gesto", "") == "bussola":
 			Inventory.add("bussola_mara", 1, true)
 		# eco da promessa do prólogo (narrative/ink/prologo.ink, cap1_lembranca)
@@ -1034,6 +1132,7 @@ func _start_state() -> void:
 		# início direto na ponte (testes, editor): o que o roteiro diz que ele carrega
 		Inventory.add("carta_mara", 1, true)
 		Inventory.add("mapa_lumen", 1, true)
+		Inventory.add("bandagens", 1, true)
 
 ## Morte de Aren: depois de um instante, volta ao último descanso.
 func _on_actor_died(actor: Node) -> void:
@@ -1048,7 +1147,7 @@ func _on_actor_died(actor: Node) -> void:
 # -- --shot=arquivo.png [--raw] [--vision] [--walk] [--pos=x,z] [--known]
 #    [--dither] [--palette=N] [--bench] [--flicker] [--debug] [--walk-left] [--run] [--hide=No1,No2]
 #    [--interact] [--inventory] [--resolve] [--brake] [--reverse] [--climb]
-#    [--combat-test] [--boss] [--boss-hp=F] [--finisher] [--block-test] [--kill-test] [--dodge-test] [--swing=leve|pesado|leve_3]
+#    [--combat-test] [--boss] [--boss-hp=F] [--finisher] [--block-test] [--kill-test] [--dodge-test] [--carto-test] [--swing=leve|pesado|leve_3]
 #    [--hour=H] [--weather=limpo|nublado|chuva|tempestade] [--strike] [--timelapse]
 func _key(code: Key) -> void:
 	var ev := InputEventKey.new()
@@ -1246,6 +1345,8 @@ func _shot_harness() -> void:
 	# indicado (s antes do fim da antecipação). Mede quantos golpes ainda acertam.
 	if "--dodge-test" in args:
 		await _dodge_test(aren)
+	if "--carto-test" in args:
+		await _carto_test(aren, path)
 	if "--combat-test" in args:
 		await _combat_test()
 	if "--flicker" in args:
@@ -1335,6 +1436,92 @@ func _dodge_test(aren: Node3D) -> void:
 				aren.hit_received.disconnect(conn)
 				print("ESQUIVA %-18s antes %.2fs %-9s → %s" % [id, lead, "rolando" if roll else "passo", "ACERTOU" if hit[0] else "desviou"])
 	gb.set_physics_process(true)
+
+## Teste da cartografia na cena real (cartografia.md §7).
+func _carto_test(aren: Node3D, path: String) -> void:
+	var C := Cartography
+	var ok := [0, 0]
+	var check := func(nome: String, cond: bool, extra := ""):
+		ok[0 if cond else 1] += 1
+		print("MAPA %s  %s  %s" % ["OK   " if cond else "FALHA", nome, extra])
+	var hud := find_child("HUD", true, false)
+	var db := hud.get_node("Dialogo")
+	var mv := hud.get_node("Mapa")
+	await get_tree().create_timer(0.3).timeout
+	check.call("começa com rio, estrada e muralha conhecidos", C.level(&"rio") == 2 and C.level(&"estrada") == 2 and C.level(&"cidade") == 2)
+	check.call("o resto começa desconhecido (papel vazio)", C.level(&"bosque") == 0 and C.level(&"vau_moinho") == 0)
+	# soldado ferido: ajudar relata o vau
+	var b0: int = Inventory.items.get("bandagens", 0)
+	InkBridge.run("cap1_soldado")
+	db.auto_play(0)
+	check.call("soldado relata o vau (nível 1, fonte npc)", C.level(&"vau_moinho") == 1 and C.get_entry(&"vau_moinho").fonte == &"npc:soldado")
+	check.call("ajudar gasta a bandagem", Inventory.items.get("bandagens", 0) == b0 - 1, "%d → %d" % [b0, Inventory.items.get("bandagens", 0)])
+	# primeira abertura: "Não era assim." e o mapa
+	mv.toggle()
+	await get_tree().create_timer(0.2, true).timeout
+	check.call("primeira abertura roda o mapa incompleto", InkBridge.current == "cap1_mapa_incompleto")
+	db.auto_play(0)
+	await get_tree().create_timer(0.4, true).timeout
+	check.call("depois da cena o mapa abre", mv.is_open())
+	get_viewport().get_texture().get_image().save_png(path.replace(".png", "_mapa1.png"))
+	mv.close()
+	# explorar: bosque (povoado sumiu) e lagoa (píer novo)
+	# (o bosque pelo evento: ir até lá chama os desertores, e registrar em
+	# combate é recusado de propósito)
+	Events.place_discovered.emit("bosque", "Bosque das Carroças")
+	aren.global_position = Vector3(17, 1.2, 15.5)
+	await get_tree().create_timer(0.5).timeout
+	# o vau e as ruínas
+	aren.global_position = Vector3(MILL_X, 1.2, 8.6)
+	await get_tree().create_timer(0.3).timeout
+	find_child("VauIda", true, false).cross()
+	await get_tree().create_timer(2.4).timeout
+	check.call("o vau leva à ilhota", aren.global_position.z < 3.0, str(aren.global_position))
+	await get_tree().create_timer(0.6).timeout
+	var diffs := C.differences()
+	check.call("três diferenças com o mapa antigo", diffs.size() >= 3, str(diffs))
+	# anotação reescrita com histórico, no tom de Aren (padrão de presença)
+	NarrativeState.record_choice("teste.presenca", {"presenca": 3})
+	var opts := _ink_options("cap1_registro_moinho")
+	check.call("tom pessoal com padrão de presença", opts.has("Caiu. Atravessamos aqui, uma vez.") and not opts.has("Destruída. Contornar."), str(opts))
+	var mp := find_child("RegistroMoinho", true, false)
+	mp.register()
+	await get_tree().create_timer(2.0).timeout
+	db.auto_play(0)
+	var e := C.get_entry(&"ruinas_moinho")
+	check.call("anotação reescrita: a de Mara vira histórico", e.anotacoes.size() == 2 and e.anotacoes[0].substituida_por == 1 and e.anotacoes[0].tom == &"mara", "%d notas" % e.anotacoes.size())
+	# o tom muda conforme o padrão
+	for i in 3:
+		NarrativeState.record_choice("teste.imposicao", {"imposicao": 4})
+	var opts2 := _ink_options("cap1_registro_moinho")
+	check.call("tom militar com padrão de imposição", opts2.has("Travessia perdida. Sem valor tático."), str(opts2))
+	mv.open()
+	mv._sel = mv._listed().find(e)
+	mv._draw()
+	await get_tree().create_timer(0.3, true).timeout
+	get_viewport().get_texture().get_image().save_png(path.replace(".png", "_mapa2.png"))
+	mv.close()
+	# save / volta
+	var st := C.to_dict()
+	C.reset()
+	C.set_region(load("res://world/greybox/ponte_arken_map.gd"))
+	C.from_dict(st)
+	check.call("save guarda conhecimento e anotações", C.level(&"vau_moinho") == 2 and C.get_entry(&"ruinas_moinho").anotacoes.size() == 2)
+	print("MAPA resultado: %d ok, %d falhas" % ok)
+
+## Opções que o Ink mostraria agora num nó (sem escolher).
+func _ink_options(knot: String) -> Array:
+	var s := InkStory.new()
+	s.host = InkBridge
+	s.load_files(["res://narrative/ink/cap1.ink"])
+	s.start(knot)
+	for i in 20:
+		var r := s.next()
+		if r.type == "choices":
+			return r.choices.map(func(c): return c.text)
+		if r.type == "end":
+			break
+	return []
 
 ## Teste de combate na cena real (--combat-test). Imprime OK/FALHA por regra
 ## de tecnico/combate.md.

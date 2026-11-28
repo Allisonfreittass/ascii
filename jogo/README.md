@@ -28,6 +28,7 @@ O jogo renderiza sempre em **1920×1080** (`display/window/stretch/mode = viewpo
 | F4 | painel narrativo (flags, escolhas, tendências, final calculado) |
 | 1–9 / ↑↓ + E | escolher no diálogo |
 | Tab ou I | inventário (pausa o jogo) |
+| M | mapa (pausa o jogo; na primeira vez, "Não era assim.") |
 | F8 ou G | depuração: dá Garran por resolvido (abre a grade norte) |
 | T / Shift+T | avança / volta uma hora |
 | F5 | próximo clima (limpo → nublado → chuva → tempestade) |
@@ -92,6 +93,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--interact`, `--inventory`, `--resolve`: abre o baú ao alcance, abre o inventário, resolve Garran.
 - `--hour=13`, `--weather=tempestade`, `--strike`: hora, clima e um raio perto de Aren. Nas capturas o relógio fica parado e o clima não troca sozinho; `--timelapse` deixa correr.
 - `--scene=prologo` / `--scene=titulo`: abre o prólogo ou o título; `--story=N` joga o prólogo inteiro escolhendo a opção N; `--save-test` + `--continue-test` testam o save em dois processos; `--narrative-test` roda as garantias dos finais.
+- `--carto-test`: cartografia na cena real (12 regras), com capturas `_mapa1.png` e `_mapa2.png`.
 - `--climb`: testa subir na ponte pela lateral e pela rampa.
 - `--combat-test`: 11 regras de combate na cena real (`tecnico/combate.md` §7).
 - `--boss`, `--boss-hp=0.69`, `--finisher`: luta com Garran sem a introdução, com vida ajustada, e o golpe final cinematográfico.

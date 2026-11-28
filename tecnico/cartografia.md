@@ -71,3 +71,24 @@ A área "onde o mapa terminava no mar" é uma entrada especial, `mar_vazio`, com
 - Os três níveis de conhecimento aparecem.
 - Uma anotação reescrita (a ponte destruída) com histórico.
 - O tom das anotações muda conforme o padrão.
+
+## 8. Implementação (M4)
+
+| Arquivo | O que faz |
+|---|---|
+| `jogo/core/cartography.gd` | Autoload `Cartography`: entradas por região, níveis (0 desconhecida, 1 relatada, 2 conhecida, nunca rebaixa), anotações reescritas com histórico, tom atual pelo padrão de Aren, diferenças com o mapa antigo, save por região |
+| `jogo/core/map/map_entry.gd`, `map_note.gd` | `MapEntry` e `MapNote` desta especificação, mais `antigo_tipo`/`antigo_nome`/`antigo_celulas` (o que era no mapa de Aren e Mara) e `revela` (a lagoa revela o píer) |
+| `jogo/world/greybox/ponte_arken_map.gd` | Mapa da região do Cap. 1 numa grade de 96 × 44 |
+| `jogo/ui/map_view/map_view.gd` | Tela do mapa (M): grade de caracteres; mapa antigo em sépia por baixo, atual por cima; relatado em pontilhado com a fonte; legenda, diferenças, lugares e anotações com histórico riscado. Pausa o jogo |
+| `jogo/world/props/map_point.gd` | Registro deliberado: E, alguns segundos agachado (recusado em combate), escolha de anotação no Ink |
+| `jogo/world/props/ford.gd` | Passagem que só aparece depois de estar no mapa (o vau do moinho) |
+| `jogo/narrative/ink/cap1.ink` | O soldado ferido (Cena 1), "Não era assim" (Cena 4, na primeira vez que o mapa abre) e as opções de anotação por tom |
+
+**No Cap. 1:**
+- **Três diferenças:** a Ponte do Moinho virou ruínas no rio; o Vilarejo de Veyr virou o Bosque das Carroças; o píer da lagoa é novo (o abrigo e o vau também).
+- **Três níveis:** rio, estrada e muralha começam conhecidos; o vau começa relatado pelo soldado ("[Vau do Moinho — disse o soldado]"); o resto começa como papel vazio.
+- **Relatado → atalho:** o soldado ferido relata o vau se Aren o ajuda (gasta a única bandagem), negocia ou fica com ele; ignorar não dá a passagem. O vau leva à ilhota com as ruínas.
+- **Anotação reescrita:** nas ruínas, a anotação de Mara ("Ponte do Moinho. Atravessamos aqui na chuva.") vira histórico riscado quando Aren escreve a dele. "Não escrever nada" mantém a dela.
+- **Tom:** as opções seguem o padrão de Aren: militar ("Travessia perdida. Sem valor tático."), neutro ("Destruída. Contornar.") ou pessoal ("Caiu. Atravessamos aqui, uma vez.").
+
+**Teste:** `godot --path jogo -- --shot=/tmp/m.png --carto-test` confere os critérios do §7 na cena real (12 regras) e salva capturas da tela do mapa.

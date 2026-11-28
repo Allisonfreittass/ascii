@@ -20,8 +20,9 @@ const ROOMS := {
 	"campo": {
 		"title": "Campos de Veyr",
 		"rect": Rect2(-14, 12.6, 28, 24.4),
-		"exits": [{"to": "bosque"}, {"to": "lagoa"}, {"to": "abrigo"}],
-		"grants": [],
+		"exits": [{"to": "bosque"}, {"to": "lagoa"}, {"to": "abrigo"}, {"to": "ruinas_moinho", "needs": "mapa:vau_moinho"}],
+		# o soldado ferido relata o vau (cartografia: passagem só abre no mapa)
+		"grants": ["mapa:vau_moinho"],
 	},
 	"bosque": {
 		"title": "Bosque das Carroças",
@@ -34,6 +35,12 @@ const ROOMS := {
 		"rect": Rect2(12, 13, 14, 12),
 		"exits": [{"to": "campo"}],
 		"grants": ["carta_sem_destinatario"],
+	},
+	"ruinas_moinho": {
+		"title": "Ruínas da Ponte do Moinho",
+		"rect": Rect2(18.8, -1.4, 4.4, 4.0),
+		"exits": [{"to": "campo"}],
+		"grants": [],
 	},
 	"abrigo": {
 		"title": "Abrigo",

@@ -49,6 +49,7 @@ func save_now(reason := "") -> bool:
 		"inventory": Inventory.to_dict(),
 		"telemetry": Telemetry.to_dict(),
 		"ink": InkBridge.to_dict(),
+		"cartography": Cartography.to_dict(),
 		"scene_state": scene.save_scene_state() if scene and scene.has_method("save_scene_state") else {},
 	}
 	DirAccess.make_dir_recursive_absolute("user://saves")
@@ -80,6 +81,7 @@ func load_globals() -> Dictionary:
 	Inventory.from_dict(d.get("inventory", {}))
 	Telemetry.from_dict(d.get("telemetry", {}))
 	InkBridge.from_dict(d.get("ink", {}))
+	Cartography.from_dict(d.get("cartography", {}))
 	return d
 
 func delete_save() -> void:

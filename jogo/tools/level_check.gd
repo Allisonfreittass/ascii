@@ -23,7 +23,7 @@ func _init() -> void:
 func _check_items() -> void:
 	for id in Layout.ROOMS:
 		for g in Layout.ROOMS[id].grants:
-			if not str(g).begins_with("flag:") and ItemDB.get_item(g).is_empty():
+			if not str(g).begins_with("flag:") and not str(g).begins_with("mapa:") and ItemDB.get_item(g).is_empty():
 				errors.append("sala %s dá item desconhecido %s" % [id, g])
 		for ex in Layout.ROOMS[id].exits:
 			if not Layout.ROOMS.has(ex.to):
