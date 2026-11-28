@@ -240,20 +240,7 @@ static func build_lumen(root: Node3D, r: Rect2, rng: RandomNumberGenerator) -> v
 				_tower(root, Vector3(lx, 0, gate_z + sz), 3.4, 10.0)
 			# arco sobre o portão
 			_mesh(root, LowPoly.masonry(Vector3(2.4, 2.2, 4.0), Color(0.6, 0.58, 0.54), 991), Vector3(lx, 6.6, gate_z), M_WALL)
-	# a cidade atrás da muralha: telhados (vistos por cima da muralha)
-	if r.end.x > lx + 3.0:
-		var n := 0
-		for i in 40:
-			var q := Vector2(rng.randf_range(maxf(r.position.x, lx + 6.0), r.end.x), rng.randf_range(r.position.y, r.end.y))
-			if q.y < Gen.NORTH_Z or q.y > Gen.Z0 - 2.0 or absf(q.y - gate_z) < 9.0 and q.x < lx + 16.0:
-				continue
-			var h := rng.randf_range(4.0, 7.5)
-			var w := rng.randf_range(3.0, 4.5)
-			_mesh(root, LowPoly.masonry(Vector3(w, h, w), Color(0.62, 0.58, 0.5), rng.randi()), Vector3(q.x, h * 0.5, q.y), M_WALL)
-			var roof := _mesh(root, LowPoly.gable_roof(Vector3(w, 1.8, w), Color(0.5, 0.24, 0.17), rng.randi()), Vector3(q.x, h + 0.9, q.y), M_WALL)
-			roof.rotation.y = PI * 0.5 * (n % 2)
-			_solid(root, Vector3(q.x, h * 0.5, q.y), Vector3(w, h, w))
-			n += 1
+	# o interior fica em world/stream/lumen_city.gd
 
 static func _tower(root: Node3D, at: Vector3, side: float, h: float) -> void:
 	_mesh(root, LowPoly.masonry(Vector3(side, h, side), Color(0.56, 0.54, 0.5), int(at.z * 13)), at + Vector3(0, h * 0.5 - 0.1, 0), M_WALL)

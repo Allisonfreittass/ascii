@@ -99,3 +99,114 @@ Não são minhas para entregar. # fala:NERIS
 {cap3_neris == "medo": A Neris me escreveu. Disse que você tinha medo de ler. Eu ri. Depois chorei. Nessa ordem.} # fala:MARA
 {cap3_neris == "aceitou": A Neris me escreveu. Disse que você aceitou não ler. Eu precisei ler a carta dela duas vezes.} # fala:MARA
 -> END
+
+// ---------------------------------------------------------------- Cena 2
+// A casa antiga (roteiro, Cap. 3, Cena 2). Não pedir para entrar é o que abre
+// a árvore: lá, ao lado da marca dos dois, um círculo recente no estilo de Mara.
+VAR cap3_casa = ""
+
+== cap3_casa ==
+{cap3_casa != "": -> depois}
+Uma criança brinca no quintal. A mulher que estende roupa para quando vê a armadura.
+Você morava aqui? # fala:MORADORA
+Sim. # fala:AREN
+Ela olha para ele mais um pouco. Não pergunta quando.
+Então deve conhecer a árvore. # fala:MORADORA
+A criança aponta para a árvore antiga, no fundo do quintal.
+* [Posso entrar? Só um momento.] # tend:imposicao=2
+  ~ cap3_casa = "entrar"
+  Posso entrar? Só um momento. # fala:AREN
+  A mulher puxa a criança para perto, sem pressa.
+  A casa é nossa agora. Comprei depois do cerco. # fala:MORADORA
+  Ela não fecha o portão. Também não sai da frente dele.
+* [Eu conheço.] # tend:presenca=1
+  ~ cap3_casa = "arvore"
+  Eu conheço. # fala:AREN
+  Aren não pede para entrar.
+  A mulher abre o portão do quintal e volta para a roupa.
+  Pode ir ver. Ela é mais velha que a casa. # fala:MORADORA
+* [Agradecer e ir embora.] # tend:fuga=1
+  ~ cap3_casa = "foi"
+  Obrigado. # fala:AREN
+  Ele já está de costas quando a criança acena.
+- -> END
+= depois
+{cap3_casa == "arvore": A criança corre até a árvore e volta, como quem mostra o caminho.}
+{cap3_casa == "entrar": A mulher continua estendendo a roupa. O portão segue onde estava.}
+{cap3_casa == "foi": A criança acena de novo. A mulher, não.}
+-> END
+
+== cap3_arvore ==
+{cap3_casa != "arvore": A árvore fica no fundo do quintal. Daqui não dá para ver a casca. -> END}
+Na casca, dois riscos de faca, um mais alto que o outro. Os dois que fizeram, no ano 2.
+Ao lado, mais baixo, uma marca que ele não conhece: uma linha curta que termina num pequeno círculo.
+Alguém esteve aqui e ainda não entendeu.
+* [Registrar o círculo no mapa.] # tend:presenca=1
+  ~ map_note("casa_antiga", "Um círculo na árvore. Ela voltou aqui.", "mara")
+  Aren copia a marca no canto do mapa, do jeito dela.
+* [Só olhar.]
+  Aren passa o dedo na casca, de leve, sem borrar.
+- -> END
+
+// ---------------------------------------------------------------- Cena 3
+// Os registros de Ysra (roteiro, Cap. 3, Cena 3). Ela não entrega o que é
+// pessoal; diz só o que pode: a oficina de instrumentos.
+VAR cap3_ysra = false
+
+== cap3_ysra ==
+{cap3_ysra: Ysra levanta os olhos do livro e volta a ele. Já disse o que podia. -> END}
+Uma mulher de óculos copia nomes de um livro para outro. Reconhece Aren antes de ele falar.
+Você demorou. # fala:YSRA
+Já ouvi isso. # fala:AREN
+Vai ouvir mais. # fala:YSRA
+Estou procurando Mara. # fala:AREN
+Não posso entregar registros pessoais sem autorização. # fala:YSRA
+* [Eu só quero saber onde ela está.] # tend:imposicao=1
+  Eu só quero saber onde ela está. # fala:AREN
+  Todos dizem isso quando querem saber mais do que deveriam. # fala:YSRA
+* [Entendo.] # tend:presenca=1
+  Entendo. # fala:AREN
+  Ysra fecha o livro com o dedo marcando a página.
+  Poucos entendem. # fala:YSRA
+- Ysra marca a página com uma tira de papel antes de falar de novo.
+~ cap3_ysra = true
+Ela trabalhou alguns anos numa oficina de instrumentos de navegação. Perto do mercado. # fala:YSRA
+Depois deixou a cidade. Para onde, eu não sei. # fala:YSRA
+~ map_add("oficina", 1, "npc:ysra")
+-> END
+
+// ---------------------------------------------------------------- Cena 4
+// O porto reconstruído (roteiro, Cap. 3, Cena 4). A decisão muda o porto no
+// retorno (cap3_porto: "demolir", "preservar", "nada").
+VAR cap3_porto = ""
+
+== cap3_tovan ==
+{cap3_porto != "": -> depois}
+Um homem de mangas arregaçadas aponta para os armazéns do exército, à beira do rio. Os operários esperam a ordem dele.
+Vamos derrubar até o inverno. # fala:TOVAN
+Do outro lado, três moradores amarraram fitas nas portas dos armazéns.
+Eles querem um memorial. # fala:TOVAN
+Se preservarmos cada pedra que nos machucou, não teremos espaço para construir nada. # fala:TOVAN
+E se derrubarmos tudo? # fala:AREN
+Talvez finalmente consigamos morar aqui sem olhar para trás. # fala:TOVAN
+Ele olha a armadura de Aren. Depois olha os armazéns.
+* [Ajudar a derrubar.] # tend:imposicao=1
+  ~ cap3_porto = "demolir"
+  Aren pega uma alavanca. A primeira fita cai junto com a porta.
+  Uma das moradoras recolhe a fita do chão e vai embora sem falar com ninguém.
+* [Ficar com os moradores.] # tend:presenca=1
+  ~ cap3_porto = "preservar"
+  Aren vai até as portas com fita e fica ali.
+  Tovan olha para ele por um tempo. Depois manda os operários para o outro cais.
+  Hoje não. # fala:TOVAN
+* [Não se envolver.] # tend:fuga=1
+  ~ cap3_porto = "nada"
+  Isso não é meu para decidir. # fala:AREN
+  Tovan quase ri.
+  Foi o que disseram quando construíram. # fala:TOVAN
+- -> END
+= depois
+{cap3_porto == "demolir": Onde ficava o primeiro armazém, só o chão de pedra.}
+{cap3_porto == "preservar": As fitas continuam nas portas. Alguém acrescentou outras.}
+{cap3_porto == "nada": Tovan grita uma ordem. Ninguém olha para Aren.}
+-> END

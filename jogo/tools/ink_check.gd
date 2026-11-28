@@ -140,6 +140,35 @@ func _init() -> void:
 		n.start("cap6_neris")
 		var en := run(n, [])
 		check("eco de Neris (%s) no Cap. 6" % c[1], en.lines.size() >= 1)
+	# ---- Cap. 3, Cenas 2–4: casa antiga, Ysra, Tovan
+	var casa := ["entrar", "arvore", "foi"]
+	for pick in 3:
+		var h := InkStory.new()
+		h.load_files(files3)
+		h.start("cap3_casa")
+		run(h, [pick])
+		check("casa %d grava %s" % [pick, casa[pick]], h.get_variable("cap3_casa") == casa[pick])
+		h.start("cap3_arvore")
+		var ra := run(h, [0])
+		check("árvore só mostra o círculo se não insistiu em entrar (%s)" % casa[pick], ra.lines.any(func(l): return l.contains("pequeno círculo")) == (pick == 1))
+		h.start("cap3_casa")
+		var rv := run(h, [])
+		check("casa %d tem eco na volta" % pick, rv.lines.size() == 1)
+	for pick in 2:
+		var y := InkStory.new()
+		y.load_files(files3)
+		y.start("cap3_ysra")
+		var ry := run(y, [pick])
+		check("Ysra %d fala da oficina e marca a visita" % pick, y.get_variable("cap3_ysra") == true and ry.lines.any(func(l): return l.contains("oficina")))
+	var porto := ["demolir", "preservar", "nada"]
+	for pick in 3:
+		var t := InkStory.new()
+		t.load_files(files3)
+		t.start("cap3_tovan")
+		run(t, [pick])
+		check("Tovan %d grava %s" % [pick, porto[pick]], t.get_variable("cap3_porto") == porto[pick])
+		t.start("cap3_tovan")
+		check("Tovan %d tem eco na volta" % pick, run(t, []).lines.size() == 1)
 	# ---- Cap. 6, Cena 5: as duas vidas de Mara e a insistência
 	for vida in ["sozinha", "com_alguem"]:
 		for first in 3:

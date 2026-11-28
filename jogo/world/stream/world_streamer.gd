@@ -12,6 +12,8 @@ const Gen := preload("res://world/stream/terrain_gen.gd")
 const LowPoly := preload("res://world/props/lowpoly.gd")
 const GrassField := preload("res://world/props/grass_field.gd")
 const Props := preload("res://world/stream/cinzas_props.gd")
+const LumenCity := preload("res://world/stream/lumen_city.gd")
+const LumenMap := preload("res://world/stream/lumen_map.gd")
 const CinzasMap := preload("res://world/stream/estrada_cinzas_map.gd")
 const Interactable := preload("res://world/props/interactable.gd")
 const Gate := preload("res://world/props/gate.gd")
@@ -39,13 +41,31 @@ var _npcs := {}            # id -> Node (personagens da estrada, na thread princ
 
 ## Mapa da região (Cartography troca de mapa ao cruzar x = 40) e nomes dos lugares.
 func _region_and_places(p: Vector2) -> void:
-	if p.x > Gen.X0 + 1.0 and Cartography.regiao != CinzasMap.REGIAO:
-		Cartography.set_region(CinzasMap)
-		if not _announced:
-			_announced = true
-			Events.place_discovered.emit("estrada", "Estrada das Cinzas")
-	elif p.x < Gen.X0 - 1.0 and Cartography.regiao == CinzasMap.REGIAO:
-		Cartography.set_region(load("res://world/greybox/ponte_arken_map.gd"))
+	# três mapas: Ponte de Arken (x < 40), Estrada das Cinzas, Lúmen (dentro das muralhas)
+	var want := ""
+	if p.x < Gen.X0 - 1.0:
+		want = "ponte_arken"
+	elif p.x > Gen.LUMEN_X + 1.0:
+		want = LumenMap.REGIAO
+	elif p.x > Gen.X0 + 1.0 and p.x < Gen.LUMEN_X - 1.0:
+		want = CinzasMap.REGIAO
+	if want != "" and Cartography.regiao != want:
+		match want:
+			"ponte_arken":
+				Cartography.set_region(load("res://world/greybox/ponte_arken_map.gd"))
+			CinzasMap.REGIAO:
+				Cartography.set_region(CinzasMap)
+				if not _announced:
+					_announced = true
+					Events.place_discovered.emit("estrada", "Estrada das Cinzas")
+			LumenMap.REGIAO:
+				Cartography.set_region(LumenMap)
+				Events.place_discovered.emit("cidade", "Lúmen")
+	if Cartography.regiao == LumenMap.REGIAO:
+		for pl in LumenCity.places():
+			if p.distance_to(pl.p) < 7.0:
+				Events.place_discovered.emit(pl.id, pl.nome)
+		return
 	if Cartography.regiao != CinzasMap.REGIAO:
 		return
 	for lm in Gen.LANDMARKS:
@@ -139,6 +159,10 @@ func _spawn_npcs(root: Node3D, key: Vector2i) -> void:
 			_npc(root, "Elian", Vector3(p.x, Gen.height(p.x, p.y) + 1.2, p.y), -2.4, "cap2_elian", "falar com o homem da carroça",
 				{"material": 24, "elmo": "nenhum", "cruz": false, "carta": false, "escudo_costas": false, "capa": false, "ombreiras": false,
 				"cores": {"WHITE": Color(0.42, 0.36, 0.28), "MAIL": Color(0.4, 0.37, 0.33), "PLATE": Color(0.28, 0.22, 0.16)}})
+	for n in LumenCity.npcs():
+		if r.has_point(n.p):
+			var q: Vector2 = n.p
+			_npc(root, n.nome, Vector3(q.x, 1.2, q.y), n.rot, n.knot, n.prompt, n.look)
 	var gz := Gen.road_z(Gen.LUMEN_X)
 	if r.has_point(Vector2(Gen.LUMEN_X - 2.0, gz)):
 		var gate := Node3D.new()
@@ -224,6 +248,7 @@ func _build(key: Vector2i) -> void:
 			Props.build_landmark(root, lm)
 	if r.end.x > Gen.LUMEN_X - 2.0:
 		Props.build_lumen(root, r, rng)
+		LumenCity.build(root, r)
 	_grass(root, r, key)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(root, MID_GROUND)
@@ -264,7 +289,10 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 					kn += 1
 				else:
 					for v in [a, b, c]:
-						g.set_color(Gen.GROUND.lerp(Gen.ASH, Gen.ash(v.x, v.z)))
+						var gc := Gen.GROUND.lerp(Gen.ASH, Gen.ash(v.x, v.z))
+						if v.x > Gen.LUMEN_X + 0.5:
+							gc = Color(0.3, 0.27, 0.22)   # terra batida da cidade
+						g.set_color(gc)
 						g.set_normal(Gen.normal(v.x, v.z))
 						g.add_vertex(v)
 					gn += 1

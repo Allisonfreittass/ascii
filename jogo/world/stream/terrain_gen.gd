@@ -109,8 +109,13 @@ static func height(x: float, z: float) -> float:
 		h = lerpf(h, minf(h, 0.4), fk)
 	var city := smoothstep(LUMEN_X - 26.0, LUMEN_X - 6.0, x) * (1.0 - north)
 	h = lerpf(h, 0.0, city)
+	# porto: dentro da cidade, ao sul do cais, o chão desce para a água do rio
+	# e sobe de novo na outra margem (nada de vazio depois da água)
+	var harbor := smoothstep(LUMEN_X - 4.0, LUMEN_X + 1.0, x)
+	h = lerpf(h, -1.6, harbor * smoothstep(-12.6, -11.4, z) * (1.0 - smoothstep(-9.0, -7.6, z)))
+	h += harbor * 5.0 * smoothstep(-9.0, -7.2, z)
 	# atrás da cidade, o morro onde Lúmen se apoia (fecha o vale a leste)
-	h += 18.0 * smoothstep(LUMEN_X + 46.0, LUMEN_X + 62.0, x)
+	h += 18.0 * smoothstep(LUMEN_X + 56.0, LUMEN_X + 70.0, x)
 	# rocha não é rampa lisa: blocos e degraus irregulares onde há encosta
 	var rocky := clampf(gorge * 1.2 + ridge + north + crag / 4.5, 0.0, 1.0)
 	if rocky > 0.01:

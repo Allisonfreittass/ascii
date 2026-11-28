@@ -20,6 +20,7 @@ const Fish := preload("res://world/props/fish.gd")
 const Ripples := preload("res://world/props/ripples.gd")
 const TerrainGen := preload("res://world/stream/terrain_gen.gd")
 const WorldStreamer := preload("res://world/stream/world_streamer.gd")
+const LumenCityRef := preload("res://world/stream/lumen_city.gd")
 const RegionArea := preload("res://world/props/region_area.gd")
 const Gate := preload("res://world/props/gate.gd")
 const Hud := preload("res://ui/hud/hud.gd")
@@ -2004,8 +2005,9 @@ func _shot_harness() -> void:
 	if "--carto-test" in args:
 		await _carto_test(aren, path)
 	if "--map" in args:
-		# mapa ilustrado aberto, com tudo do Cap. 1 conhecido e o vau relatado
+		# mapa ilustrado aberto, com tudo conhecido na região onde Aren está
 		Cartography.aberto_uma_vez = true
+		await get_tree().create_timer(1.0).timeout
 		for id in Cartography.entries:
 			if id != &"vau_moinho" and id != &"pier":
 				Cartography.map_add(id, 2)
@@ -2176,6 +2178,38 @@ func _shot_harness() -> void:
 			for xx in range(maxi(px.x - 12, 0), mini(px.x + 13, img.get_width())):
 				v = maxf(v, img.get_pixel(xx, yy).r)
 		print("RASTRO %s  janela em %s cobre Aren (%s), pisoteio sob ele %.2f" % ["OK    " if r.has_point(q) and v > 0.2 else "FALHA ", r.position.round(), r.has_point(q), v])
+	if "--lumen-test" in args:
+		# interior de Lúmen (Cap. 3): mapa da cidade, personagens das cenas,
+		# lugares no mapa e andar pela rua principal até o arquivo sem cair
+		var st3: Node = find_child("Mundo_Continuo", true, false)
+		var res4 := []
+		var g := LumenCityRef.gate_z()
+		aren.revive(Vector3(TerrainGen.LUMEN_X + 3.0, 1.2, g))
+		await get_tree().create_timer(2.0).timeout
+		res4.append(["mapa troca para Lúmen", Cartography.regiao == "lumen", Cartography.regiao])
+		var want := {"Moradora": "cap3_casa", "Ysra": "cap3_ysra", "Neris": "cap3_neris", "Tovan": "cap3_tovan"}
+		aren.scripted = true
+		aren.scripted_dir = Vector2(1, 0)
+		var lowest := 99.0
+		for i in 110:
+			await get_tree().create_timer(0.2).timeout
+			lowest = minf(lowest, aren.global_position.y)
+			if aren.global_position.x > 344.0:
+				break
+		aren.scripted_dir = Vector2.ZERO
+		aren.scripted = false
+		res4.append(["anda pela rua até o arquivo sem cair", aren.global_position.x > 340.0 and lowest > 0.5, "x %.1f, menor y %.2f" % [aren.global_position.x, lowest]])
+		var found := []
+		for k in want:
+			if st3._npcs.has(k) and is_instance_valid(st3._npcs[k]) and st3._npcs[k].get_node("Falar").knot == want[k]:
+				found.append(k)
+		res4.append(["personagens das cenas com as conversas", found.size() == 4, str(found)])
+		res4.append(["arquivo e oficina entram no mapa", Cartography.level(&"arquivo") == 2 and Cartography.level(&"oficina") == 2, ""])
+		var ok4 := 0
+		for r4 in res4:
+			print("LUMEN %s  %s  %s" % ["OK    " if r4[1] else "FALHA ", r4[0], r4[2]])
+			ok4 += 1 if r4[1] else 0
+		print("LUMEN resultado: %d ok, %d falhas" % [ok4, res4.size() - ok4])
 	if "--cinzas-test" in args:
 		# Estrada das Cinzas e muralhas de Lúmen (mundo contínuo, 2ª etapa)
 		var st2: Node = find_child("Mundo_Continuo", true, false)
