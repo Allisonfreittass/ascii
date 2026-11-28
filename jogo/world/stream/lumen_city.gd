@@ -97,8 +97,7 @@ static func build(root: Node3D, r: Rect2) -> void:
 					_arquivo(root, pl.p)
 				"porto":
 					_porto(root, pl.p)
-	if r.has_point(Vector2(Gen.LUMEN_X + 24.0, QUAY_Z + 2.0)):
-		_harbor_water(root)
+	# (a água do rio diante da cidade é montada por chunk no streamer)
 
 ## Calçamento das ruas (faixas de pedra rente ao chão).
 static func _pavement(root: Node3D, r: Rect2) -> void:

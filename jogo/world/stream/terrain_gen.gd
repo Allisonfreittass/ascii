@@ -23,6 +23,12 @@ const ROAD := Color(0.36, 0.29, 0.2)
 const ASH := Color(0.13, 0.125, 0.12)
 ## As muralhas de Lúmen cruzam o vale aqui; a cidade fica do outro lado.
 const LUMEN_X := 300.0
+## Porto Velho (Cap. 4): depois do morro a leste de Lúmen, junto à foz do rio.
+const PORTO_X0 := 410.0
+const PORTO_X1 := 490.0
+## A barricada fecha a passagem costeira; depois dela, a passagem alagada.
+const BARRICADE_X := 486.0
+const PORTO_ROAD_Z := -15.0
 ## Fim do vale ao norte (a serra sobe a partir daqui).
 const NORTH_Z := -96.0
 
@@ -48,7 +54,7 @@ static func chunk_of(x: float, z: float) -> Vector2i:
 	return Vector2i(floori((x - X0) / CHUNK), floori((Z0 - z) / CHUNK))
 
 static func in_domain(x: float, z: float) -> bool:
-	return x >= X0 and z <= Z0 and x <= LUMEN_X + 72.0
+	return x >= X0 and z <= Z0 and x <= 530.0
 
 # ------------------------------------------------------------------ ruído
 
@@ -76,6 +82,9 @@ static func _fbm(x: float, z: float, s: int) -> float:
 
 ## Linha da estrada (z em função de x): sai da margem norte em z -16 e serpenteia.
 static func road_z(x: float) -> float:
+	if x > 356.0:
+		# depois de Lúmen: a trilha do rio, pela passagem no morro, até Porto Velho
+		return PORTO_ROAD_Z + sin(x * 0.07) * 0.8
 	var t := x - X0
 	return -16.0 - 6.0 * sin(t * 0.021) - 3.0 * sin(t * 0.053 + 0.4) - t * 0.04
 
@@ -114,8 +123,18 @@ static func height(x: float, z: float) -> float:
 	var harbor := smoothstep(LUMEN_X - 4.0, LUMEN_X + 1.0, x)
 	h = lerpf(h, -1.6, harbor * smoothstep(-12.6, -11.4, z) * (1.0 - smoothstep(-9.0, -7.6, z)))
 	h += harbor * 5.0 * smoothstep(-9.0, -7.2, z)
-	# atrás da cidade, o morro onde Lúmen se apoia (fecha o vale a leste)
-	h += 18.0 * smoothstep(LUMEN_X + 56.0, LUMEN_X + 70.0, x)
+	# atrás da cidade, o morro onde Lúmen se apoia; o rio abre uma passagem
+	# nele (z > -27), por onde a trilha segue até Porto Velho
+	var hill := smoothstep(LUMEN_X + 56.0, LUMEN_X + 70.0, x) * (1.0 - smoothstep(PORTO_X0 - 12.0, PORTO_X0, x))
+	h += 18.0 * hill * (1.0 - smoothstep(-32.0, -27.0, z))
+	# Porto Velho: chão plano do cais até os armazéns
+	var porto := smoothstep(PORTO_X0 - 10.0, PORTO_X0, x) * (1.0 - north)
+	h = lerpf(h, 0.0, porto * (1.0 - smoothstep(PORTO_X1 + 8.0, PORTO_X1 + 16.0, x)))
+	# depois da barricada, a passagem costeira alagada (z > -22) e a falésia
+	var flood := smoothstep(BARRICADE_X + 3.0, BARRICADE_X + 7.0, x) * smoothstep(-24.0, -21.0, z)
+	h = lerpf(h, -1.5, flood)
+	h += 22.0 * smoothstep(PORTO_X1 + 8.0, PORTO_X1 + 16.0, x) * (1.0 - flood)
+	h += 22.0 * smoothstep(516.0, 526.0, x)
 	# rocha não é rampa lisa: blocos e degraus irregulares onde há encosta
 	var rocky := clampf(gorge * 1.2 + ridge + north + crag / 4.5, 0.0, 1.0)
 	if rocky > 0.01:
@@ -137,7 +156,7 @@ static func ash(x: float, z: float) -> float:
 
 ## Altura para a grama: -1 onde não há grama (estrada, rocha, cinza, cidade).
 static func grass_height(p: Vector2) -> float:
-	if not in_domain(p.x, p.y) or p.x > LUMEN_X - 2.0:
+	if not in_domain(p.x, p.y) or (p.x > LUMEN_X - 2.0 and p.x < 356.0) or p.x > PORTO_X0 - 8.0:
 		return -1.0
 	if ash(p.x, p.y) > 0.55:
 		return -1.0

@@ -14,6 +14,9 @@ const GrassField := preload("res://world/props/grass_field.gd")
 const Props := preload("res://world/stream/cinzas_props.gd")
 const LumenCity := preload("res://world/stream/lumen_city.gd")
 const LumenMap := preload("res://world/stream/lumen_map.gd")
+const PortoVelho := preload("res://world/stream/porto_velho.gd")
+const PortoMap := preload("res://world/stream/porto_velho_map.gd")
+const WATER_SHADER := preload("res://world/props/water.gdshader")
 const CinzasMap := preload("res://world/stream/estrada_cinzas_map.gd")
 const Interactable := preload("res://world/props/interactable.gd")
 const Gate := preload("res://world/props/gate.gd")
@@ -37,7 +40,8 @@ var _mutex := Mutex.new()
 var view: Node            # AsciiView (gêmeos de ID)
 var stats := {"montados": 0, "soltos": 0, "max_ms_anexar": 0.0}
 var _announced := false
-var _npcs := {}            # id -> Node (personagens da estrada, na thread principal)
+var _npcs := {}
+var _barricade_started := false            # id -> Node (personagens da estrada, na thread principal)
 
 ## Mapa da região (Cartography troca de mapa ao cruzar x = 40) e nomes dos lugares.
 func _region_and_places(p: Vector2) -> void:
@@ -45,7 +49,9 @@ func _region_and_places(p: Vector2) -> void:
 	var want := ""
 	if p.x < Gen.X0 - 1.0:
 		want = "ponte_arken"
-	elif p.x > Gen.LUMEN_X + 1.0:
+	elif p.x > 357.0:
+		want = PortoMap.REGIAO
+	elif p.x > Gen.LUMEN_X + 1.0 and p.x < 355.0:
 		want = LumenMap.REGIAO
 	elif p.x > Gen.X0 + 1.0 and p.x < Gen.LUMEN_X - 1.0:
 		want = CinzasMap.REGIAO
@@ -61,6 +67,20 @@ func _region_and_places(p: Vector2) -> void:
 			LumenMap.REGIAO:
 				Cartography.set_region(LumenMap)
 				Events.place_discovered.emit("cidade", "Lúmen")
+			PortoMap.REGIAO:
+				Cartography.set_region(PortoMap)
+				Events.place_discovered.emit("trilha_rio", "Porto Velho")
+	if Cartography.regiao == PortoMap.REGIAO:
+		for pl in PortoVelho.places():
+			if p.distance_to(pl.p) < 8.0:
+				Events.place_discovered.emit(pl.id, pl.nome)
+		# a cena da barricada começa sozinha ao chegar perto (uma vez)
+		if p.distance_to(Vector2(Gen.BARRICADE_X, -17.0)) < 9.0 and str(NarrativeState.get_flag("cap4.resposta", "")) == "" \
+				and not InkBridge.active and not _barricade_started:
+			_barricade_started = true
+			Events.place_discovered.emit("barricada", "A barricada")
+			InkBridge.run("cap4_barricada")
+		return
 	if Cartography.regiao == LumenMap.REGIAO:
 		for pl in LumenCity.places():
 			if p.distance_to(pl.p) < 7.0:
@@ -159,7 +179,7 @@ func _spawn_npcs(root: Node3D, key: Vector2i) -> void:
 			_npc(root, "Elian", Vector3(p.x, Gen.height(p.x, p.y) + 1.2, p.y), -2.4, "cap2_elian", "falar com o homem da carroça",
 				{"material": 24, "elmo": "nenhum", "cruz": false, "carta": false, "escudo_costas": false, "capa": false, "ombreiras": false,
 				"cores": {"WHITE": Color(0.42, 0.36, 0.28), "MAIL": Color(0.4, 0.37, 0.33), "PLATE": Color(0.28, 0.22, 0.16)}})
-	for n in LumenCity.npcs():
+	for n in LumenCity.npcs() + PortoVelho.npcs():
 		if r.has_point(n.p):
 			var q: Vector2 = n.p
 			_npc(root, n.nome, Vector3(q.x, 1.2, q.y), n.rot, n.knot, n.prompt, n.look)
@@ -195,6 +215,12 @@ func _npc(root: Node3D, nm: String, pos: Vector3, rot: float, knot: String, prom
 	cs.shape = CapsuleShape3D.new()
 	s.add_child(cs)
 	root.add_child(s)
+	if knot == "":
+		s.set_cutscene.call_deferred(true)
+		_npcs[nm] = s
+		if view and view.has_method("_make_id_twins"):
+			view._make_id_twins(s, 6)
+		return s
 	var talk := Node3D.new()
 	talk.set_script(Interactable)
 	talk.name = "Falar"
@@ -252,6 +278,9 @@ func _build(key: Vector2i) -> void:
 	if r.end.x > Gen.LUMEN_X - 2.0:
 		Props.build_lumen(root, r, rng)
 		LumenCity.build(root, r)
+		_river_water(root, r)
+	if r.end.x > Gen.PORTO_X0 - 4.0:
+		PortoVelho.build(root, r)
 	_grass(root, r, key)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(root, MID_GROUND)
@@ -293,8 +322,8 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 				else:
 					for v in [a, b, c]:
 						var gc := Gen.GROUND.lerp(Gen.ASH, Gen.ash(v.x, v.z))
-						if v.x > Gen.LUMEN_X + 0.5:
-							gc = Color(0.3, 0.27, 0.22)   # terra batida da cidade
+						if (v.x > Gen.LUMEN_X + 0.5 and v.x < 356.0) or v.x > Gen.PORTO_X0 - 8.0:
+							gc = Color(0.3, 0.27, 0.22)   # terra batida (cidade, porto)
 						g.set_color(gc)
 						g.set_normal(Gen.normal(v.x, v.z))
 						g.add_vertex(v)
@@ -323,6 +352,9 @@ func _road(root: Node3D, r: Rect2) -> void:
 	var x := r.position.x
 	while x < r.end.x - 0.01:
 		var x1 := minf(x + 1.0, r.end.x)
+		if x >= Gen.LUMEN_X - 1.0 and x < 356.0 or x > Gen.BARRICADE_X:
+			x = x1
+			continue   # dentro de Lúmen as ruas são calçadas; depois da barricada, água
 		var z0 := Gen.road_z(x)
 		var z1 := Gen.road_z(x1)
 		if (z0 > r.position.y - 2.0 and z0 < r.end.y + 2.0) or (z1 > r.position.y - 2.0 and z1 < r.end.y + 2.0):
@@ -400,6 +432,28 @@ func _scatter(root: Node3D, r: Rect2, rng: RandomNumberGenerator) -> void:
 			rk.rotation.y = rng.randf() * TAU
 			rk.set_meta("ascii_material", MID_STONE)
 			root.add_child(rk)
+
+## Água do rio diante de Lúmen e de Porto Velho (e da passagem alagada).
+func _river_water(root: Node3D, r: Rect2) -> void:
+	var x0 := maxf(r.position.x, Gen.LUMEN_X)
+	if x0 >= r.end.x:
+		return
+	var z0 := -13.5
+	if r.end.x > Gen.BARRICADE_X:
+		z0 = -24.5
+	if r.end.y < z0:
+		return
+	var water := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(r.end.x - x0, Gen.Z0 + 3.0 - z0)
+	water.mesh = pm
+	var sm := ShaderMaterial.new()
+	sm.shader = WATER_SHADER
+	sm.set_shader_parameter("flow", Vector2(0.5, 0.0))
+	water.material_override = sm
+	water.position = Vector3((x0 + r.end.x) * 0.5, -0.6, (z0 + Gen.Z0 + 3.0) * 0.5)
+	water.set_meta("ascii_material", 4)
+	root.add_child(water)
 
 func _grass(root: Node3D, r: Rect2, key: Vector2i) -> void:
 	var g := Node3D.new()

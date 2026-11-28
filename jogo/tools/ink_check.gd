@@ -192,6 +192,38 @@ func _init() -> void:
 		c3.start("cap6_neris")
 		var e6 := run(c3, [])
 		check("cartas %d: eco no Cap. 6 coerente" % pick, e6.lines.any(func(l): return l.contains("levou uma")) == (pick == 1))
+	# ---- Cap. 4: barricada, depois do confronto, memorial, Tovan
+	var files4 := files3 + ["res://narrative/ink/cap4.ink"]
+	var resp := ["ordens", "sei", "silencio"]
+	for pick in 3:
+		var b4 := InkStory.new()
+		b4.load_files(files4)
+		check("cap4 sem erros de leitura", b4.errors().is_empty(), str(b4.errors()))
+		b4.start("cap4_barricada")
+		var rb := run(b4, [pick])
+		check("barricada %d grava %s" % [pick, resp[pick]], b4.get_variable("cap4_resposta") == resp[pick])
+		check("barricada %d manda passar pelos armazéns" % pick, rb.lines.any(func(l): return l.contains("Pelos armazéns")))
+		b4.start("cap4_tovan")
+		check("Tovan antes do confronto não dá a rota", run(b4, []).lines.size() == 1 and b4.get_variable("cap4_edran") == false)
+	for res in ["derrotou", "protegeu", "correntes", "recuou"]:
+		var d4 := InkStory.new()
+		d4.load_files(files4)
+		d4.variables["cap4_seris"] = res
+		d4.start("cap4_depois")
+		var rd := run(d4, [2])
+		check("depois (%s) tem cena" % res, rd.lines.size() >= 2)
+		d4.start("cap4_tovan")
+		var rt := run(d4, [])
+		check("depois (%s): Tovan entrega Edran" % res, d4.get_variable("cap4_edran") == true and rt.lines.any(func(l): return l.contains("Edran")))
+	var mem := ["registrou", "completou", "leu"]
+	for pick in 3:
+		var m4 := InkStory.new()
+		m4.load_files(files4)
+		m4.start("cap4_memorial")
+		run(m4, [pick])
+		check("memorial %d grava %s" % [pick, mem[pick]], m4.get_variable("cap4_memorial") == mem[pick])
+		m4.start("cap4_memorial")
+		check("memorial %d tem volta curta" % pick, run(m4, []).lines.size() == 1)
 	# ---- Cap. 6, Cena 5: as duas vidas de Mara e a insistência
 	for vida in ["sozinha", "com_alguem"]:
 		for first in 3:

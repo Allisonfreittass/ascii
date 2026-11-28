@@ -105,6 +105,8 @@ func _shallows(w: Node3D) -> void:
 func water_surface(feet: Vector3) -> Array:
 	if absf(feet.z) < 7.0 and absf(feet.x) < 40.0 and feet.y < WATER_Y + 0.15:
 		return [WATER_Y, M.AGUA, true]
+	if TerrainGen.in_domain(feet.x, feet.z) and feet.x > TerrainGen.LUMEN_X and feet.y < WATER_Y + 0.15:
+		return [WATER_Y, M.AGUA, true]
 	if POND.has_point(Vector2(feet.x, feet.z)) and feet.y < 0.05:
 		return [0.015, 22, false]
 	if Sound.in_puddle(feet):
@@ -130,7 +132,18 @@ func _wade_and_current() -> void:
 		var ford_open: bool = _ford != null and _ford.is_open()
 		var in_ford := ford_open and absf(feet.x - FORD_X) < 1.0 and feet.z > 2.3 and feet.z < 7.0 - RIVER_SHALLOW
 		var on_islet := MILL_ISLET.has_point(q) and feet.y > -0.45
-		if LAKE.has_point(q) and feet.y < WATER_Y + 0.05:
+		if TerrainGen.in_domain(feet.x, feet.z) and feet.x > TerrainGen.LUMEN_X and feet.y < WATER_Y + 0.05:
+			# porto de Lúmen, Porto Velho e a passagem alagada: a água empurra
+			# de volta (para o cais; na passagem, para trás da barricada)
+			a.wade = clampf((WATER_Y - feet.y) / 0.55, 0.0, 1.0)
+			if feet.x > TerrainGen.BARRICADE_X + 3.0:
+				cur = Vector2(-3.4 * clampf((feet.x - TerrainGen.BARRICADE_X - 3.0) / 4.0, 0.3, 1.6), 0.0)
+				if a.is_in_group("jogador") and Time.get_ticks_msec() / 1000.0 - _current_said > 25.0:
+					_current_said = Time.get_ticks_msec() / 1000.0
+					Events.subtitle.emit("AREN", "A maré não deixa passar por aqui.", 3.0)
+			else:
+				cur = Vector2(0.0, -3.0 * clampf(a.wade + 0.3, 0.0, 1.2))
+		elif LAKE.has_point(q) and feet.y < WATER_Y + 0.05:
 			# a queda d'água empurra para fora do lago, de volta ao rio
 			a.wade = clampf((WATER_Y - feet.y) / 0.55, 0.0, 1.0)
 			cur = Vector2(0.0, 3.6)
@@ -2178,6 +2191,41 @@ func _shot_harness() -> void:
 			for xx in range(maxi(px.x - 12, 0), mini(px.x + 13, img.get_width())):
 				v = maxf(v, img.get_pixel(xx, yy).r)
 		print("RASTRO %s  janela em %s cobre Aren (%s), pisoteio sob ele %.2f" % ["OK    " if r.has_point(q) and v > 0.2 else "FALHA ", r.position.round(), r.has_point(q), v])
+	if "--porto-test" in args:
+		# Porto Velho (Cap. 4, 1ª etapa): passagem do rio, mapa, lugares,
+		# cena da barricada, Seris e Tovan, e a passagem alagada que devolve
+		var st4: Node = find_child("Mundo_Continuo", true, false)
+		var res5 := []
+		aren.revive(Vector3(350.0, 1.2, -14.0))
+		await get_tree().create_timer(1.5).timeout
+		aren.scripted = true
+		aren.scripted_run = true
+		aren.scripted_dir = Vector2(1, 0)
+		var lo := 99.0
+		for i in 120:
+			await get_tree().create_timer(0.2).timeout
+			lo = minf(lo, aren.global_position.y)
+			if aren.global_position.x > 420.0:
+				break
+		aren.scripted_dir = Vector2.ZERO
+		aren.scripted_run = false
+		res5.append(["atravessa o morro pela trilha do rio", aren.global_position.x > 418.0 and lo > 0.4, "x %.1f, menor y %.2f" % [aren.global_position.x, lo]])
+		res5.append(["mapa troca para Porto Velho", Cartography.regiao == "porto_velho", Cartography.regiao])
+		aren.revive(Vector3(TerrainGen.BARRICADE_X - 11.0, 1.2, -16.5))
+		await get_tree().create_timer(1.0).timeout
+		aren.scripted_dir = Vector2(1, 0)
+		await get_tree().create_timer(2.4).timeout
+		aren.scripted_dir = Vector2.ZERO
+		await get_tree().create_timer(0.8).timeout
+		res5.append(["a cena da barricada começa sozinha", InkBridge.active and st4._barricade_started, "x %.1f" % aren.global_position.x])
+		res5.append(["Seris e Tovan na barricada", st4._npcs.has("Seris") and st4._npcs.has("TovanPorto"), ""])
+		res5.append(["armazéns e barricada no mapa", Cartography.level(&"barricada") == 2, ""])
+		aren.scripted = false
+		var ok5 := 0
+		for r5 in res5:
+			print("PORTO %s  %s  %s" % ["OK    " if r5[1] else "FALHA ", r5[0], r5[2]])
+			ok5 += 1 if r5[1] else 0
+		print("PORTO resultado: %d ok, %d falhas" % [ok5, res5.size() - ok5])
 	if "--lumen-test" in args:
 		# interior de Lúmen (Cap. 3): mapa da cidade, personagens das cenas,
 		# lugares no mapa e andar pela rua principal até o arquivo sem cair
