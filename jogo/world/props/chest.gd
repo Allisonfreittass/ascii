@@ -119,10 +119,11 @@ func _process(_delta: float) -> void:
 	if near and not _player.get("scripted") and Input.is_action_just_pressed("interagir"):
 		open()
 
-func open() -> void:
+func open(silent := false) -> void:
 	if opened:
 		return
 	opened = true
+	NarrativeState.set_flag("bau." + item_id, true)
 	_in_range = false
 	Events.interaction_prompt.emit(self, "")
 	remove_from_group("ascii_halo")
@@ -156,7 +157,7 @@ func open() -> void:
 	gp.set_meta("ascii_no_twin", true)
 	add_child(gp)
 	gp.emitting = true
-	if item_id != "":
+	if item_id != "" and not silent:
 		Inventory.add(item_id, count)
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color) -> MeshInstance3D:

@@ -91,6 +91,7 @@ func _ready() -> void:
 	hud.name = "HUD"
 	add_child(hud)
 	Events.actor_died.connect(_on_actor_died)
+	_start_state.call_deferred()
 	_shot_harness()
 
 # ---------- helpers
@@ -977,6 +978,58 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F8, KEY_G:
 			Events.boss_resolved.emit("garran", "derrotado")
 
+# ---------- save (SaveSystem): estado da cena e chegada ao capítulo
+func save_scene_state() -> Dictionary:
+	var aren := find_child("Aren", true, false) as Node3D
+	var sky := find_child("Tempo", false, false)
+	var wn := find_child("Clima", false, false)
+	var p := aren.global_position
+	return {"pos": [p.x, p.y, p.z], "rot": aren.rotation.y, "hour": sky.hour, "day": sky.day, "clima": wn.estado}
+
+func _start_state() -> void:
+	NarrativeState.capitulo = "cap1"
+	Telemetry.capitulo = "cap1"
+	var st: Dictionary = SaveSystem.pending_scene_state
+	SaveSystem.pending_scene_state = {}
+	var aren := find_child("Aren", true, false) as Node3D
+	# baús já abertos (flags "bau.<item>") ficam abertos, sem dar o item de novo
+	for ch in get_tree().get_nodes_in_group("bau"):
+		if NarrativeState.get_flag("bau." + ch.item_id, false):
+			ch.open(true)
+	# Garran já resolvido: some da ponte e a grade fica aberta
+	if NarrativeState.get_flag("cap1.garran_fim", null) != null:
+		var g := find_child("Garran", true, false)
+		if g:
+			g.queue_free()
+		var gate := find_child("GradeNorte", true, false)
+		if gate:
+			gate._on_boss_resolved("garran", "")
+	if not st.is_empty():
+		var p: Array = st.get("pos", [0, 1.2, 10.5])
+		aren.global_position = Vector3(p[0], p[1], p[2])
+		aren.rotation.y = float(st.get("rot", 0.0))
+		var sky := find_child("Tempo", false, false)
+		sky.hour = float(st.get("hour", sky.hour))
+		sky.day = int(st.get("day", 1))
+		var wn := find_child("Clima", false, false)
+		wn.set_estado(int(st.get("clima", 0)))
+		wn.rain = wn.RAIN[wn.estado]
+		wn.overcast = wn.OVERCAST[wn.estado]
+		return
+	if NarrativeState.get_flag("jogo.vindo_do_prologo", false):
+		# capítulo 1, ano 15: a última carta de Mara já chegou
+		NarrativeState.set_flag("jogo.vindo_do_prologo", false)
+		if not Inventory.has("mapa_lumen"):
+			Inventory.add("mapa_lumen", 1, true)
+		await get_tree().create_timer(1.2).timeout
+		Events.subtitle.emit("", "Ano 15. A carta chegou quando ele já estava longe demais para responder.", 4.0)
+		Inventory.add("carta_mara")
+		SaveSystem.request_save("capítulo 1")
+	elif Inventory.order.is_empty():
+		# início direto na ponte (testes, editor): o que o roteiro diz que ele carrega
+		Inventory.add("carta_mara", 1, true)
+		Inventory.add("mapa_lumen", 1, true)
+
 ## Morte de Aren: depois de um instante, volta ao último descanso.
 func _on_actor_died(actor: Node) -> void:
 	if not actor.is_in_group("jogador"):
@@ -1008,6 +1061,12 @@ func _shot_harness() -> void:
 		if a.begins_with("--shot="):
 			path = a.substr(7)
 	if path == "":
+		return
+	if "--save-test" in args:
+		# chegou do prólogo: espera o save do capítulo e encerra
+		await get_tree().create_timer(3.5).timeout
+		print("SAVE gravado: %s" % SaveSystem.has_save())
+		get_tree().quit()
 		return
 	var aren := find_child("Aren", true, false) as Node3D
 	aren.scripted = true

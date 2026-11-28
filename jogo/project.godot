@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="O Último Mapa"
-run/main_scene="res://world/greybox/ponte_arken.tscn"
+run/main_scene="res://ui/title/title.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]
@@ -20,6 +20,9 @@ Events="*res://core/events.gd"
 Inventory="*res://core/inventory.gd"
 Telemetry="*res://core/telemetry.gd"
 NarrativeState="*res://core/narrative_state.gd"
+SaveSystem="*res://core/save_system.gd"
+Profile="*res://core/profile.gd"
+InkBridge="*res://narrative/ink_bridge.gd"
 
 [display]
 

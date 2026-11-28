@@ -24,6 +24,8 @@ signal hit_received(result: String, atk: AttackData)
 ## Vida, equilíbrio e estamina (Combatant).
 @export var stats := {}
 @export var model_scale := 1.0
+## Sem combate (prólogo: Aren ainda é só cartógrafo; NPCs). Esconde a espada.
+@export var combat_enabled := true
 @export_group("Combate")
 @export var custo_esquiva := 22.0
 @export var velocidade_esquiva := 7.0
@@ -146,6 +148,8 @@ func _ready() -> void:
 		ataques = [load("res://combat/attack_data/aren_leve.tres"), load("res://combat/attack_data/aren_pesado.tres"),
 			load("res://combat/attack_data/aren_leve_2.tres"), load("res://combat/attack_data/aren_leve_3.tres")]
 	rig.build(self, ataques, stats)
+	if not combat_enabled:
+		model.sword.visible = false
 	rig.combatant.staggered.connect(_on_staggered)
 	rig.combatant.died.connect(_on_died)
 	# camadas de física: 1 mundo, 2 jogador, 3 inimigos
@@ -349,6 +353,8 @@ func is_dead() -> bool:
 
 ## Começa um golpe. Gira para o alvo durante a antecipação (mira suave).
 func attack(id: StringName) -> bool:
+	if not combat_enabled:
+		return false
 	var chaining := estado == Estado.ATACANDO and current != null and current.combo_next == id and atk_phase >= 2.1
 	if (is_busy() and not chaining) or not rig.attacks.has(id):
 		return false
@@ -392,6 +398,8 @@ func _attack_finished() -> void:
 ## Esquiva: rolamento curto com invulnerabilidade (trilha da animação). Pode
 ## cancelar a recuperação de um golpe pagando o dobro.
 func dodge(dir: Vector2) -> bool:
+	if not combat_enabled:
+		return false
 	# segundo toque durante a esquiva curta: emenda num rolamento
 	if estado == Estado.ESQUIVANDO and not _rolling and _state_t < 0.3:
 		return roll(dir)
@@ -447,6 +455,8 @@ func _roll_finished() -> void:
 
 func set_block(on: bool) -> void:
 	_want_block = on
+	if not combat_enabled:
+		return
 	if on and estado == Estado.LIVRE and not _ensure_drawn():
 		return
 	if on:
@@ -749,7 +759,7 @@ func _arm_ik(sh: Node3D, el: Node3D, target_world: Vector3, w: float) -> void:
 	el.rotation = Vector3(lerpf(el.rotation.x, bend, w), 0.0, 0.0)
 
 func _apply_weapon_pose(delta: float) -> void:
-	if severed.has("braco"):
+	if severed.has("braco") or not combat_enabled:
 		return
 	# espada guardada: fica parada dentro da bainha
 	if not _drawn:
@@ -1116,6 +1126,8 @@ func _apply_combat_pose(delta: float) -> void:
 ## velocidade (a capa vai para trás), do vento nas costas e do sobe-e-desce do
 ## passo; as juntas de baixo amplificam e atrasam, o que dá a ondulação.
 func _animate_cape(delta: float, spd: float, bob: float) -> void:
+	if model.cape.size() < 4:
+		return
 	var wind := Vector2.ZERO
 	if _wind:
 		wind = _wind.wind_at(global_position, 1.3)

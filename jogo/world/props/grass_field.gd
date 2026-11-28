@@ -37,6 +37,8 @@ const DEFAULT_COLORS := [
 ## Se este campo grava o mapa de pisoteio (só o campo principal; os outros
 ## leem o mesmo mapa global).
 @export var trample := true
+## Cores das flores (vazio = branco).
+@export var flower_colors: Array[Color] = []
 ## Fração de lâminas com flor (ponto branco maior na ponta).
 @export var flower_ratio := 0.035
 
@@ -76,7 +78,7 @@ func _ready() -> void:
 				xf.append(Transform3D(b, Vector3(p.x - r.get_center().x, 0.0, p.y - r.get_center().y)))
 				var c: Color
 				if rng.randf() < flower_ratio:
-					c = FLOWER * rng.randf_range(0.75, 1.0)
+					c = (flower_colors[rng.randi() % flower_colors.size()] if not flower_colors.is_empty() else FLOWER) * rng.randf_range(0.8, 1.0)
 					c.a = 1.3  # ponto maior
 				else:
 					c = palette[rng.randi() % palette.size()] * rng.randf_range(0.45, 1.0)

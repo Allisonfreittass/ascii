@@ -107,3 +107,35 @@ Implementação do §35 do roteiro:
 ## 9. Ferramenta de depuração
 
 Um painel só em builds de desenvolvimento (tecla F9): flags, log de escolhas, tendências por capítulo e o final que seria calculado agora. Indispensável para testar os quatro finais sem jogar tudo.
+
+## 10. Implementação (M3)
+
+**Decisões:** o Ink roda num **interpretador próprio em GDScript** (`jogo/narrative/ink_story.gd`), que lê os `.ink` direto, sem .NET nem godot-ink; dá para trocar pelo runtime oficial depois, porque os arquivos seguem a sintaxe do Ink. **`mara_vida` é sorteada** a cada novo jogo.
+
+| Arquivo | O que faz |
+|---|---|
+| `jogo/narrative/ink_story.gd` | Subconjunto do Ink: `VAR`/`CONST`/`EXTERNAL`, nós e subnós, texto com tags, `{var}` e `{cond: a\|b}`, opções `*`/`+` com `[ ]` e condição, pontos de encontro `-`, `->` desvios, `~` atribuições e chamadas, blocos `{cond:` … `- else:` … `}`, contagem de visitas. **Não** tem opções aninhadas, túneis, threads e listas |
+| `jogo/narrative/ink/*.ink` | Diálogos (hoje: `prologo.ink`) |
+| `jogo/narrative/ink_bridge.gd` | Autoload `InkBridge`: espelha variáveis ↔ flags (`prologo_promessa` ↔ `prologo.promessa`); tags `tend:` → `record_choice`; `fala:`, `item:`, `cena:`; funções EXTERNAL (`tendencia_dominante`, `map_add`) |
+| `jogo/core/narrative_state.gd` | Flags, log de escolhas, tendências **calculadas do log** (por capítulo, média móvel 0,5/0,3/0,2, dominante com 20% de vantagem), `compute_ending()` (§6), `finish_game()` grava o final no perfil |
+| `jogo/core/save_system.gd` | Save automático em JSON (versão 1) no descanso, na chegada a um capítulo, nas escolhas e ao resolver um chefe; sem save manual. A cena guarda o próprio estado (`save_scene_state`) |
+| `jogo/core/profile.gd` | Entre partidas: finais alcançados e configurações |
+| `jogo/ui/dialogue/dialogue_box.gd` | Caixa de diálogo em estilo terminal: texto letra a letra, locutor colorido, opções numeradas (1–9, ↑↓, E) |
+| `jogo/world/prologo/` | O prólogo jogável (cenas 1 a 3) |
+| `jogo/ui/title/` | Título com cena viva (céu de pôr do sol em fogo) e menu: Continuar · Novo jogo · Configurações · Sair. Depois do Final IV, o fundo muda (Aren e Mara olhando o pôr do sol) e aparece "Novo jogo +" |
+
+**Painel de depuração:** F4 (o F9 já alterna a cena crua): flags, escolhas, tendências por capítulo, padrão atual, dominante e o final calculado agora.
+
+**Testes:**
+
+```
+godot --headless --path jogo --script res://tools/ink_check.gd         # interpretador e prólogo (23)
+godot --headless --path jogo -- --narrative-test                      # garantias dos finais (16)
+godot --path jogo -- --scene=prologo --shot=/tmp/p.png --story=1 --save-test   # prólogo inteiro e save
+godot --path jogo -- --continue-test                                  # reabre e confere o que voltou
+godot --path jogo -- --scene=titulo --shot=/tmp/t.png [--titulo-final]
+```
+
+As garantias de §6 passam: cada final é alcançável a partir de qualquer promessa; nenhuma escolha isolada leva ao Final III; o Final IV nunca acontece com Mara "com alguém".
+
+**Ainda falta:** o `narrative/flags.md` gerado dos `VAR`; as falas dos objetos da cena 1 são provisórias (o roteiro só lista os objetos); os demais capítulos em Ink.

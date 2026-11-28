@@ -38,3 +38,4 @@ func rest(revive_player := false) -> void:
 	Inventory.refill("bandagens", capacidade_bandagens)
 	get_tree().call_group("cerebro_inimigo", "reset")
 	Events.subtitle.emit("", "Aren descansa junto ao fogo.", 2.0)
+	SaveSystem.request_save("descanso")

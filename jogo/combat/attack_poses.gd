@@ -67,6 +67,12 @@ const HOLD := {
 	&"golpeado": {"torso_x": 30, "torso_y": 18, "crouch": -0.08, "sh_l_x": -20, "sh_r_x": -15, "el_r_x": 35, "thigh_l": -10, "knee_r": 20},
 	&"atordoado": {"torso_x": 28, "crouch": -0.18, "sh_l_x": 5, "sh_r_x": 5, "el_r_x": 20, "sword_x": 20},
 	&"abaixado": {"torso_x": -55, "crouch": -0.42, "sh_l_x": 70, "el_l_x": 20, "sh_r_x": 30},
+	# sentado no chão, encostado (tela de título): pernas à frente, braços no colo
+	&"sentado": {"crouch": -0.62, "torso_x": -14, "thigh_l": 82, "knee_l": 18, "thigh_r": 74, "knee_r": 40,
+		"sh_l_x": 28, "el_l_x": 50, "sh_r_x": 22, "el_r_x": 46, "sword_x": 0},
+	# sentado de pernas cruzadas, de costas para a câmera, olhando o horizonte
+	&"sentado_cruzado": {"crouch": -0.66, "torso_x": 6, "thigh_l": 85, "knee_l": 120, "thigh_r": 85, "knee_r": 120,
+		"sh_l_x": 30, "el_l_x": 40, "sh_r_x": 30, "el_r_x": 40},
 	&"caido": {"torso_x": -80, "crouch": -0.72, "sh_l_x": 25, "sh_r_x": 20, "thigh_l": 70, "knee_l": 110, "thigh_r": 70, "knee_r": 110},
 	&"morto": {"sword_x": 10},
 }

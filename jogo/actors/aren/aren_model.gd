@@ -121,7 +121,7 @@ func build(body: Node3D, aparencia := {}) -> void:
 	var mt := _mesh(torso, mantle, Vector3(0, 0.52, 0.03), WHITE, PERSONAGEM)
 	mt.scale = Vector3(1.2, 0.6, 0.85)
 	# ombreiras de placa em camadas arredondadas
-	for s in [-1.0, 1.0]:
+	for s in ([-1.0, 1.0] if _opt("ombreiras", true) else []):
 		var pd := _sphere(torso, 0.17, Vector3(s * 0.34, 0.52, 0), PLATE, ARMADURA)
 		pd.scale = Vector3(1.0, 0.78, 1.1)
 		var lame := _sphere(torso, 0.15, Vector3(s * 0.39, 0.42, 0), PLATE, ARMADURA)
@@ -130,7 +130,18 @@ func build(body: Node3D, aparencia := {}) -> void:
 
 	# elmo pontudo (sugarloaf), fenda e respiro escuros, cruz no topo
 	head = _pivot(torso, Vector3(0, 0.66, 0))
-	if _opt("elmo", "fechado") == "chapeu":
+	if _opt("elmo", "fechado") == "nenhum":
+		# cabeça descoberta: rosto, cabelo curto (ou longo, Mara)
+		var skin: Color = _opt("pele", Color(0.78, 0.62, 0.5))
+		var hair: Color = _opt("cabelo", Color(0.18, 0.12, 0.08))
+		var face := _sphere(head, 0.13, Vector3(0, 0.15, 0), skin, PERSONAGEM)
+		face.scale = Vector3(0.95, 1.1, 1.0)
+		var cap := _sphere(head, 0.14, Vector3(0, 0.2, 0.025), hair, PERSONAGEM)
+		cap.scale = Vector3(1.0, 0.85, 1.05)
+		if _opt("cabelo_longo", false):
+			var back := _cone(head, 0.12, 0.16, 0.42, Vector3(0, 0.02, 0.08), hair, PERSONAGEM)
+			back.scale = Vector3(1.0, 1.0, 0.6)
+	elif _opt("elmo", "fechado") == "chapeu":
 		# chapéu de ferro (kettle hat) de soldado comum, rosto à mostra
 		_sphere(head, 0.15, Vector3(0, 0.14, 0), MAIL, PERSONAGEM)
 		var brim := _cone(head, 0.17, 0.3, 0.06, Vector3(0, 0.22, 0), PLATE, ARMADURA)
@@ -216,6 +227,17 @@ func _letter() -> void:
 	letter.rotation.x = -0.4
 
 func _rest_of_build(body: Node3D) -> void:
+	if not _opt("capa", true):
+		if _opt("escudo_costas", true):
+			_shield_back()
+		if _opt("bainha", false):
+			_scabbard()
+		if _opt("saia", false):
+			# vestido longo (Mara): cone do quadril aos tornozelos
+			var dress := _cone(torso, 0.25, 0.42, 0.95, Vector3(0, -0.5, 0), WHITE, PERSONAGEM)
+			dress.scale = Vector3(1.0, 1.0, 0.85)
+		_shadow(body)
+		return
 	# capa vermelha longa: quatro faixas curvas que envolvem as costas e abrem
 	# para baixo, presas sob o manto
 	var parent := _pivot(torso, Vector3(0, 0.56, 0.2))

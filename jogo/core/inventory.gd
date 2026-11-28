@@ -13,9 +13,23 @@ var items := {}
 var order: Array[String] = []
 
 func _ready() -> void:
-	# Aren começa com o que o roteiro diz que ele carrega
-	add("carta_mara", 1, true)
-	add("mapa_lumen", 1, true)
+	pass  # o que Aren carrega depende de onde o jogo começa (prólogo, cap. 1 ou save)
+
+## Esvazia (novo jogo).
+func clear() -> void:
+	items.clear()
+	order.clear()
+	changed.emit()
+
+func to_dict() -> Dictionary:
+	return {"items": items.duplicate(), "order": order.duplicate()}
+
+func from_dict(d: Dictionary) -> void:
+	items = d.get("items", {}).duplicate()
+	for k in items:
+		items[k] = int(items[k])
+	order.assign(d.get("order", []))
+	changed.emit()
 
 func add(id: String, count := 1, silent := false) -> void:
 	if ItemDB.get_item(id).is_empty():

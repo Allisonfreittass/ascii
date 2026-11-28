@@ -48,6 +48,8 @@ Em ordem. Cada marco só começa quando o anterior cumpre o critério de pronto.
 
 ### M3 — Narrativa e save
 
+> **Feito (2026-11-28):** Ink por interpretador próprio em GDScript (sem .NET; decisão registrada em `tecnico/estado-narrativo.md` §10), prólogo jogável, save automático, painel no F4.
+
 - `NarrativeState`, `InkBridge`, log de escolhas, tendências, painel de depuração (F9).
 - Caixa de diálogo em caracteres na camada nítida.
 - Save automático em checkpoint.

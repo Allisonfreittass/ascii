@@ -103,6 +103,11 @@ func _ready() -> void:
 	_build_window()
 	_build_clock()
 	_build_combat()
+	_build_narrative_debug()
+	var db := CanvasLayer.new()
+	db.set_script(load("res://ui/dialogue/dialogue_box.gd"))
+	db.name = "Dialogo"
+	add_child(db)
 	Inventory.changed.connect(_refresh)
 	Inventory.item_added.connect(_on_item_added)
 	Events.place_discovered.connect(_on_place)
@@ -200,14 +205,16 @@ func _process(delta: float) -> void:
 	_update_combat(delta)
 	var sky := get_tree().get_first_node_in_group("tempo")
 	var wn := get_tree().get_first_node_in_group("clima")
-	if sky == null or wn == null:
+	if sky == null:
 		return
 	var periodo := "noite" if sky.is_night() else ("crepúsculo" if sky.twilight() > 0.4 else "dia")
-	var clima: String = wn.nome()
+	var clima: String = wn.nome() if wn else "limpo"
 	_clock.text = "DIA %d  ·  %s  ·  %s  [%s]  %s" % [sky.day, sky.clock_text(), periodo, GLIFO_CLIMA.get(clima, "?"), clima]
 
 # ---------- barra inferior: arma, item rápido, vida/estamina com régua, itens
 var _quick: Label
+## Objetivo fixo pela cena (prólogo); vazio = calculado pelas flags.
+var objective_override := ""
 var _objective: Label
 var _place := "Campos de Veyr"
 
@@ -309,11 +316,21 @@ func _update_status() -> void:
 	if _objective:
 		var fim = NarrativeState.get_flag("cap1.garran_fim", null)
 		var obj := "Atravesse a Ponte de Arken." if fim == null else "Siga pela margem norte, rumo a Lúmen."
+		if objective_override != "":
+			obj = objective_override
+		var bar := _root.get_node_or_null("BarraInferior")
+		if bar and pl:
+			var fight: bool = pl.get("combat_enabled") != false
+			bar.visible = fight
+			var hints := _root.get_node_or_null("Atalhos") as Label
+			if hints:
+				hints.text = HINTS_COMBATE if fight else "WASD — andar  ·  Shift — correr  ·  E — interagir / falar  ·  Tab — inventário"
 		_objective.text = "%s\nobjetivo  ·  %s" % [_spaced(_place), obj]
 
 # ---------- linha de atalhos
+const HINTS_COMBATE := "WASD — andar  ·  Shift — correr  ·  J/clique — golpe (combo)  ·  K/botão dir. — pesado  ·  L/Ctrl — defender  ·  Espaço — esquivar (2x: rolar)  ·  Q — curar  ·  E — interagir  ·  Tab — inventário"
 func _build_hints() -> void:
-	var l := _label("WASD — andar  ·  Shift — correr  ·  J/clique — golpe (combo)  ·  K/botão dir. — pesado  ·  L/Ctrl — defender  ·  Espaço — esquivar  ·  Q — curar  ·  E — interagir  ·  Tab — inventário", FS_PEQ, FRACO)
+	var l := _label(HINTS_COMBATE, FS_PEQ, FRACO)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.anchor_left = 0.0
 	l.anchor_right = 1.0
@@ -321,6 +338,7 @@ func _build_hints() -> void:
 	l.anchor_bottom = 1.0
 	l.offset_top = -26
 	l.offset_bottom = -8
+	l.name = "Atalhos"
 	_root.add_child(l)
 
 # ---------- aviso de item obtido
@@ -915,3 +933,68 @@ func _on_cinematic(on: bool) -> void:
 	for c in _root.get_children():
 		if c is PanelContainer and c != _win:
 			tw.tween_property(c, "modulate:a", 0.0 if on else 1.0, 0.4)
+
+# ---------- painel narrativo (F4) e aviso de save
+var _narr: Label
+var _saved: Label
+
+func _build_narrative_debug() -> void:
+	var tp := PanelContainer.new()
+	tp.add_theme_stylebox_override("panel", _frame(Color(0, 0, 0, 0.92), LINHA, 12))
+	_anchor(tp, 0.0, 0.0, Vector2(24, 80))
+	tp.visible = false
+	tp.name = "Narrativa"
+	_root.add_child(tp)
+	_narr = _label("", FS_PEQ, TEXTO)
+	tp.add_child(_narr)
+	_saved = _label("", FS_PEQ, FRACO)
+	_anchor(_saved, 1.0, 1.0, Vector2(-24, -120))
+	_saved.modulate.a = 0.0
+	_root.add_child(_saved)
+	Events.game_saved.connect(func(reason):
+		_saved.text = "salvo  ·  %s" % reason
+		var tw := create_tween()
+		tw.tween_property(_saved, "modulate:a", 1.0, 0.3)
+		tw.tween_interval(1.6)
+		tw.tween_property(_saved, "modulate:a", 0.0, 0.6))
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F4:
+		var tp := _root.get_node("Narrativa") as Control
+		tp.visible = not tp.visible
+		if tp.visible:
+			_fill_narrative()
+
+## Painel de depuração narrativa (estado-narrativo.md §9): flags, log de
+## escolhas, tendências por capítulo e o final que seria calculado agora.
+func _fill_narrative() -> void:
+	var N := NarrativeState
+	var lines := [_spaced("Narrativa") + "  ·  F4", ""]
+	lines.append("capítulo        %s" % N.capitulo)
+	lines.append("vida de Mara    %s  (sorteada no novo jogo)" % N.mara_vida)
+	lines.append("")
+	lines.append(_spaced("Flags"))
+	var keys := N.flags.keys()
+	keys.sort()
+	for k in keys:
+		lines.append("  %-26s %s" % [k, str(N.flags[k])])
+	if keys.is_empty():
+		lines.append("  —")
+	lines.append("")
+	lines.append(_spaced("Escolhas"))
+	for c in N.choices:
+		lines.append("  %-8s %-22s %s" % [c.cap, c.id, JSON.stringify(c.pesos)])
+	if N.choices.is_empty():
+		lines.append("  —")
+	lines.append("")
+	lines.append(_spaced("Tendências") + "        imposição   fuga   presença")
+	var by: Dictionary = N.tendencies_by_chapter()
+	for cap in N.CAPITULOS:
+		if by.has(cap):
+			lines.append("  %-14s %9d %6d %10d" % [cap, by[cap].imposicao, by[cap].fuga, by[cap].presenca])
+	var cur: Dictionary = N.current_pattern()
+	lines.append("  %-14s %9.1f %6.1f %10.1f" % ["padrão atual", cur.imposicao, cur.fuga, cur.presenca])
+	lines.append("")
+	lines.append("dominante agora  %s" % N.tendencia_dominante())
+	lines.append("final calculado  %s" % N.compute_ending())
+	_narr.text = "\n".join(lines)

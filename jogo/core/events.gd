@@ -37,3 +37,16 @@ signal player_damaged(amount: float)
 signal names_revealed(world_pos: Vector3, names: PackedStringArray)
 ## Cena cinematográfica (golpe final): faixas pretas, HUD some.
 signal cinematic(on: bool)
+
+# ---------- narrativa (tecnico/estado-narrativo.md)
+## Uma escolha narrativa foi feita (pesos de tendência).
+signal choice_made(id: String, pesos: Dictionary)
+## Uma flag mudou (variantes de mundo reavaliam).
+signal flag_changed(key: String, value: Variant)
+## Conversa começou / terminou (a HUD abre a caixa de diálogo).
+signal dialogue_started(knot: String)
+signal dialogue_ended(knot: String)
+## Evento de história vindo de tag "# cena:x" no Ink (transições do prólogo).
+signal story_event(kind: String, value: String)
+## O jogo foi salvo (a HUD mostra um aviso discreto).
+signal game_saved(reason: String)

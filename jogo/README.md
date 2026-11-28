@@ -10,7 +10,7 @@ O jogo renderiza sempre em **1920×1080** (`display/window/stretch/mode = viewpo
 
 1. Instale o **Godot 4.7** (edição padrão; a edição .NET só será necessária no M3, por causa do Ink).
 2. No Godot, *Importar* → selecione `jogo/project.godot`.
-3. F5 roda a cena `world/greybox/ponte_arken.tscn`.
+3. F5 abre o título (Continuar · Novo jogo · Configurações · Sair). Novo jogo começa no prólogo; o capítulo 1 é a Ponte de Arken.
 
 ## Controles (provisórios)
 
@@ -25,6 +25,8 @@ O jogo renderiza sempre em **1920×1080** (`display/window/stretch/mode = viewpo
 | Q | curar (bandagem ou pão duro) |
 | E | interagir (abrir baú, descansar na fogueira) |
 | F10 | painel de telemetria de combate |
+| F4 | painel narrativo (flags, escolhas, tendências, final calculado) |
+| 1–9 / ↑↓ + E | escolher no diálogo |
 | Tab ou I | inventário (pausa o jogo) |
 | F8 ou G | depuração: dá Garran por resolvido (abre a grade norte) |
 | T / Shift+T | avança / volta uma hora |
@@ -89,6 +91,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--pos=-21.5,-8.3`: lago e cachoeira; `--pos=16.6,19`: píer da lagoa; `--pos=0,-2`: arena.
 - `--interact`, `--inventory`, `--resolve`: abre o baú ao alcance, abre o inventário, resolve Garran.
 - `--hour=13`, `--weather=tempestade`, `--strike`: hora, clima e um raio perto de Aren. Nas capturas o relógio fica parado e o clima não troca sozinho; `--timelapse` deixa correr.
+- `--scene=prologo` / `--scene=titulo`: abre o prólogo ou o título; `--story=N` joga o prólogo inteiro escolhendo a opção N; `--save-test` + `--continue-test` testam o save em dois processos; `--narrative-test` roda as garantias dos finais.
 - `--climb`: testa subir na ponte pela lateral e pela rampa.
 - `--combat-test`: 11 regras de combate na cena real (`tecnico/combate.md` §7).
 - `--boss`, `--boss-hp=0.69`, `--finisher`: luta com Garran sem a introdução, com vida ajustada, e o golpe final cinematográfico.

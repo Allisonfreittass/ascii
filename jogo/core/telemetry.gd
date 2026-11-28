@@ -63,3 +63,10 @@ func metrics(cap := "") -> Dictionary:
 		"ataque_na_abertura": float(c.ataques_abertura) / maxf(c.ataques, 1),
 		"dialogo_interrompido": c.dialogo_interrompido,
 	}
+
+func to_dict() -> Dictionary:
+	return {"capitulo": capitulo, "data": data.duplicate(true)}
+
+func from_dict(d: Dictionary) -> void:
+	capitulo = d.get("capitulo", capitulo)
+	data = d.get("data", {}).duplicate(true)
