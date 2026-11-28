@@ -53,9 +53,18 @@ var _burn_frames := 0
 var _trail_vp: SubViewport
 var _trail_mat: ShaderMaterial
 
+var _built := false
+
 func _ready() -> void:
 	if trample:
 		_setup_trail()
+	if not _built:
+		build()
+
+## Monta as lâminas (MultiMesh por bloco). Pode rodar numa thread antes de o
+## nó entrar na árvore (streaming de chunks, world/stream/world_streamer.gd).
+func build() -> void:
+	_built = true
 	var palette: Array = colors if not colors.is_empty() else DEFAULT_COLORS
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed

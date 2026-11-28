@@ -5,7 +5,7 @@ Pedidos registrados durante a fatia vertical que ficam para o polimento (M8) ou 
 | # | Pedido | Onde | Notas |
 |---|---|---|---|
 | 1 | ~~**Ícones de itens normais**, não em arte ASCII.~~ **Feito.** | HUD: aviso "OBTIDO", barra de itens, inventário | `jogo/ui/hud/item_icon.gd` (`ItemIcon`): ícones vetoriais com contorno, um por item e um por peça de equipamento (`"eq:Elmo"`). Item novo no `ItemDB` precisa de um desenho ali (sem desenho: um círculo neutro). |
-| 2 | **Mundo contínuo, sem bordas e sem telas de load.** O jogo inteiro acontece num mundo só, carregado em chunks. | Arquitetura (`tecnico/arquitetura.md` §8) | Ver a decisão abaixo. Hoje cada região é uma cena com limites invisíveis e troca de cena (prólogo → ponte). |
+| 2 | **Mundo contínuo, sem bordas e sem telas de load.** *1ª etapa feita: a Estrada para Lúmen em chunks a partir da margem norte (`tecnico/arquitetura.md` §8).* O jogo inteiro acontece num mundo só, carregado em chunks. | Arquitetura (`tecnico/arquitetura.md` §8) | Ver a decisão abaixo. Hoje cada região é uma cena com limites invisíveis e troca de cena (prólogo → ponte). |
 | 3 | ~~**A espada some ao bloquear e atacar.**~~ **Feito.** | Render/animação | Lâmina mais larga (7,5 × 3,5 cm), metal com valor mínimo 0,8 e contorno próprio no filtro (o metal contorna contra qualquer outro material, inclusive o corpo de Aren). |
 | 4 | ~~**O golpe parece ir para baixo.**~~ **Feito.** | Animação (`aren.gd`) | A direção da lâmina no mundo vem de chaves por golpe (`LAMINA`: preparo, meio, impacto), não de ângulos do pulso. Corte leve: de trás-direita para frente-esquerda na altura do peito; pesado: de cima-trás para a frente. Medir com `--swing-test`. |
 | 5 | ~~**Mapa mais detalhado** (referência: mapa de fantasia desenhado à mão).~~ **Feito (M8).** | Tela do mapa | `tecnico/cartografia.md` §9. |
@@ -20,6 +20,7 @@ Pedidos registrados durante a fatia vertical que ficam para o polimento (M8) ou 
 | 14 | ~~**Visual muito ASCII; deveria ser suave, ASCII só de perto.**~~ **Feito.** | Filtro | Intensidade do ASCII e tamanho dos caracteres nas configurações. |
 | 15 | ~~**Sons ambientes melhores e música ambiente.**~~ **Feito.** | Som | Música sintetizada medieval (bordões em quintas, alaúde dórico, cantochão, tambor distante; some no combate), fogueira, folhas, sapos, coruja, corvos. |
 | 16 | ~~**Paredes invisíveis no rio e nas bordas.**~~ **Feito.** | Nível | Correnteza, queda d'água e ondas no lugar das paredes; colisão dos penhascos é a rocha. `tecnico/arquitetura.md` §8. |
+| 17 | **Garran perto demais do início.** Aren nasce em (0, 1.2, 10.5), no pé da ponte, a ~14 m de Garran (z −3,2): sobra do M1/M2. | Nível/combate | Pedido: (1) nascer no fim sul da Estrada de Veyr (z ≈ 33, junto do desmoronamento), de frente para o norte, com a ponte só como marco distante; (2) Garran só reage quando Aren entra na arena (`boss_arena_entered`), nunca de longe; (3) a ponte continua visível do Alto de Veyr. Conferir os testes que dependem da posição inicial. |
 
 ## Decisão: mundo contínuo em chunks
 

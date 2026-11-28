@@ -111,6 +111,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--river-test`: entra no raso do rio (o pé afunda), deixa rastros, a correnteza segura, sai pela margem; e rastros numa poça.
 - `--river-walk-test`: segue o rio pelo raso dos dois lados da ponte sem bater em parede invisível.
 - `--scene=prologo --sea-test`: entra no mar do prólogo, as ondas seguram, volta à praia.
+- `--stream-test`: mundo contínuo; segue a Estrada para Lúmen até x 190 com os chunks carregando e soltando (nenhum quadro travado, sempre com chão).
 - `--ascii=N` e `--celula=N`: força a intensidade do ASCII (0..1) e o tamanho dos caracteres (0, 1, 2) numa captura.
 - `--pond-test`: peixes da lagoa (aparecem perto, chegam perto de Aren parado, fogem da corrida).
 

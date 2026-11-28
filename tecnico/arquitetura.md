@@ -137,7 +137,18 @@ Exemplo da Ponte de Arken:
 
 ## 8. Mundo contínuo (decisão de 2026-11-28)
 
-O jogo acontece num mundo só, sem bordas e sem telas de load, carregado em chunks em segundo plano. Detalhes e consequências em `producao/backlog.md`. A fatia vertical ainda usa uma cena por região; a migração é da produção.
+O jogo acontece num mundo só, sem bordas e sem telas de load, carregado em chunks em segundo plano. Detalhes e consequências em `producao/backlog.md`.
+
+**Implementado (1ª etapa, 2026-11-28).** A margem norte da Ponte de Arken abre a nordeste para a **Estrada para Lúmen**, que segue sem fim, carregada em chunks:
+
+| Peça | Arquivo | O que faz |
+|---|---|---|
+| Gerador | `jogo/world/stream/terrain_gen.gd` | Funções puras e determinísticas (seguras em thread): altura, estrada serpenteando, garganta do rio ao sul, serra a oeste, outeiros, rocha em degraus nas encostas, superfície dos passos e onde há grama. Domínio: x ≥ 40, z ≤ −7, chunks de 32 m. Emenda com a Ponte de Arken em altura 0 na linha x = 40. |
+| Streamer | `jogo/world/stream/world_streamer.gd` | Monta cada chunk inteiro numa thread (`WorkerThreadPool`): malha do chão e da rocha (materiais separados), estrada, colisão (`HeightMapShape3D`), grama (`GrassField.build()` fora da árvore), pinheiros e pedras (nada alto entre a estrada e a câmera) e os gêmeos de ID do filtro. A thread principal só põe um chunk pronto por quadro. Carrega até 58 m, solta além de 84 m. Se Aren aparece dentro do domínio sem chão (save, `--pos`), o chunk sob os pés é montado na hora. |
+
+Teste: `--stream-test` (anda pela estrada até x 190: chunks montados e soltos, nenhum quadro travado, Aren sempre acima do chão).
+
+**Falta (produção):** o prólogo e a Ponte de Arken ainda são cenas separadas (o corte do prólogo é um salto de 13 anos, e continua sendo corte); Lúmen ainda não existe no fim da estrada; o filtro ASCII e o pisoteio da grama precisam seguir Aren quando o mundo crescer muito (hoje o mapa de pisoteio cobre só o campo); a cartografia ainda não registra a estrada nova.
 
 **Nada de parede invisível, em lugar nenhum** (pedido do usuário). Água tem leito em toda parte e o que segura Aren é a correnteza (rio: raso de 2,4 m junto às margens, depois o leito desce até o joelho e a correnteza empurra de volta, cada vez mais forte para o meio; Aren comenta "A correnteza é forte demais com a armadura."), a queda d'água (lago da cachoeira) ou as ondas (mar do prólogo). A lagoa é rasa. A ilhota do moinho tem borda de entulho com colisão; o vau aparece como pedras e acalma a correnteza no corredor dele. Testes: `--river-test`, `--river-walk-test`, `--ford-test`, prólogo `--sea-test`.
 

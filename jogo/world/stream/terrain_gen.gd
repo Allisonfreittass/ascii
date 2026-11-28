@@ -1,0 +1,109 @@
+## Gerador do terreno contínuo (mundo em chunks, tecnico/arquitetura.md §8).
+## Funções puras e determinísticas: a mesma posição dá sempre o mesmo chão, em
+## qualquer thread. Por enquanto cobre o que vem depois da Ponte de Arken, a
+## leste da margem norte (x >= 40, z <= -8): a estrada para Lúmen segue entre
+## morros, para leste e para o norte, sem fim.
+##
+## As bordas são relevo, não parede: ao sul a encosta da garganta do rio sobe
+## (o rio corre por baixo dela); a oeste, ao norte da passagem, a serra da
+## Ponte de Arken continua.
+extends RefCounted
+
+const CHUNK := 32.0
+## Canto do domínio: chunk (i, k) cobre x em [X0 + 32i, +32] e z em [Z0 - 32k - 32, Z0 - 32k].
+const X0 := 40.0
+const Z0 := -7.0
+const GROUND := Color(0.02, 0.03, 0.03)
+const ROCK := Color(0.56, 0.51, 0.44)
+const ROAD := Color(0.36, 0.29, 0.2)
+
+static func chunk_rect(i: int, k: int) -> Rect2:
+	return Rect2(X0 + i * CHUNK, Z0 - (k + 1) * CHUNK, CHUNK, CHUNK)
+
+static func chunk_of(x: float, z: float) -> Vector2i:
+	return Vector2i(floori((x - X0) / CHUNK), floori((Z0 - z) / CHUNK))
+
+static func in_domain(x: float, z: float) -> bool:
+	return x >= X0 and z <= Z0
+
+# ------------------------------------------------------------------ ruído
+
+static func _hash(ix: int, iz: int, s: int) -> float:
+	var h := ix * 374761393 + iz * 668265263 + s * 1442695041
+	h = (h ^ (h >> 13)) * 1274126177
+	h = h ^ (h >> 16)
+	return float(h & 0xFFFF) / 65535.0
+
+static func _vnoise(x: float, z: float, s: int) -> float:
+	var ix := floori(x)
+	var iz := floori(z)
+	var fx := x - ix
+	var fz := z - iz
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fz = fz * fz * (3.0 - 2.0 * fz)
+	var a := lerpf(_hash(ix, iz, s), _hash(ix + 1, iz, s), fx)
+	var b := lerpf(_hash(ix, iz + 1, s), _hash(ix + 1, iz + 1, s), fx)
+	return lerpf(a, b, fz)
+
+static func _fbm(x: float, z: float, s: int) -> float:
+	return _vnoise(x, z, s) * 0.6 + _vnoise(x * 2.1, z * 2.1, s + 7) * 0.3 + _vnoise(x * 4.3, z * 4.3, s + 13) * 0.1
+
+# ------------------------------------------------------------------ forma
+
+## Linha da estrada (z em função de x): sai da margem norte em z -16 e serpenteia.
+static func road_z(x: float) -> float:
+	var t := x - X0
+	return -16.0 - 6.0 * sin(t * 0.021) - 3.0 * sin(t * 0.053 + 0.4) - t * 0.04
+
+static func road_dist(x: float, z: float) -> float:
+	return absf(z - road_z(x))
+
+## Altura do chão em (x, z).
+static func height(x: float, z: float) -> float:
+	var d := road_dist(x, z)
+	# morros: baixos perto da estrada, mais altos longe dela
+	var hills := _fbm(x * 0.035, z * 0.035, 3) * 5.0 + _fbm(x * 0.11, z * 0.11, 9) * 0.9
+	var open_k := smoothstep(3.0, 14.0, d)
+	# emenda com a Ponte de Arken (x = 40, chão em 0): o relevo cresce depois dela
+	var seam := smoothstep(40.0, 47.0, x)
+	var h := hills * open_k * seam
+	# outeiros de rocha aqui e ali, longe da estrada
+	var crag := smoothstep(0.72, 0.82, _vnoise(x * 0.05, z * 0.05, 21)) * 4.5 * smoothstep(8.0, 16.0, d)
+	h += crag * seam
+	# garganta do rio ao sul: a encosta sobe até a beira (o rio corre lá embaixo)
+	var gorge := smoothstep(-13.5, -8.0, z) * smoothstep(40.5, 45.0, x)
+	# a serra da Ponte de Arken continua a oeste, ao norte da passagem
+	var ridge := smoothstep(47.0, 42.5, x) * smoothstep(-23.0, -26.0, z)
+	h += 9.0 * gorge + 11.0 * ridge
+	# rocha não é rampa lisa: blocos e degraus irregulares onde há encosta
+	var rocky := clampf(gorge * 1.2 + ridge + crag / 4.5, 0.0, 1.0)
+	if rocky > 0.01:
+		var jag := (_vnoise(x * 0.7, z * 0.7, 31) - 0.5) * 1.6 + (_vnoise(x * 1.9, z * 1.9, 37) - 0.5) * 0.6
+		var terrace: float = floorf(h / 1.1) * 1.1
+		h = lerpf(h, lerpf(h, terrace, 0.55) + jag, rocky * smoothstep(0.5, 2.5, h))
+	return h
+
+## Normal do chão (diferenças finitas).
+static func normal(x: float, z: float) -> Vector3:
+	var e := 0.5
+	var dx := height(x + e, z) - height(x - e, z)
+	var dz := height(x, z + e) - height(x, z - e)
+	return Vector3(-dx, 2.0 * e, -dz).normalized()
+
+## Altura para a grama: -1 onde não há grama (estrada, rocha, fora do domínio).
+static func grass_height(p: Vector2) -> float:
+	if not in_domain(p.x, p.y):
+		return -1.0
+	if road_dist(p.x, p.y) < 1.6:
+		return -1.0
+	if normal(p.x, p.y).y < 0.8:
+		return -1.0
+	return height(p.x, p.y)
+
+## Superfície para os passos.
+static func surface(x: float, z: float) -> String:
+	if road_dist(x, z) < 1.6:
+		return "terra"
+	if normal(x, z).y < 0.8:
+		return "pedra"
+	return "grama"

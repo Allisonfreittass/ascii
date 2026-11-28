@@ -18,6 +18,8 @@ const Borders := preload("res://world/props/borders.gd")
 const PENHASCO := 25
 const Fish := preload("res://world/props/fish.gd")
 const Ripples := preload("res://world/props/ripples.gd")
+const TerrainGen := preload("res://world/stream/terrain_gen.gd")
+const WorldStreamer := preload("res://world/stream/world_streamer.gd")
 const RegionArea := preload("res://world/props/region_area.gd")
 const Gate := preload("res://world/props/gate.gd")
 const Hud := preload("res://ui/hud/hud.gd")
@@ -142,8 +144,22 @@ func _wade_and_current() -> void:
 					Events.subtitle.emit("AREN", "A correnteza é forte demais com a armadura.", 3.0)
 		a.water_push = cur
 
+## Trilha de terra da margem norte até a passagem a nordeste (x 40, z -16),
+## onde começa a estrada carregada em chunks.
+func _road_to_pass(w: Node3D) -> void:
+	var a := Vector2(19.0, -8.6)
+	var b := Vector2(40.5, TerrainGen.road_z(40.5))
+	var n := 16
+	for i in n:
+		var p0 := a.lerp(b, float(i) / n)
+		var p1 := a.lerp(b, float(i + 1) / n)
+		var mid := (p0 + p1) * 0.5
+		_box(w, Vector3(mid.x, 0.01, mid.y), Vector3(p0.distance_to(p1) + 0.2, 0.02, 2.4), TerrainGen.ROAD, M.MADEIRA, -atan2(p1.y - p0.y, p1.x - p0.x))
+
 ## Superfície sob um ponto, para o som dos passos (Sound.surface_at).
 func surface_at(p: Vector3) -> String:
+	if TerrainGen.in_domain(p.x, p.z):
+		return TerrainGen.surface(p.x, p.z)
 	var q := Vector2(p.x, p.z)
 	if absf(p.x) <= 2.4 and p.z >= -9.0 and p.z <= 10.9:
 		return "pedra"                                  # ponte e rampa
@@ -265,6 +281,12 @@ func _ready() -> void:
 	_mill_ruins(world)
 	_chapel(world)
 	_plateau(world)
+	# mundo contínuo: o que vem depois da margem norte é carregado em chunks
+	var streamer := Node3D.new()
+	streamer.set_script(WorldStreamer)
+	streamer.name = "Mundo_Continuo"
+	add_child(streamer)
+	_road_to_pass(world)
 	_banner_variants(world)
 	_regions(world)
 	# som (M8): o rio inteiro e a queda d'água; o mundo volta do silêncio do título
@@ -1085,7 +1107,9 @@ func _bounds(w: Node3D) -> void:
 	_ridges.append(Borders.ridge(w, Vector3(-40, 0, 37), Vector3(-40, 0, 7.4), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 31))
 	_ridges.append(Borders.ridge(w, Vector3(-40, 0, -7.4), Vector3(-40, 0, -37), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 33))
 	_ridges.append(Borders.ridge(w, Vector3(40, 0, 7.4), Vector3(40, 0, 37), Vector3(1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 35))
-	_ridges.append(Borders.ridge(w, Vector3(40, 0, -37), Vector3(40, 0, -7.4), Vector3(1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 37))
+	# nordeste: a faixa alta só até z -23; dali para o rio abre a passagem da
+	# estrada para Lúmen (o terreno contínuo segue em chunks: world/stream/)
+	_ridges.append(Borders.ridge(w, Vector3(40, 0, -37), Vector3(40, 0, -23), Vector3(1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 37))
 	Borders.cliff(w, Vector3(-40, 0, 7.4), Vector3(-40, 0, -7.4), Vector3(-1, 0, 0), rock, M.PEDRA, 3)
 	Borders.cliff(w, Vector3(40, 0, -7.4), Vector3(40, 0, 7.4), Vector3(1, 0, 0), rock, M.PEDRA, 5)
 	Borders.cliff(w, Vector3(-40, 0, -37), Vector3(40, 0, -37), Vector3(0, 0, -1), rock, M.PEDRA, 7, 7.0, 12.0)
@@ -2043,6 +2067,41 @@ func _shot_harness() -> void:
 		ok = ok and puddle_rings >= 2
 		print("POCA rastros na poça: %d" % puddle_rings)
 		print("RIO %s  entra no raso e o pé afunda (z %.1f, pé %.2f, som %s), deixa rastros (%d anéis), para no fundo, sai pela margem (z %.1f)" % ["OK    " if ok else "FALHA ", inr.z, feet, surf, rings, out.z])
+	if "--stream-test" in args:
+		# mundo contínuo: seguir a estrada para leste; os chunks aparecem à
+		# frente e somem atrás, Aren não cai, e nenhum quadro trava
+		var st: Node = find_child("Mundo_Continuo", true, false)
+		aren.revive(Vector3(30.0, 1.2, -12.0))
+		await get_tree().create_timer(0.5).timeout
+		aren.scripted = true
+		aren.scripted_run = true
+		var max_dt := 0.0
+		var min_y := 99.0
+		var max_loaded := 0
+		var t0 := Time.get_ticks_msec()
+		var last := Time.get_ticks_usec()
+		while Time.get_ticks_msec() - t0 < 40000 and aren.global_position.x < 190.0:
+			var x: float = aren.global_position.x
+			var target := Vector2(x + 4.0, TerrainGen.road_z(x + 4.0))
+			if x < 40.0:
+				target = Vector2(41.0, TerrainGen.road_z(41.0))
+			var dir := (target - Vector2(x, aren.global_position.z)).normalized()
+			aren.scripted_dir = dir
+			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			if Time.get_ticks_msec() - t0 > 1500:
+				max_dt = maxf(max_dt, (now - last) / 1000.0)
+			last = now
+			if aren.global_position.x > 42.0:
+				min_y = minf(min_y, aren.global_position.y - TerrainGen.height(aren.global_position.x, aren.global_position.z))
+			max_loaded = maxi(max_loaded, st.loaded.size())
+		aren.scripted_dir = Vector2.ZERO
+		aren.scripted_run = false
+		aren.scripted = false
+		var q: Vector3 = aren.global_position
+		var ok: bool = q.x >= 185.0 and min_y > 0.3 and st.stats.soltos >= 2 and max_loaded <= 20 and st.stats.max_ms_anexar < 12.0
+		print("CHUNKS %s  estrada até x %.0f em %.0f s; chunks montados %d, soltos %d, no máximo %d juntos; anexar %.1f ms (pior); pior quadro %.0f ms; Aren acima do chão (mín %.2f)" % [
+			"OK    " if ok else "FALHA ", q.x, (Time.get_ticks_msec() - t0) / 1000.0, st.stats.montados, st.stats.soltos, max_loaded, st.stats.max_ms_anexar, max_dt, min_y])
 	if "--river-walk-test" in args:
 		# seguir o rio pelo raso, de um lado e do outro da ponte, sem parede invisível
 		var legs := [[Vector3(-34.0, 1.2, 9.0), -6.0], [Vector3(6.5, 1.2, 9.0), 36.0]]
