@@ -78,7 +78,7 @@ func _draw() -> void:
 		var cells: PackedVector2Array = e.antigo_celulas if not e.antigo_celulas.is_empty() else e.celulas
 		_old_shape(tipo, cells)
 	# 2) o atual: primeiro as áreas (água, campo, mata), depois as linhas e os ícones
-	var order := [&"campo", &"colina", &"agua", &"mata", &"estrada", &"passagem", &"muralha", &"ponte", &"ruina", &"abrigo", &"ponto", &"povoado"]
+	var order := [&"campo", &"colina", &"agua", &"mata", &"estrada", &"passagem", &"muralha", &"ponte", &"ruina", &"abrigo", &"ponto", &"povoado", &"cemiterio", &"mina"]
 	for tipo in order:
 		for id in C.entries:
 			var e: MapEntry = C.entries[id]
@@ -193,6 +193,17 @@ func _known(e: MapEntry) -> void:
 			_camp(_center(e.celulas))
 		&"ponto":
 			_chapel(_center(e.celulas))
+		&"cemiterio":
+			var cc := _center(e.celulas)
+			for k in 6:
+				var q := cc + Vector2(-10 + (k % 3) * 10, -4 + (k / 3) * 9)
+				draw_line(q + Vector2(0, -6), q + Vector2(0, 5), INK, 1.4, true)
+				draw_line(q + Vector2(-3, -2), q + Vector2(3, -2), INK, 1.4, true)
+		&"mina":
+			var mc := _center(e.celulas)
+			draw_arc(mc, 7.0, PI, TAU, 10, INK, 1.6, true)
+			draw_rect(Rect2(mc + Vector2(-5, -6), Vector2(10, 6)), Color(INK, 0.85))
+			draw_rect(Rect2(mc + Vector2(-9, 2), Vector2(18, 5)), WATER)
 		&"povoado":
 			var ctr := _center(e.celulas)
 			for k in 6:

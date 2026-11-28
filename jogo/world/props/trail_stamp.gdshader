@@ -7,6 +7,8 @@ render_mode unshaded, blend_disabled;
 
 uniform sampler2D prev : filter_linear, repeat_disable;
 uniform vec4 rect = vec4(-40.0, 7.6, 80.0, 28.0);   // x, z, largura, profundidade
+// retângulo do quadro anterior (a janela anda com Aren; lê o rastro pela posição no mundo)
+uniform vec4 prev_rect = vec4(-40.0, 7.6, 80.0, 28.0);
 uniform vec2 actor = vec2(0.0, -1000.0);             // xz do ator
 uniform vec2 actor_vel = vec2(0.0);
 uniform float radius = 0.55;
@@ -18,7 +20,8 @@ uniform float burn_radius = 0.0;
 
 void fragment() {
 	vec2 w = rect.xy + UV * rect.zw;
-	vec4 p = texture(prev, UV);
+	vec2 puv = (w - prev_rect.xy) / prev_rect.zw;
+	vec4 p = (puv.x < 0.0 || puv.y < 0.0 || puv.x > 1.0 || puv.y > 1.0) ? vec4(0.0) : texture(prev, puv);
 	float s = p.r * recover;
 	vec2 dir = p.gb * 2.0 - 1.0;
 	vec2 d = w - actor;

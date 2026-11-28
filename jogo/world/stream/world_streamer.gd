@@ -11,6 +11,10 @@ extends Node3D
 const Gen := preload("res://world/stream/terrain_gen.gd")
 const LowPoly := preload("res://world/props/lowpoly.gd")
 const GrassField := preload("res://world/props/grass_field.gd")
+const Props := preload("res://world/stream/cinzas_props.gd")
+const CinzasMap := preload("res://world/stream/estrada_cinzas_map.gd")
+const Interactable := preload("res://world/props/interactable.gd")
+const Gate := preload("res://world/props/gate.gd")
 
 ## Carrega chunks cujo centro está a menos disto de Aren; solta além de unload.
 @export var load_radius := 58.0
@@ -31,6 +35,24 @@ var _mutex := Mutex.new()
 var view: Node            # AsciiView (gêmeos de ID)
 var stats := {"montados": 0, "soltos": 0, "max_ms_anexar": 0.0}
 var _announced := false
+var _npcs := {}            # id -> Node (personagens da estrada, na thread principal)
+
+## Mapa da região (Cartography troca de mapa ao cruzar x = 40) e nomes dos lugares.
+func _region_and_places(p: Vector2) -> void:
+	if p.x > Gen.X0 + 1.0 and Cartography.regiao != CinzasMap.REGIAO:
+		Cartography.set_region(CinzasMap)
+		if not _announced:
+			_announced = true
+			Events.place_discovered.emit("estrada", "Estrada das Cinzas")
+	elif p.x < Gen.X0 - 1.0 and Cartography.regiao == CinzasMap.REGIAO:
+		Cartography.set_region(load("res://world/greybox/ponte_arken_map.gd"))
+	if Cartography.regiao != CinzasMap.REGIAO:
+		return
+	for lm in Gen.LANDMARKS:
+		if p.distance_to(Gen.landmark_pos(lm)) < float(lm.r) + 3.0:
+			Events.place_discovered.emit(lm.id, lm.nome)
+	if p.x > Gen.LUMEN_X - 30.0:
+		Events.place_discovered.emit("lumen", "Lúmen")
 
 func _process(_delta: float) -> void:
 	var pl := get_tree().get_first_node_in_group("jogador") as Node3D
@@ -40,9 +62,7 @@ func _process(_delta: float) -> void:
 		view = get_tree().get_first_node_in_group("ascii_view")
 	var p := Vector2(pl.global_position.x, pl.global_position.z)
 	var c := Gen.chunk_of(p.x, p.y)
-	if Gen.in_domain(p.x, p.y) and p.x > 44.0 and not _announced:
-		_announced = true
-		Events.place_discovered.emit("estrada_lumen", "Estrada para Lúmen")
+	_region_and_places(p)
 	# 0) Aren apareceu dentro do domínio sem chão (início, save): monta já o chunk
 	#    sob os pés, nesta thread (um soluço só, no instante em que ele aparece)
 	if Gen.in_domain(p.x, p.y) and not loaded.has(c):
@@ -93,6 +113,7 @@ func _attach(item: Array) -> void:
 	var t0 := Time.get_ticks_usec()
 	add_child(item[1])
 	loaded[key] = item[1]
+	_spawn_npcs(item[1], key)
 	stats.montados += 1
 	stats.max_ms_anexar = maxf(stats.max_ms_anexar, (Time.get_ticks_usec() - t0) / 1000.0)
 
@@ -108,6 +129,68 @@ func _attach_key(key: Vector2i) -> void:
 	_mutex.unlock()
 	if found != null:
 		_attach(found)
+
+## Personagens dos chunks (na thread principal: aren.gd monta o modelo no _ready).
+func _spawn_npcs(root: Node3D, key: Vector2i) -> void:
+	var r := Gen.chunk_rect(key.x, key.y)
+	for lm in Gen.LANDMARKS:
+		if lm.id == "carroca" and r.has_point(Gen.landmark_pos(lm)):
+			var p := Gen.landmark_pos(lm) + Vector2(1.2, 1.6)
+			_npc(root, "Elian", Vector3(p.x, Gen.height(p.x, p.y) + 1.2, p.y), -2.4, "cap2_elian", "falar com o homem da carroça",
+				{"material": 24, "elmo": "nenhum", "cruz": false, "carta": false, "escudo_costas": false, "capa": false, "ombreiras": false,
+				"cores": {"WHITE": Color(0.42, 0.36, 0.28), "MAIL": Color(0.4, 0.37, 0.33), "PLATE": Color(0.28, 0.22, 0.16)}})
+	var gz := Gen.road_z(Gen.LUMEN_X)
+	if r.has_point(Vector2(Gen.LUMEN_X - 2.0, gz)):
+		var gate := Node3D.new()
+		gate.set_script(Gate)
+		gate.name = "PortaoLumen"
+		gate.boss_id = "portao_lumen"
+		gate.width = 4.6
+		gate.height = 4.6
+		gate.position = Vector3(Gen.LUMEN_X - 0.6, 0.0, gz)
+		gate.rotation.y = PI * 0.5
+		root.add_child(gate)
+		var guard := _npc(root, "Guarda", Vector3(Gen.LUMEN_X - 3.0, 1.2, gz + 2.6), -PI * 0.5, "cap3_guarda", "falar com a guarda",
+			{"material": 23, "elmo": "chapeu", "cruz": false, "carta": false, "escudo_costas": false, "escudo_braco": true, "capa": false,
+			"cores": {"WHITE": Color(0.3, 0.36, 0.5), "MAIL": Color(0.5, 0.5, 0.52), "PLATE": Color(0.4, 0.4, 0.44)}})
+		guard.set_meta("portao", gate)
+		if NarrativeState.get_flag("cap3.portao_aberto", false):
+			gate.call_deferred("_on_boss_resolved", "portao_lumen", "aberto")
+
+func _npc(root: Node3D, nm: String, pos: Vector3, rot: float, knot: String, prompt: String, look: Dictionary) -> CharacterBody3D:
+	var s := CharacterBody3D.new()
+	s.name = nm
+	s.set_script(load("res://actors/aren/aren.gd"))
+	s.is_player = false
+	s.combat_enabled = false
+	s.aparencia = look
+	s.position = pos
+	s.rotation.y = rot
+	s.add_to_group("ascii_halo")
+	var cs := CollisionShape3D.new()
+	cs.shape = CapsuleShape3D.new()
+	s.add_child(cs)
+	root.add_child(s)
+	var talk := Node3D.new()
+	talk.set_script(Interactable)
+	talk.name = "Falar"
+	talk.knot = knot
+	talk.prompt = prompt
+	talk.reach = 1.8
+	s.add_child(talk)
+	if view and view.has_method("_make_id_twins"):
+		view._make_id_twins(s, 6)
+	_npcs[nm] = s
+	return s
+
+## A guarda abre o portão quando a conversa termina ("Ela abre caminho.").
+func _ready() -> void:
+	Events.dialogue_ended.connect(func(k):
+		if k == "cap3_guarda" and _npcs.has("Guarda") and is_instance_valid(_npcs["Guarda"]):
+			var g: Node = _npcs["Guarda"].get_meta("portao")
+			if is_instance_valid(g):
+				g._on_boss_resolved("portao_lumen", "aberto")
+				NarrativeState.set_flag("cap3.portao_aberto", true))
 
 func _exit_tree() -> void:
 	for key in _pending:
@@ -136,6 +219,11 @@ func _build(key: Vector2i) -> void:
 	_road(root, r)
 	_collision(root, r, hs, n)
 	_scatter(root, r, rng)
+	for lm in Gen.LANDMARKS:
+		if r.has_point(Gen.landmark_pos(lm)):
+			Props.build_landmark(root, lm)
+	if r.end.x > Gen.LUMEN_X - 2.0:
+		Props.build_lumen(root, r, rng)
 	_grass(root, r, key)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(root, MID_GROUND)
@@ -176,7 +264,7 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 					kn += 1
 				else:
 					for v in [a, b, c]:
-						g.set_color(Gen.GROUND)
+						g.set_color(Gen.GROUND.lerp(Gen.ASH, Gen.ash(v.x, v.z)))
 						g.set_normal(Gen.normal(v.x, v.z))
 						g.add_vertex(v)
 					gn += 1
@@ -239,7 +327,17 @@ func _collision(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 func _scatter(root: Node3D, r: Rect2, rng: RandomNumberGenerator) -> void:
 	for i in 34:
 		var p := Vector2(rng.randf_range(r.position.x, r.end.x), rng.randf_range(r.position.y, r.end.y))
-		if Gen.road_dist(p.x, p.y) < 4.0 or Gen.normal(p.x, p.y).y < 0.85:
+		if Gen.road_dist(p.x, p.y) < 4.0 or Gen.normal(p.x, p.y).y < 0.85 or p.x > Gen.LUMEN_X - 8.0:
+			continue
+		var near_lm := false
+		for lm in Gen.LANDMARKS:
+			if p.distance_to(Gen.landmark_pos(lm)) < float(lm.r) + 2.0:
+				near_lm = true
+		if near_lm:
+			continue
+		if Gen.ash(p.x, p.y) > 0.5:
+			if rng.randf() < 0.45 and not (p.y - Gen.road_z(p.x) > 0.0 and p.y - Gen.road_z(p.x) < 11.0):
+				Props.dead_tree(root, p, rng)
 			continue
 		# entre a estrada e a câmera (ao sul) só pedras baixas: árvore ali tapa Aren
 		var south := p.y - Gen.road_z(p.x)

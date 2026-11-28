@@ -1,4 +1,8 @@
 ## Gerador do terreno contínuo (mundo em chunks, tecnico/arquitetura.md §8).
+## 2ª etapa: a estrada é a Estrada das Cinzas (roteiro, Cap. 2: campos
+## abandonados, postos destruídos, cemitérios improvisados, ruínas, minas
+## inundadas) e termina nas muralhas novas de Lúmen (Cap. 3), em x = LUMEN_X.
+## Ao norte, uma serra fecha o vale; ao sul, a garganta do rio.
 ## Funções puras e determinísticas: a mesma posição dá sempre o mesmo chão, em
 ## qualquer thread. Por enquanto cobre o que vem depois da Ponte de Arken, a
 ## leste da margem norte (x >= 40, z <= -8): a estrada para Lúmen segue entre
@@ -16,6 +20,26 @@ const Z0 := -7.0
 const GROUND := Color(0.02, 0.03, 0.03)
 const ROCK := Color(0.56, 0.51, 0.44)
 const ROAD := Color(0.36, 0.29, 0.2)
+const ASH := Color(0.13, 0.125, 0.12)
+## As muralhas de Lúmen cruzam o vale aqui; a cidade fica do outro lado.
+const LUMEN_X := 300.0
+## Fim do vale ao norte (a serra sobe a partir daqui).
+const NORTH_Z := -96.0
+
+## Lugares fixos da estrada: id, x ao longo da estrada, deslocamento para o lado
+## (negativo = norte), raio de chão plano. Os ids são os do mapa da região
+## (estrada_cinzas_map.gd) e de Events.place_discovered.
+const LANDMARKS := [
+	{"id": "posto", "nome": "Posto da Cruzada", "x": 95.0, "side": -9.0, "r": 7.0},
+	{"id": "carroca", "nome": "A carroça de Elian", "x": 132.0, "side": -4.5, "r": 5.0},
+	{"id": "cemiterio", "nome": "Cemitério da estrada", "x": 176.0, "side": -11.0, "r": 7.5},
+	{"id": "ruinas_cardo", "nome": "Ruínas de Cardo", "x": 224.0, "side": -13.0, "r": 10.0},
+	{"id": "mina", "nome": "Mina inundada", "x": 262.0, "side": -24.0, "r": 7.0},
+]
+
+static func landmark_pos(lm: Dictionary) -> Vector2:
+	var x: float = lm.x
+	return Vector2(x, road_z(x) + float(lm.side))
 
 static func chunk_rect(i: int, k: int) -> Rect2:
 	return Rect2(X0 + i * CHUNK, Z0 - (k + 1) * CHUNK, CHUNK, CHUNK)
@@ -24,7 +48,7 @@ static func chunk_of(x: float, z: float) -> Vector2i:
 	return Vector2i(floori((x - X0) / CHUNK), floori((Z0 - z) / CHUNK))
 
 static func in_domain(x: float, z: float) -> bool:
-	return x >= X0 and z <= Z0
+	return x >= X0 and z <= Z0 and x <= LUMEN_X + 72.0
 
 # ------------------------------------------------------------------ ruído
 
@@ -75,8 +99,20 @@ static func height(x: float, z: float) -> float:
 	# a serra da Ponte de Arken continua a oeste, ao norte da passagem
 	var ridge := smoothstep(47.0, 42.5, x) * smoothstep(-23.0, -26.0, z)
 	h += 9.0 * gorge + 11.0 * ridge
+	# serra ao norte fecha o vale
+	var north := smoothstep(NORTH_Z + 8.0, NORTH_Z - 6.0, z)
+	h += 16.0 * north
+	# chão plano nos lugares fixos e diante de Lúmen (a cidade é plana)
+	for lm in LANDMARKS:
+		var lp := landmark_pos(lm)
+		var fk := 1.0 - smoothstep(float(lm.r), float(lm.r) + 6.0, Vector2(x, z).distance_to(lp))
+		h = lerpf(h, minf(h, 0.4), fk)
+	var city := smoothstep(LUMEN_X - 26.0, LUMEN_X - 6.0, x) * (1.0 - north)
+	h = lerpf(h, 0.0, city)
+	# atrás da cidade, o morro onde Lúmen se apoia (fecha o vale a leste)
+	h += 18.0 * smoothstep(LUMEN_X + 46.0, LUMEN_X + 62.0, x)
 	# rocha não é rampa lisa: blocos e degraus irregulares onde há encosta
-	var rocky := clampf(gorge * 1.2 + ridge + crag / 4.5, 0.0, 1.0)
+	var rocky := clampf(gorge * 1.2 + ridge + north + crag / 4.5, 0.0, 1.0)
 	if rocky > 0.01:
 		var jag := (_vnoise(x * 0.7, z * 0.7, 31) - 0.5) * 1.6 + (_vnoise(x * 1.9, z * 1.9, 37) - 0.5) * 0.6
 		var terrace: float = floorf(h / 1.1) * 1.1
@@ -90,9 +126,15 @@ static func normal(x: float, z: float) -> Vector3:
 	var dz := height(x, z + e) - height(x, z - e)
 	return Vector3(-dx, 2.0 * e, -dz).normalized()
 
-## Altura para a grama: -1 onde não há grama (estrada, rocha, fora do domínio).
+## Mancha de cinza (0..1): os campos queimados da estrada.
+static func ash(x: float, z: float) -> float:
+	return smoothstep(0.52, 0.68, _vnoise(x * 0.045, z * 0.045, 41)) * (1.0 - smoothstep(LUMEN_X - 40.0, LUMEN_X - 20.0, x))
+
+## Altura para a grama: -1 onde não há grama (estrada, rocha, cinza, cidade).
 static func grass_height(p: Vector2) -> float:
-	if not in_domain(p.x, p.y):
+	if not in_domain(p.x, p.y) or p.x > LUMEN_X - 2.0:
+		return -1.0
+	if ash(p.x, p.y) > 0.55:
 		return -1.0
 	if road_dist(p.x, p.y) < 1.6:
 		return -1.0
@@ -102,7 +144,9 @@ static func grass_height(p: Vector2) -> float:
 
 ## Superfície para os passos.
 static func surface(x: float, z: float) -> String:
-	if road_dist(x, z) < 1.6:
+	if x > LUMEN_X - 1.0:
+		return "pedra"
+	if road_dist(x, z) < 1.6 or ash(x, z) > 0.55:
 		return "terra"
 	if normal(x, z).y < 0.8:
 		return "pedra"

@@ -148,7 +148,14 @@ O jogo acontece num mundo só, sem bordas e sem telas de load, carregado em chun
 
 Teste: `--stream-test` (anda pela estrada até x 190: chunks montados e soltos, nenhum quadro travado, Aren sempre acima do chão).
 
-**Falta (produção):** o prólogo e a Ponte de Arken ainda são cenas separadas (o corte do prólogo é um salto de 13 anos, e continua sendo corte); Lúmen ainda não existe no fim da estrada; o filtro ASCII e o pisoteio da grama precisam seguir Aren quando o mundo crescer muito (hoje o mapa de pisoteio cobre só o campo); a cartografia ainda não registra a estrada nova.
+**2ª etapa (2026-11-28): Estrada das Cinzas e muralhas de Lúmen.** A estrada é a do Cap. 2: campos com manchas de cinza e árvores mortas, e lugares fixos (`TerrainGen.LANDMARKS`) montados no chunk onde caem (`world/stream/cinzas_props.gd`): Posto da Cruzada destruído, a carroça de Elian (com Elian e a conversa `cap2_elian`), cemitério improvisado, Ruínas de Cardo e a mina inundada. Em x = 300 as muralhas novas de Lúmen cruzam o vale, do rio à serra do norte, com o portão na estrada e a guarda (`cap3_guarda`); ao fim da conversa o portão sobe (flag `cap3.portao_aberto`, lembrada quando o chunk recarrega). O vale é fechado por relevo: garganta do rio ao sul, serra ao norte, morro a leste atrás da cidade. Personagens dos chunks são criados na thread principal ao anexar o chunk.
+
+- **Mapa da região** (`world/stream/estrada_cinzas_map.gd`): ao cruzar x = 40, a `Cartography` troca para a Estrada das Cinzas (e volta ao voltar); cada região guarda o próprio conhecimento. Diferenças com o mapa antigo: Cardo era povoado, a mina era de ferro, o posto e o cemitério não existiam, a muralha de Lúmen é nova.
+- **Pisoteio em qualquer lugar:** o mapa de rastro da grama é uma janela de 64 m que acompanha Aren (`GrassField.follow_window`); os campos de grama dos chunks leem o mesmo mapa.
+
+Testes: `--cinzas-test`, `--trail-test`.
+
+**Falta (produção):** o interior de Lúmen (hoje, depois do portão, só a praça da entrada e telhados; a exploração da cidade é a próxima etapa); o prólogo e a Ponte de Arken ainda são cenas separadas (o corte do prólogo é um salto de 13 anos, e continua sendo corte); Lúmen ainda não existe no fim da estrada; o filtro ASCII e o pisoteio da grama precisam seguir Aren quando o mundo crescer muito (hoje o mapa de pisoteio cobre só o campo); a cartografia ainda não registra a estrada nova.
 
 **Nada de parede invisível, em lugar nenhum** (pedido do usuário). Água tem leito em toda parte e o que segura Aren é a correnteza (rio: raso de 2,4 m junto às margens, depois o leito desce até o joelho e a correnteza empurra de volta, cada vez mais forte para o meio; Aren comenta "A correnteza é forte demais com a armadura."), a queda d'água (lago da cachoeira) ou as ondas (mar do prólogo). A lagoa é rasa. A ilhota do moinho tem borda de entulho com colisão; o vau aparece como pedras e acalma a correnteza no corredor dele. Testes: `--river-test`, `--river-walk-test`, `--ford-test`, prólogo `--sea-test`.
 

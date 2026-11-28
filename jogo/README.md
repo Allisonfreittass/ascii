@@ -111,6 +111,8 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--river-test`: entra no raso do rio (o pé afunda), deixa rastros, a correnteza segura, sai pela margem; e rastros numa poça.
 - `--river-walk-test`: segue o rio pelo raso dos dois lados da ponte sem bater em parede invisível.
 - `--scene=prologo --sea-test`: entra no mar do prólogo, as ondas seguram, volta à praia.
+- `--cinzas-test`: Estrada das Cinzas: mapa da região, Elian na carroça, lugar entra no mapa, portão de Lúmen fechado até a conversa com a guarda.
+- `--trail-test`: o rastro na grama existe longe do campo (janela que acompanha Aren).
 - `--arrival-test`: chegada do capítulo 1 no fim sul da Estrada de Veyr, longe de Garran, que não se mexe até Aren entrar na arena.
 - `--stream-test`: mundo contínuo; segue a Estrada para Lúmen até x 190 com os chunks carregando e soltando (nenhum quadro travado, sempre com chão).
 - `--ascii=N` e `--celula=N`: força a intensidade do ASCII (0..1) e o tamanho dos caracteres (0, 1, 2) numa captura.

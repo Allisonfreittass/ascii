@@ -48,7 +48,7 @@ Cuidados: os testes que fazem Aren andar por tempo podem falhar se a máquina es
 
 1. **Teste com 5 pessoas** (`producao/teste-m8.md`); juntar os números com `tools/playtest_report.gd`.
 2. **Ajustes pelo resultado** (tabela no fim de `producao/teste-m8.md`).
-3. **Mundo contínuo em chunks** (backlog item 2; `tecnico/arquitetura.md` §8): 1ª etapa feita (Estrada para Lúmen em chunks, `--stream-test`); falta Lúmen no fim da estrada, cartografia da estrada e o filtro/pisoteio seguindo Aren.
+3. **Mundo contínuo em chunks** (backlog item 2; `tecnico/arquitetura.md` §8): 1ª e 2ª etapas feitas (Estrada das Cinzas em chunks com lugares do Cap. 2, mapa próprio, pisoteio em qualquer lugar, muralhas e portão de Lúmen); falta o interior de Lúmen (Cap. 3).
 4. **Depois da fatia** (`fatia-vertical.md` §6): exploração de Lúmen, depois Seris e o Chefe 2.
 5. Opcional: Cap. 1, Cena 2 (a carroça).
 

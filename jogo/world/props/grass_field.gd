@@ -27,6 +27,11 @@ const TRAIL_RES := 6.0
 ## aqui" (atrás de um paredão). Vazio = chão plano em 0. Com isso a grama do
 ## campo continua no alto dos platôs e dos paredões (M8).
 var height_fn: Callable
+## Janela do mapa de pisoteio que acompanha Aren (metros; 0 = fixo na área).
+## Com ela o rastro existe em qualquer lugar do mundo contínuo, e os campos de
+## grama dos chunks (que não gravam) leem o mesmo mapa global.
+@export var follow_window := 0.0
+var _trail_rect := Rect2()
 ## Quem limpa a grama em volta (Aren).
 @export var clear_target: Node3D
 @export var seed := 11
@@ -139,6 +144,16 @@ func _process(delta: float) -> void:
 		_burn_frames -= 1
 		if _burn_frames == 0:
 			_trail_mat.set_shader_parameter("burn_radius", 0.0)
+	# a janela anda com Aren (passos de 4 m quando ele se afasta 10 m do centro)
+	var prev := _trail_rect
+	if follow_window > 0.0 and clear_target:
+		var c := Vector2(clear_target.global_position.x, clear_target.global_position.z)
+		if c.distance_to(_trail_rect.get_center()) > 10.0:
+			var nc := (c / 4.0).round() * 4.0
+			_trail_rect = Rect2(nc - Vector2.ONE * follow_window * 0.5, Vector2.ONE * follow_window)
+			_trail_mat.set_shader_parameter("rect", Vector4(_trail_rect.position.x, _trail_rect.position.y, _trail_rect.size.x, _trail_rect.size.y))
+			RenderingServer.global_shader_parameter_set("ascii_trail_rect", Vector4(_trail_rect.position.x, _trail_rect.position.y, _trail_rect.size.x, _trail_rect.size.y))
+	_trail_mat.set_shader_parameter("prev_rect", Vector4(prev.position.x, prev.position.y, prev.size.x, prev.size.y))
 	if clear_target:
 		var p := clear_target.global_position
 		RenderingServer.global_shader_parameter_set("ascii_clear_center", p)
@@ -149,7 +164,7 @@ func _process(delta: float) -> void:
 ## Queima a grama num círculo (raio do clima). Devolve false se o ponto está
 ## fora do campo (o raio caiu na água, na pedra...).
 func burn(at: Vector3, radius: float) -> bool:
-	if not trample or not area.has_point(Vector2(at.x, at.z)):
+	if not trample or not (area.has_point(Vector2(at.x, at.z)) or (follow_window > 0.0 and _trail_rect.has_point(Vector2(at.x, at.z)))):
 		return false
 	for e in exclude:
 		if e.has_point(Vector2(at.x, at.z)):
@@ -162,7 +177,8 @@ func burn(at: Vector3, radius: float) -> bool:
 ## Mapa de pisoteio na GPU: uma SubViewport que lê a própria cópia do quadro
 ## anterior (copy é filha dela, então é desenhada antes), como a histerese do filtro.
 func _setup_trail() -> void:
-	var size := Vector2i((area.size * TRAIL_RES).ceil())
+	_trail_rect = area if follow_window <= 0.0 else Rect2(area.get_center() - Vector2.ONE * follow_window * 0.5, Vector2.ONE * follow_window)
+	var size := Vector2i((_trail_rect.size * TRAIL_RES).ceil())
 	_trail_vp = SubViewport.new()
 	_trail_vp.size = size
 	_trail_vp.use_hdr_2d = true  # o apagar lento precisa de precisão (8 bits travaria)
@@ -174,7 +190,8 @@ func _setup_trail() -> void:
 	rect.size = Vector2(size)
 	_trail_mat = ShaderMaterial.new()
 	_trail_mat.shader = TRAIL_SHADER
-	_trail_mat.set_shader_parameter("rect", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
+	_trail_mat.set_shader_parameter("rect", Vector4(_trail_rect.position.x, _trail_rect.position.y, _trail_rect.size.x, _trail_rect.size.y))
+	_trail_mat.set_shader_parameter("prev_rect", Vector4(_trail_rect.position.x, _trail_rect.position.y, _trail_rect.size.x, _trail_rect.size.y))
 	rect.material = _trail_mat
 	_trail_vp.add_child(rect)
 	var copy := SubViewport.new()
@@ -193,7 +210,7 @@ func _setup_trail() -> void:
 	copy.add_child(tr)
 	_trail_mat.set_shader_parameter("prev", copy.get_texture())
 	RenderingServer.global_shader_parameter_set("ascii_trail", _trail_vp.get_texture())
-	RenderingServer.global_shader_parameter_set("ascii_trail_rect", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
+	RenderingServer.global_shader_parameter_set("ascii_trail_rect", Vector4(_trail_rect.position.x, _trail_rect.position.y, _trail_rect.size.x, _trail_rect.size.y))
 
 ## Traço (4 vértices) + ponto na ponta (4 vértices). UV = (lado, altura) do traço;
 ## UV2 = canto do ponto. As posições só servem para o AABB e o passe de ID.

@@ -1076,6 +1076,7 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	# a grama segue o chão: sobe a rampa, cobre o platô e o alto das bordas
 	g.area = Rect2(-47, 7.6, 94, 28)
 	g.height_fn = ground_height
+	g.follow_window = 64.0
 	g.exclude.append(Rect2(-8.6, 8.0, 5.2, 4.6))  # abrigo
 	# juncos em volta da lagoa: lâminas longas, escuras e mais retas
 	var reeds := Node3D.new()
@@ -1826,7 +1827,10 @@ func _shot_harness() -> void:
 	for a in args:
 		if a.begins_with("--pos="):
 			var xz := a.substr(6).split(",")
-			aren.global_position = Vector3(float(xz[0]), 1.2, float(xz[1]))
+			var gy := 0.0
+			if TerrainGen.in_domain(float(xz[0]), float(xz[1])):
+				gy = TerrainGen.height(float(xz[0]), float(xz[1]))
+			aren.global_position = Vector3(float(xz[0]), 1.2 + gy, float(xz[1]))
 		if a.begins_with("--palette="):
 			# o 1º P força a paleta 0, o 2º a 1...
 			for i in int(a.substr(10)) + 1:
@@ -2151,6 +2155,61 @@ func _shot_harness() -> void:
 			ok2 = ok2 and q.x >= float(lg[1]) - 0.5 and q.z > 2.0 and q.z < 7.0
 		aren.scripted = false
 		print("RIOANDA %s  segue o rio pelo raso sem bater em nada: %s" % ["OK    " if ok2 else "FALHA ", ", ".join(res2)])
+	if "--trail-test" in args:
+		# o rastro na grama existe longe do campo (janela que segue Aren)
+		var gf := find_child("Grama", true, false)
+		aren.revive(Vector3(70.0, 6.0, TerrainGen.road_z(70.0) - 6.0))
+		await get_tree().create_timer(1.5).timeout
+		aren.scripted = true
+		aren.scripted_dir = Vector2(1, 0)
+		await get_tree().create_timer(1.5).timeout
+		aren.scripted_dir = Vector2.ZERO
+		aren.scripted = false
+		await get_tree().create_timer(0.2).timeout
+		var r: Rect2 = gf._trail_rect
+		var q := Vector2(aren.global_position.x, aren.global_position.z) - Vector2(0.6, 0.0)
+		var img: Image = gf._trail_vp.get_texture().get_image()
+		var uv := (q - r.position) / r.size
+		var px := Vector2i(uv * Vector2(img.get_size()))
+		var v := 0.0
+		for yy in range(maxi(px.y - 12, 0), mini(px.y + 13, img.get_height())):
+			for xx in range(maxi(px.x - 12, 0), mini(px.x + 13, img.get_width())):
+				v = maxf(v, img.get_pixel(xx, yy).r)
+		print("RASTRO %s  janela em %s cobre Aren (%s), pisoteio sob ele %.2f" % ["OK    " if r.has_point(q) and v > 0.2 else "FALHA ", r.position.round(), r.has_point(q), v])
+	if "--cinzas-test" in args:
+		# Estrada das Cinzas e muralhas de Lúmen (mundo contínuo, 2ª etapa)
+		var st2: Node = find_child("Mundo_Continuo", true, false)
+		var res3 := []
+		aren.revive(Vector3(129.0, TerrainGen.height(129.0, TerrainGen.road_z(129.0)) + 1.2, TerrainGen.road_z(129.0)))
+		await get_tree().create_timer(2.0).timeout
+		res3.append(["mapa troca para a estrada", Cartography.regiao == "estrada_cinzas", Cartography.regiao])
+		res3.append(["Elian na carroça, com a conversa", st2._npcs.has("Elian") and st2._npcs["Elian"].get_node("Falar").knot == "cap2_elian", ""])
+		res3.append(["lugar entra no mapa ao chegar", Cartography.level(&"carroca") == 2, str(Cartography.level(&"carroca"))])
+		# portão de Lúmen: fechado; a conversa com a guarda o abre
+		var gz := TerrainGen.road_z(TerrainGen.LUMEN_X)
+		aren.revive(Vector3(TerrainGen.LUMEN_X - 6.0, 1.2, gz))
+		await get_tree().create_timer(2.0).timeout
+		aren.scripted = true
+		aren.scripted_dir = Vector2(1, 0)
+		await get_tree().create_timer(2.5).timeout
+		var blocked: float = aren.global_position.x
+		Events.dialogue_ended.emit("cap3_guarda")
+		await get_tree().create_timer(3.0).timeout
+		await get_tree().create_timer(3.0).timeout
+		aren.scripted_dir = Vector2.ZERO
+		aren.scripted = false
+		var inside: float = aren.global_position.x
+		res3.append(["portão fechado antes da guarda, aberto depois", blocked < TerrainGen.LUMEN_X - 0.5 and inside > TerrainGen.LUMEN_X + 3.0 and aren.global_position.y > 0.5,
+			"parou em x %.1f, entrou até x %.1f" % [blocked, inside]])
+		# voltar à ponte troca o mapa de volta
+		aren.revive(Vector3(20.0, 1.2, -12.0))
+		await get_tree().create_timer(1.0).timeout
+		res3.append(["mapa volta à Ponte de Arken", Cartography.regiao == "ponte_arken", ""])
+		var ok3 := 0
+		for r3 in res3:
+			print("CINZAS %s  %s  %s" % ["OK    " if r3[1] else "FALHA ", r3[0], r3[2]])
+			ok3 += 1 if r3[1] else 0
+		print("CINZAS resultado: %d ok, %d falhas" % [ok3, res3.size() - ok3])
 	if "--arrival-test" in args:
 		# chegada do capítulo 1 (backlog 17): nasce longe da ponte e Garran não
 		# sai do lugar enquanto Aren não entra na arena
