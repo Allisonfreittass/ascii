@@ -16,6 +16,8 @@ const LumenCity := preload("res://world/stream/lumen_city.gd")
 const LumenMap := preload("res://world/stream/lumen_map.gd")
 const PortoVelho := preload("res://world/stream/porto_velho.gd")
 const PortoMap := preload("res://world/stream/porto_velho_map.gd")
+const Halven := preload("res://world/stream/halven.gd")
+const HalvenMap := preload("res://world/stream/halven_map.gd")
 const WATER_SHADER := preload("res://world/props/water.gdshader")
 const CinzasMap := preload("res://world/stream/estrada_cinzas_map.gd")
 const Interactable := preload("res://world/props/interactable.gd")
@@ -49,6 +51,8 @@ func _region_and_places(p: Vector2) -> void:
 	var want := ""
 	if p.x < Gen.X0 - 1.0:
 		want = "ponte_arken"
+	elif Gen.HALVEN.grow(10.0).has_point(p):
+		want = HalvenMap.REGIAO
 	elif p.x > 357.0:
 		want = PortoMap.REGIAO
 	elif p.x > Gen.LUMEN_X + 1.0 and p.x < 355.0:
@@ -67,9 +71,16 @@ func _region_and_places(p: Vector2) -> void:
 			LumenMap.REGIAO:
 				Cartography.set_region(LumenMap)
 				Events.place_discovered.emit("cidade", "Lúmen")
+			HalvenMap.REGIAO:
+				Cartography.set_region(HalvenMap)
 			PortoMap.REGIAO:
 				Cartography.set_region(PortoMap)
 				Events.place_discovered.emit("trilha_rio", "Porto Velho")
+	if Cartography.regiao == HalvenMap.REGIAO:
+		for pl in Halven.places():
+			if p.distance_to(pl.p) < 6.0:
+				Events.place_discovered.emit(pl.id, pl.nome)
+		return
 	if Cartography.regiao == PortoMap.REGIAO:
 		for pl in PortoVelho.places():
 			if p.distance_to(pl.p) < 8.0:
@@ -95,6 +106,11 @@ func _region_and_places(p: Vector2) -> void:
 		Events.place_discovered.emit("lumen", "Lúmen")
 
 func _process(_delta: float) -> void:
+	var tt := Time.get_ticks_msec() / 1000.0
+	for b in get_tree().get_nodes_in_group("boia"):
+		var ph: float = b.get_meta("boia", 0.0)
+		(b as Node3D).position.y = -0.58 + sin(tt * 0.9 + ph) * 0.03
+		(b as Node3D).rotation.z = sin(tt * 0.6 + ph) * 0.08
 	var pl := get_tree().get_first_node_in_group("jogador") as Node3D
 	if pl == null:
 		return
@@ -179,7 +195,7 @@ func _spawn_npcs(root: Node3D, key: Vector2i) -> void:
 			_npc(root, "Elian", Vector3(p.x, Gen.height(p.x, p.y) + 1.2, p.y), -2.4, "cap2_elian", "falar com o homem da carroça",
 				{"material": 24, "elmo": "nenhum", "cruz": false, "carta": false, "escudo_costas": false, "capa": false, "ombreiras": false,
 				"cores": {"WHITE": Color(0.42, 0.36, 0.28), "MAIL": Color(0.4, 0.37, 0.33), "PLATE": Color(0.28, 0.22, 0.16)}})
-	for n in LumenCity.npcs() + PortoVelho.npcs():
+	for n in LumenCity.npcs() + PortoVelho.npcs() + Halven.npcs():
 		if n.nome == "Seris" and str(NarrativeState.get_flag("cap4.seris", "")) != "":
 			continue   # depois do confronto, Seris não volta para a barricada
 		if r.has_point(n.p):
@@ -247,6 +263,10 @@ func _ready() -> void:
 	seris_fight.set_script(load("res://actors/bosses/seris/fight.gd"))
 	seris_fight.name = "LutaSeris"
 	add_child(seris_fight)
+	var edran_fight := Node3D.new()
+	edran_fight.set_script(load("res://actors/bosses/edran/fight.gd"))
+	edran_fight.name = "LutaEdran"
+	add_child(edran_fight)
 	Events.dialogue_ended.connect(func(k):
 		if k == "cap3_guarda" and _npcs.has("Guarda") and is_instance_valid(_npcs["Guarda"]):
 			var g: Node = _npcs["Guarda"].get_meta("portao")
@@ -290,6 +310,7 @@ func _build(key: Vector2i) -> void:
 		_river_water(root, r)
 	if r.end.x > Gen.PORTO_X0 - 4.0:
 		PortoVelho.build(root, r)
+		Halven.build(root, r)
 	_grass(root, r, key)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(root, MID_GROUND)
@@ -343,6 +364,9 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 		m.surface_set_material(0, LowPoly.material())
 		mi.mesh = m
 		mi.set_meta("ascii_material", MID_GROUND)
+		# o chão fica fora do reflexo: onde ele está abaixo da água (nave de
+		# Halven, porto), a câmera do reflexo olha de baixo e ele taparia tudo
+		mi.layers = 1 << (AsciiView.LAYER_SEM_REFLEXO - 1)
 		root.add_child(mi)
 	if kn > 0:
 		var mk := MeshInstance3D.new()

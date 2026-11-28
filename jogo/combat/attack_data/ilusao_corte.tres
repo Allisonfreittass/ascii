@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"ilusao_corte"
+antecipacao = 0.55
+ativa = 0.14
+recuperacao = 0.5
+dano = 0
+dano_equilibrio = 0
+custo_estamina = 0
+aviso = true
+alcance = 0.0
+tamanho = Vector3(0.01, 0.01, 0.01)
+avanco = 0.3
+empurrao = 0.0
+quebra_defesa = false
+punicao_se_errar = 0.0
+pose = &"corte"

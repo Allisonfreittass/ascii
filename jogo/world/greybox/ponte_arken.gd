@@ -136,7 +136,9 @@ func _wade_and_current() -> void:
 		var ford_open: bool = _ford != null and _ford.is_open()
 		var in_ford := ford_open and absf(feet.x - FORD_X) < 1.0 and feet.z > 2.3 and feet.z < 7.0 - RIVER_SHALLOW
 		var on_islet := MILL_ISLET.has_point(q) and feet.y > -0.45
-		if TerrainGen.in_domain(feet.x, feet.z) and feet.x > TerrainGen.LUMEN_X and feet.y < WATER_Y + 0.05:
+		if TerrainGen.HALVEN.has_point(q) and feet.y < WATER_Y + 0.05:
+			a.wade = clampf((WATER_Y - feet.y) / 0.55, 0.0, 1.0)   # nave alagada: água parada
+		elif TerrainGen.in_domain(feet.x, feet.z) and feet.x > TerrainGen.LUMEN_X and feet.y < WATER_Y + 0.05:
 			# porto de Lúmen, Porto Velho e a passagem alagada: a água empurra
 			# de volta (para o cais; na passagem, para trás da barricada)
 			a.wade = clampf((WATER_Y - feet.y) / 0.55, 0.0, 1.0)
@@ -2269,6 +2271,50 @@ func _shot_harness() -> void:
 			await get_tree().process_frame
 		var second := (Time.get_ticks_msec() - t0) / 1000.0
 		print("RETRY %s  primeira entrada %.1f s de conversa; depois de cair, %.1f s até lutar" % ["OK    " if first > 10.0 and second < 3.0 else "FALHA ", first, second])
+	if "--edran-test" in args:
+		# Chefe 3: a conversa leva à luta; a formação traz um soldado real e uma
+		# ilusão que só existe no reflexo; Edran caído abre a finalização
+		var ef: Node = find_child("LutaEdran", true, false)
+		var res7 := []
+		aren.rig.combatant.invulneravel = true
+		aren.revive(Vector3(450.0, 1.2, -66.0))
+		await get_tree().create_timer(2.0).timeout
+		res7.append(["mapa troca para Halven", Cartography.regiao == "halven", Cartography.regiao])
+		res7.append(["a nave é alagada (o pé afunda)", aren.global_position.y - 0.88 < -0.55, "pé %.2f" % (aren.global_position.y - 0.88)])
+		Events.story_event.emit("cena", "luta_edran")
+		await get_tree().create_timer(1.0).timeout
+		res7.append(["a luta começa", ef.state == "luta" and is_instance_valid(ef.edran), ef.state])
+		aren.revive(Vector3(450.0, 1.2, -73.0))
+		ef.edran.global_position = Vector3(450.0, 0.4, -77.5)
+		await get_tree().create_timer(0.4).timeout
+		ef.formation()
+		await get_tree().create_timer(1.2).timeout
+		var real_n: Node = null
+		var ill_n: Node = null
+		for n in ef._spawned:
+			if is_instance_valid(n) and n != ef.edran:
+				if n.has_meta("ilusao"):
+					ill_n = n
+				else:
+					real_n = n
+		var ill_layers_ok := ill_n != null
+		if ill_n:
+			for g in ill_n.find_children("*", "GeometryInstance3D", true, false):
+				if (g as GeometryInstance3D).layers != 1 << (AsciiView.LAYER_SO_REFLEXO - 1):
+					ill_layers_ok = false
+		res7.append(["formação: um real (corpo) e uma ilusão (só reflexo, sem corpo)", real_n != null and real_n.collision_layer != 0 and ill_layers_ok and ill_n.collision_layer == 0,
+			"real %s, ilusão %s" % [real_n != null, ill_layers_ok]])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_formacao.png"))
+		ef.skip_scene = true
+		ef.edran.rig.combatant.vida = 1.0
+		ef.edran.rig.combatant.take_hit(load("res://combat/attack_data/aren_pesado.tres"), aren)
+		await get_tree().create_timer(0.8).timeout
+		res7.append(["Edran cai e a luta se resolve", ef.state == "fim" and str(NarrativeState.get_flag("cap5.luta", "")) == "derrotado", ef.state])
+		var ok7 := 0
+		for r7 in res7:
+			print("EDRAN %s  %s  %s" % ["OK    " if r7[1] else "FALHA ", r7[0], r7[2]])
+			ok7 += 1 if r7[1] else 0
+		print("EDRAN resultado: %d ok, %d falhas" % [ok7, res7.size() - ok7])
 	if "--seris-test" in args:
 		# Chefe 2: começa ao entrar no cais depois da barricada; interrompe o
 		# golpe pesado com uma carga; e cada uma das quatro resoluções

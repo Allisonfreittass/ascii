@@ -115,6 +115,15 @@ func _draw() -> void:
 			for k in 3:
 				_poly([Vector2(0.14, 0.24 + k * 0.2), Vector2(0.86, 0.2 + k * 0.2), Vector2(0.86, 0.32 + k * 0.2), Vector2(0.14, 0.36 + k * 0.2)], CLOTH.lightened(k * 0.08))
 				_line(Vector2(0.22, 0.3 + k * 0.2), Vector2(0.78, 0.27 + k * 0.2), PARCH, 0.8)
+		"insignia_edran":
+			_circle(0.5, 0.5, 0.32, STEEL_D)
+			_rect(0.45, 0.24, 0.1, 0.52, RED)
+			_rect(0.3, 0.4, 0.4, 0.1, RED)
+		"copia_mapa_mara":
+			_poly([Vector2(0.12, 0.2), Vector2(0.88, 0.2), Vector2(0.88, 0.8), Vector2(0.12, 0.8)], PARCH)
+			for k in 3:
+				_line(Vector2(0.2, 0.35 + k * 0.15), Vector2(0.6, 0.3 + k * 0.15), Color(0.3, 0.45, 0.6), 1.2)
+			draw_arc(_p(0.72, 0.62), minf(size.x, size.y) * 0.07, 0, TAU, 14, RED, maxf(_side() / 36.0, 1.0))
 		# ---- equipamento
 		"eq:Arma":
 			_poly([Vector2(0.48, 0.08), Vector2(0.52, 0.08), Vector2(0.54, 0.62), Vector2(0.5, 0.7), Vector2(0.46, 0.62)], STEEL)

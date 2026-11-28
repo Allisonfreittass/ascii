@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"edran_formacao"
+antecipacao = 0.75
+ativa = 0.18
+recuperacao = 0.7
+dano = 22
+dano_equilibrio = 30
+custo_estamina = 0
+aviso = true
+alcance = 1.6
+tamanho = Vector3(1.6, 1.4, 1.5)
+avanco = 0.4
+empurrao = 5.0
+quebra_defesa = false
+punicao_se_errar = 0.0
+pose = &"corte_largo"

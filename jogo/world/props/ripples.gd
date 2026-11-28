@@ -80,8 +80,8 @@ func _process(delta: float) -> void:
 		return
 	for actor in get_tree().get_nodes_in_group("jogador") + get_tree().get_nodes_in_group("inimigo"):
 		var body := actor as CharacterBody3D
-		if body == null:
-			continue
+		if body == null or body.has_meta("ilusao"):
+			continue   # a ilusão não tem corpo: não mexe a água
 		var scale_y: float = body.get("model_scale") if body.get("model_scale") != null else 1.0
 		var feet := body.global_position - Vector3(0, 0.88 * scale_y, 0)
 		var info: Array = sc.water_surface(feet)

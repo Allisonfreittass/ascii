@@ -29,6 +29,10 @@ const PORTO_X1 := 490.0
 ## A barricada fecha a passagem costeira; depois dela, a passagem alagada.
 const BARRICADE_X := 486.0
 const PORTO_ROAD_Z := -15.0
+## Catedral de Halven (Cap. 5): nave ao norte de Porto Velho, numa baixada
+## alagada (o chão fica abaixo da água; anda-se com água na canela).
+const HALVEN := Rect2(441.0, -86.0, 18.0, 32.0)
+const HALVEN_FLOOR := -1.0
 ## Fim do vale ao norte (a serra sobe a partir daqui).
 const NORTH_Z := -96.0
 
@@ -130,6 +134,9 @@ static func height(x: float, z: float) -> float:
 	# Porto Velho: chão plano do cais até os armazéns
 	var porto := smoothstep(PORTO_X0 - 10.0, PORTO_X0, x) * (1.0 - north)
 	h = lerpf(h, 0.0, porto * (1.0 - smoothstep(PORTO_X1 + 8.0, PORTO_X1 + 16.0, x)))
+	# a baixada da catedral de Halven (alagada)
+	var hk := 1.0 - smoothstep(0.0, 3.0, _rect_dist(HALVEN, Vector2(x, z)))
+	h = lerpf(h, HALVEN_FLOOR, hk)
 	# depois da barricada, a passagem costeira alagada (z > -22) e a falésia
 	var flood := smoothstep(BARRICADE_X + 3.0, BARRICADE_X + 7.0, x) * smoothstep(-24.0, -21.0, z)
 	h = lerpf(h, -1.5, flood)
@@ -142,6 +149,10 @@ static func height(x: float, z: float) -> float:
 		var terrace: float = floorf(h / 1.1) * 1.1
 		h = lerpf(h, lerpf(h, terrace, 0.55) + jag, rocky * smoothstep(0.5, 2.5, h))
 	return h
+
+static func _rect_dist(r: Rect2, p: Vector2) -> float:
+	var q := Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.y, r.position.y, r.end.y))
+	return q.distance_to(p)
 
 ## Normal do chão (diferenças finitas).
 static func normal(x: float, z: float) -> Vector3:

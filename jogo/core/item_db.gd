@@ -9,6 +9,20 @@ extends RefCounted
 enum Tipo { HISTORIA, MELHORIA, SUPRIMENTO }
 
 const ITEMS := {
+	"insignia_edran": {
+		"glifo": "+",
+		"nome": "Insígnia do capelão",
+		"tipo": Tipo.HISTORIA,
+		"descricao": "A cruz da cruzada, gasta de tanto ser tocada. Edran não a pediu de volta.",
+		"icone": [" _+_ ", "( + )", " '-' "],
+	},
+	"copia_mapa_mara": {
+		"glifo": "~",
+		"nome": "Cópia do mapa de Mara",
+		"tipo": Tipo.HISTORIA,
+		"descricao": "A costa de Salmar, copiada no verso do mapa antigo. As setas das correntes viram no meio, como ela fazia.",
+		"icone": [" ______ ", "|~ ~ o |", "|  ~ ~ |", " '----' "],
+	},
 	"carta_mara": {
 		"glifo": "&",
 		"nome": "A última carta de Mara",

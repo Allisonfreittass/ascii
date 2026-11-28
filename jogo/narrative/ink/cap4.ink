@@ -123,7 +123,7 @@ A passagem costeira está meio debaixo d'água. A maré não deixa passar com ca
 Tem uma rota por dentro das estruturas militares. Os túneis do armazém velho. # fala:TOVAN
 Ele estende uma pasta de couro, úmida nas bordas.
 Achamos isso lá dentro. É do capelão. Edran. # fala:TOVAN
-Os papéis falam de uma catedral nas ruínas, rio acima, e de um homem que não foi embora quando todos foram.
+Os papéis falam de uma catedral ao norte dos armazéns, onde o chão afunda e a água entrou, e de um homem que não foi embora quando todos foram.
 Ele ainda vive lá. Dizem. # fala:TOVAN
 ~ cap4_edran = true
 ~ map_add("tuneis", 1, "npc:tovan")

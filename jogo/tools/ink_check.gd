@@ -224,6 +224,33 @@ func _init() -> void:
 		check("memorial %d grava %s" % [pick, mem[pick]], m4.get_variable("cap4_memorial") == mem[pick])
 		m4.start("cap4_memorial")
 		check("memorial %d tem volta curta" % pick, run(m4, []).lines.size() == 1)
+	# ---- Cap. 5: Edran, finalização (insígnia), mapas de Mara
+	var files5 := files4 + ["res://narrative/ink/cap5.ink"]
+	var ed := ["exercito", "admitiu", "acusou"]
+	for pick in 3:
+		var e5 := InkStory.new()
+		e5.load_files(files5)
+		check("cap5 sem erros de leitura", e5.errors().is_empty(), str(e5.errors()))
+		e5.start("cap5_edran")
+		var re := run(e5, [pick])
+		check("Edran %d grava %s e começa a luta" % [pick, ed[pick]], e5.get_variable("cap5_edran") == ed[pick] and re.tags.has("cena:luta_edran"))
+		e5.start("cap5_edran")
+		check("Edran %d tem volta curta" % pick, run(e5, []).lines.size() == 1)
+	var ins := ["guardou", "destruiu", "altar"]
+	for pick in 3:
+		var f5 := InkStory.new()
+		f5.load_files(files5)
+		f5.start("cap5_fim")
+		var rf := run(f5, [pick])
+		check("insígnia %d: %s" % [pick, ins[pick]], f5.get_variable("cap5_insignia") == ins[pick] and rf.lines.has("Porque ainda estou vivo."))
+		check("insígnia %d: item só se guardou" % pick, rf.tags.has("item:insignia_edran") == (pick == 0))
+	var m5 := InkStory.new()
+	m5.load_files(files5)
+	m5.start("cap5_mapas")
+	var rmm := run(m5, [])
+	check("mapas de Mara: Salmar, a cópia e a frase", m5.get_variable("cap5_mapas") == true and rmm.tags.has("item:copia_mapa_mara") and rmm.lines.has("Você continuou desenhando."))
+	m5.start("cap5_mapas")
+	check("mapas de Mara: volta curta", run(m5, []).lines.size() == 1)
 	# ---- Cap. 6, Cena 5: as duas vidas de Mara e a insistência
 	for vida in ["sozinha", "com_alguem"]:
 		for first in 3:

@@ -113,6 +113,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--scene=prologo --sea-test`: entra no mar do prólogo, as ondas seguram, volta à praia.
 - `--cutscene-test`: a chegada do Cap. 1 em planos (plano aberto do campo de batalha, câmera descendo até Aren) e a entrada de Garran (câmera baixa, revelando de baixo para cima); grava `_chegada1.png`, `_chegada2.png`, `_garran.png`.
 - `--garran-retry-test`: a conversa de entrada de Garran só na primeira vez; depois de cair, uma linha ("De novo.") e a luta.
+- `--edran-test`: Chefe 3: mapa de Halven, nave alagada, a luta começa pela conversa, "Formação!" com um soldado real e uma ilusão só no reflexo (`_formacao.png`), Edran cai e a luta se resolve.
 - `--seris-test`: Chefe 2: começa no cais, faixa de Seris, golpe pesado vira carga caindo e as quatro resoluções (proteger, correntes, recuar, derrotar).
 - `--porto-test`: Porto Velho: atravessa o morro pela trilha do rio, troca de mapa, a cena da barricada começa sozinha, Seris e Tovan, a barricada no mapa.
 - `--lumen-test`: interior de Lúmen: mapa da cidade, os quatro personagens das cenas com as conversas, andar pela rua até o arquivo, lugares no mapa.
