@@ -38,6 +38,14 @@ const HALVEN_FLOOR := -1.0
 const PASS_X := 468.0
 const FAROL := Vector2(500.0, -158.0)
 const SEA_Z := -166.0
+## A costa continua a oeste da vila até aqui (Cap. 7: a estrada antiga); além
+## disso, a serra desce até o mar.
+const COAST_X0 := 372.0
+## Cap. 7: a estrada antiga da costa (parecida com a do prólogo), da vila para
+## oeste, e o trecho onde a figura aparece.
+const OLD_ROAD_X0 := 378.0
+const OLD_ROAD_X1 := 436.0
+const ANTIGA := Vector2(392.0, -142.0)
 ## Fim do vale ao norte (a serra sobe a partir daqui).
 const NORTH_Z := -96.0
 
@@ -100,6 +108,16 @@ static func road_z(x: float) -> float:
 static func road_dist(x: float, z: float) -> float:
 	return absf(z - road_z(x))
 
+## A estrada antiga da costa (Cap. 7): z em função de x.
+static func old_road_z(x: float) -> float:
+	return -141.0 + sin(x * 0.09) * 2.0 - smoothstep(420.0, 436.0, x) * 2.0
+
+## Distância até a estrada antiga (INF fora do trecho dela).
+static func old_road_dist(x: float, z: float) -> float:
+	if x < OLD_ROAD_X0 - 1.0 or x > OLD_ROAD_X1 + 1.0:
+		return INF
+	return absf(z - old_road_z(x))
+
 ## Altura do chão em (x, z).
 static func height(x: float, z: float) -> float:
 	var d := road_dist(x, z)
@@ -121,7 +139,7 @@ static func height(x: float, z: float) -> float:
 	var north := smoothstep(NORTH_Z + 8.0, NORTH_Z - 6.0, z)
 	# sobre Porto Velho e Halven, a serra é só uma faixa (depois dela, Salmar),
 	# com uma passagem logo ao norte de Halven
-	var salmar_span := smoothstep(400.0, 412.0, x) * (1.0 - smoothstep(520.0, 530.0, x))
+	var salmar_span := smoothstep(COAST_X0, COAST_X0 + 12.0, x) * (1.0 - smoothstep(520.0, 530.0, x))
 	var band := 1.0 - smoothstep(-106.0, -114.0, z)
 	var gap := 1.0 - smoothstep(6.0, 9.0, absf(x - PASS_X))
 	north *= lerpf(1.0, band * (1.0 - gap), salmar_span)
@@ -159,6 +177,9 @@ static func height(x: float, z: float) -> float:
 		var meadow := 0.3 + _fbm(x * 0.06, z * 0.06, 51) * 1.2
 		var head := (1.0 - smoothstep(9.0, 20.0, Vector2(x, z).distance_to(FAROL))) * 4.0
 		var sea := smoothstep(SEA_Z + 3.0, SEA_Z - 3.0, z)
+		# a estrada antiga corre plana pelo campo
+		var on_old := 1.0 - smoothstep(2.0, 6.0, old_road_dist(x, z))
+		meadow = lerpf(meadow, 0.45, on_old * 0.8)
 		h = lerpf(h, lerpf(meadow + head, -1.8, sea), coast)
 	# rocha não é rampa lisa: blocos e degraus irregulares onde há encosta
 	var rocky := clampf(gorge * 1.2 + ridge + north + crag / 4.5, 0.0, 1.0)
@@ -187,8 +208,10 @@ static func ash(x: float, z: float) -> float:
 static func grass_height(p: Vector2) -> float:
 	if not in_domain(p.x, p.y) or (p.x > LUMEN_X - 2.0 and p.x < 356.0) or (p.x > PORTO_X0 - 8.0 and p.y > -110.0):
 		return -1.0
-	if p.y < SEA_Z + 4.0 and p.x > 400.0:
+	if p.y < SEA_Z + 4.0 and p.x > COAST_X0:
 		return -1.0   # praia
+	if old_road_dist(p.x, p.y) < 1.5:
+		return -1.0
 	if ash(p.x, p.y) > 0.55:
 		return -1.0
 	if road_dist(p.x, p.y) < 1.6:
@@ -199,10 +222,10 @@ static func grass_height(p: Vector2) -> float:
 
 ## Superfície para os passos.
 static func surface(x: float, z: float) -> String:
-	if x > 400.0 and z < SEA_Z + 4.0:
+	if x > COAST_X0 and z < SEA_Z + 4.0:
 		return "terra"   # areia
-	if x > 400.0 and z < -110.0:
-		return "grama" if road_dist(x, z) > 1.6 else "terra"
+	if x > COAST_X0 and z < -110.0:
+		return "grama" if road_dist(x, z) > 1.6 and old_road_dist(x, z) > 1.4 else "terra"
 	if x > LUMEN_X - 1.0:
 		return "pedra"
 	if road_dist(x, z) < 1.6 or ash(x, z) > 0.55:

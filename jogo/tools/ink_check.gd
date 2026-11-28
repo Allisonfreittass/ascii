@@ -252,7 +252,7 @@ func _init() -> void:
 	m5.start("cap5_mapas")
 	check("mapas de Mara: volta curta", run(m5, []).lines.size() == 1)
 	# ---- Cap. 6 (Salmar): farol, roteador da casa, carta com ecos, o que Aren fez, noite
-	var files6 := files5 + ["res://narrative/ink/cap6.ink", "res://narrative/ink/cap6_salmar.ink"]
+	var files6 := files5 + ["res://narrative/ink/cap6.ink", "res://narrative/ink/cap6_salmar.ink", "res://narrative/ink/cap7.ink"]
 	var far := ["guerra", "vencer", "escolhi", "verdade"]
 	for pick in 4:
 		var f6 := InkStory.new()
@@ -291,6 +291,46 @@ func _init() -> void:
 	n6.start("cap6_noite")
 	var rn6 := run(n6, [0])
 	check("noite: os dois mapas e o fim do capítulo", n6.get_variable("cap6_noite") == true and rn6.tags.has("cena:noite_mapas"))
+	# ---- Cap. 7: introdução pelo roteador de Mara, a estrada, a figura, a insígnia
+	for pick in 3:
+		var i7 := InkStory.new()
+		i7.load_files(files6)
+		for v in ["cap6_vida", "cap6_carta", "cap6_aren", "cap6_noite"]:
+			i7.variables[v] = true
+		i7.variables["cap6_passado"] = "x"
+		i7.start("cap6_mara")
+		var ri7 := run(i7, [pick])
+		check("cap7: depois da noite, Mara pergunta (opção %d)" % pick, i7.get_variable("cap7_inicio") == true and ri7.lines.has("O que vai fazer agora?") and ri7.lines.has("Caminhos são mais fáceis."))
+		i7.start("cap6_mara")
+		check("cap7: depois, Mara aponta a estrada", run(i7, []).lines.size() == 1)
+	var p7 := InkStory.new()
+	p7.load_files(files6)
+	p7.start("cap7_placa")
+	var rp7 := run(p7, [])
+	check("cap7: a placa leva aos passos", p7.get_variable("cap7_placa") == true and rp7.tags.has("cena:passos"))
+	p7.start("cap7_placa")
+	check("cap7: a placa, de novo, é curta", run(p7, []).lines.size() == 1)
+	for pick in 2:
+		var t7 := InkStory.new()
+		t7.load_files(files6)
+		t7.start("cap7_arvore")
+		run(t7, [pick])
+		check("cap7: a árvore grava %d" % pick, t7.get_variable("cap7_arvore") == ["riscou", "deixou"][pick])
+	p7.start("cap7_figura")
+	var rf7 := run(p7, [])
+	check("cap7: entrada da figura termina em 'Então termine.' e na luta", p7.get_variable("cap7_visto") == true and rf7.lines.has("Você sempre diz isso.") and rf7.tags.has("cena:luta_figura"))
+	p7.start("cap7_figura")
+	var rf7b := run(p7, [])
+	check("cap7: depois de cair, a entrada é curta", rf7b.lines.size() == 2 and rf7b.tags.has("cena:luta_figura"))
+	var ins_c7 := ["guardou", "deixou", "enterrou"]
+	for pick in 3:
+		var e7 := InkStory.new()
+		e7.load_files(files6)
+		e7.variables["cap7_parado"] = "esperou" if pick == 0 else "atacou"
+		e7.start("cap7_fim")
+		var re7 := run(e7, [pick])
+		check("cap7: insígnia %s, volta ao farol" % ins_c7[pick], e7.get_variable("cap7_insignia") == ins_c7[pick] and e7.get_variable("cap7_fim") == true and re7.tags.has("cena:volta_farol") and re7.tags.has("item:insignia_aren") == (pick == 0))
+		check("cap7: eco de ter esperado (%s)" % ins_c7[pick], re7.lines.has("Desta vez ela não levanta.") == (pick == 0))
 	# ---- Cap. 6, Cena 5: as duas vidas de Mara e a insistência
 	for vida in ["sozinha", "com_alguem"]:
 		for first in 3:

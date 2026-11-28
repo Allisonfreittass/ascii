@@ -113,6 +113,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--scene=prologo --sea-test`: entra no mar do prólogo, as ondas seguram, volta à praia.
 - `--cutscene-test`: a chegada do Cap. 1 em planos (plano aberto do campo de batalha, câmera descendo até Aren) e a entrada de Garran (câmera baixa, revelando de baixo para cima); grava `_chegada1.png`, `_chegada2.png`, `_garran.png`.
 - `--garran-retry-test`: a conversa de entrada de Garran só na primeira vez; depois de cair, uma linha ("De novo.") e a luta.
+- `--figura-test`: Cap. 7: introdução com Mara, a estrada antiga (no mapa antigo), a placa e os passos, a figura sem reflexo e com sombra (`_figura.png`), a conversa abre a luta, telemetria vira estilo, agressivo encadeia, recuo esquiva e contra-ataca, paciente pune (`_luta.png`), a parada na metade, cair e levantar ali perto com a entrada curta, a faixa do chefe e a insígnia com a volta ao farol.
 - `--salmar-test`: Cap. 6: atravessa a serra até Salmar, sobe a escada do farol degrau por degrau, subida silenciosa, Mara fala no topo, o farol entra no reflexo, as cenas da casa em ordem e a noite com os dois mapas (`_noite.png`).
 - `--edran-test`: Chefe 3: mapa de Halven, nave alagada, a luta começa pela conversa, "Formação!" com um soldado real e uma ilusão só no reflexo (`_formacao.png`), Edran cai e a luta se resolve.
 - `--seris-test`: Chefe 2: começa no cais, faixa de Seris, golpe pesado vira carga caindo e as quatro resoluções (proteger, correntes, recuar, derrotar).

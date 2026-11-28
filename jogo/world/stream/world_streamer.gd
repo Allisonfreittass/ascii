@@ -20,6 +20,7 @@ const Halven := preload("res://world/stream/halven.gd")
 const HalvenMap := preload("res://world/stream/halven_map.gd")
 const Salmar := preload("res://world/stream/salmar.gd")
 const SalmarMap := preload("res://world/stream/salmar_map.gd")
+const EstradaAntiga := preload("res://world/stream/estrada_antiga.gd")
 const CutsceneScript := preload("res://world/cinematics/cutscene.gd")
 const WATER_SHADER := preload("res://world/props/water.gdshader")
 const CinzasMap := preload("res://world/stream/estrada_cinzas_map.gd")
@@ -55,7 +56,7 @@ func _region_and_places(p: Vector2) -> void:
 	var want := ""
 	if p.x < Gen.X0 - 1.0:
 		want = "ponte_arken"
-	elif p.x > 400.0 and p.y < -108.0:
+	elif p.x > Gen.COAST_X0 and p.y < -108.0:
 		want = SalmarMap.REGIAO
 	elif Gen.HALVEN.grow(10.0).has_point(p):
 		want = HalvenMap.REGIAO
@@ -85,7 +86,7 @@ func _region_and_places(p: Vector2) -> void:
 				Cartography.set_region(PortoMap)
 				Events.place_discovered.emit("trilha_rio", "Porto Velho")
 	if Cartography.regiao == SalmarMap.REGIAO:
-		for pl in Salmar.places():
+		for pl in Salmar.places() + EstradaAntiga.places():
 			if p.distance_to(pl.p) < 7.0:
 				Events.place_discovered.emit(pl.id, pl.nome)
 		# a subida do farol é silenciosa: a música some e as faixas de cinema
@@ -298,6 +299,10 @@ func _ready() -> void:
 	edran_fight.set_script(load("res://actors/bosses/edran/fight.gd"))
 	edran_fight.name = "LutaEdran"
 	add_child(edran_fight)
+	var figura_fight := Node3D.new()
+	figura_fight.set_script(load("res://actors/bosses/figura/fight.gd"))
+	figura_fight.name = "LutaFigura"
+	add_child(figura_fight)
 	Events.dialogue_ended.connect(_on_dialogue_ended_salmar)
 	Events.story_event.connect(func(k, v): if k == "cena" and v == "noite_mapas": _night_maps())
 	Events.dialogue_ended.connect(func(k):
@@ -379,7 +384,9 @@ func _build(key: Vector2i) -> void:
 	if r.end.x > Gen.PORTO_X0 - 4.0:
 		PortoVelho.build(root, r)
 		Halven.build(root, r)
+	if r.end.x > Gen.COAST_X0 - 4.0:
 		Salmar.build(root, r)
+		EstradaAntiga.build(root, r)
 	_grass(root, r, key)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(root, MID_GROUND)
@@ -421,7 +428,7 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 				else:
 					for v in [a, b, c]:
 						var gc := Gen.GROUND.lerp(Gen.ASH, Gen.ash(v.x, v.z))
-						if v.x > 400.0 and v.z < Gen.SEA_Z + 5.0:
+						if v.x > Gen.COAST_X0 and v.z < Gen.SEA_Z + 5.0:
 							gc = Color(0.5, 0.45, 0.33)   # areia da praia de Salmar
 						elif (v.x > Gen.LUMEN_X + 0.5 and v.x < 356.0) or (v.x > Gen.PORTO_X0 - 8.0 and v.z > -110.0):
 							gc = Color(0.3, 0.27, 0.22)   # terra batida (cidade, porto)

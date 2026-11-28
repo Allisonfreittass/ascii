@@ -94,6 +94,8 @@ A casa é ali embaixo. Desça quando quiser. # fala:MARA
 {not cap6_carta: -> cap6_carta_cena}
 {not cap6_aren: -> cap6_aren_cena}
 {cap6_passado == "": -> cap6_passado}
+{cap6_noite and not cap7_inicio: -> cap7_inicio}
+{cap7_inicio and not cap7_fim: Mara aponta a estrada da costa, para oeste, e volta ao trabalho. -> END}
 Mara arruma os instrumentos na prateleira, um por um.
 A casa de hóspedes fica ali do lado. A porta não tranca. # fala:MARA
 -> END

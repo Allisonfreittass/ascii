@@ -9,6 +9,13 @@ extends RefCounted
 enum Tipo { HISTORIA, MELHORIA, SUPRIMENTO }
 
 const ITEMS := {
+	"insignia_aren": {
+		"glifo": "+",
+		"nome": "Insígnia da cruzada",
+		"tipo": Tipo.HISTORIA,
+		"descricao": "A de Aren. Ele tirou do peito na estrada antiga e não pendurou de novo.",
+		"icone": [" .+. ", "| + |", " '-' "],
+	},
 	"insignia_edran": {
 		"glifo": "+",
 		"nome": "Insígnia do capelão",

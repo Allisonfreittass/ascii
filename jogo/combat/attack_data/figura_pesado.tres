@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/attack_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = &"figura_pesado"
+antecipacao = 0.68
+ativa = 0.15
+recuperacao = 0.55
+dano = 26
+dano_equilibrio = 45
+custo_estamina = 0
+aviso = true
+alcance = 1.5
+tamanho = Vector3(1.4, 1.6, 1.9)
+avanco = 0.6
+empurrao = 4.0
+quebra_defesa = false
+punicao_se_errar = 0.0
+pose = &"pesado"

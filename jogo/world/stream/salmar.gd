@@ -49,7 +49,7 @@ static func npcs() -> Array:
 	]
 
 static func build(root: Node3D, r: Rect2) -> void:
-	if r.end.y < -260.0 or r.position.y > -100.0 or r.end.x < 400.0:
+	if r.end.y < -260.0 or r.position.y > -100.0 or r.end.x < Gen.COAST_X0:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6000 + int(r.position.x) * 7 + int(r.position.y)
@@ -78,7 +78,7 @@ static func build(root: Node3D, r: Rect2) -> void:
 static func _sea(root: Node3D, r: Rect2) -> void:
 	var z0 := maxf(r.position.y, -260.0)
 	var z1 := minf(r.end.y, Gen.SEA_Z + 2.0)
-	var x0 := maxf(r.position.x, 400.0)
+	var x0 := maxf(r.position.x, Gen.COAST_X0 - 2.0)
 	var x1 := minf(r.end.x, 530.0)
 	if z1 <= z0 or x1 <= x0:
 		return

@@ -37,8 +37,21 @@ var _moon: DirectionalLight3D
 var _moon_mesh: Node3D
 var _moon_off := Vector3.ZERO
 
-func _process(_delta: float) -> void:
+## No mundo contínuo, cair numa luta não manda Aren de volta à fogueira da
+## Ponte de Arken: ele levanta no último lugar seguro fora de combate (a
+## entrada da luta), como diante de uma porta.
+var _safe_pos := Vector3.ZERO
+var _safe_t := 0.0
+
+func _process(delta: float) -> void:
 	_wade_and_current()
+	_safe_t -= delta
+	if _safe_t <= 0.0:
+		_safe_t = 1.0
+		var ap := get_tree().get_first_node_in_group("jogador") as CharacterBody3D
+		if ap and not Telemetry.in_combat and ap.is_on_floor() and ap.get("wade") != null and ap.wade < 0.05 \
+				and TerrainGen.in_domain(ap.global_position.x, ap.global_position.z) and not ap.is_dead():
+			_safe_pos = ap.global_position
 	if _moon_mesh:
 		var pl := get_tree().get_first_node_in_group("jogador") as Node3D
 		if pl:
@@ -109,7 +122,7 @@ func _shallows(w: Node3D) -> void:
 func water_surface(feet: Vector3) -> Array:
 	if absf(feet.z) < 7.0 and absf(feet.x) < 40.0 and feet.y < WATER_Y + 0.15:
 		return [WATER_Y, M.AGUA, true]
-	if feet.x > 400.0 and feet.z < TerrainGen.SEA_Z + 2.0 and feet.y < WATER_Y + 0.15:
+	if feet.x > TerrainGen.COAST_X0 and feet.z < TerrainGen.SEA_Z + 2.0 and feet.y < WATER_Y + 0.15:
 		return [WATER_Y, M.AGUA, true]
 	if TerrainGen.HALVEN.has_point(Vector2(feet.x, feet.z)) and feet.y < WATER_Y + 0.15:
 		return [WATER_Y, M.AGUA, false]
@@ -140,7 +153,7 @@ func _wade_and_current() -> void:
 		var ford_open: bool = _ford != null and _ford.is_open()
 		var in_ford := ford_open and absf(feet.x - FORD_X) < 1.0 and feet.z > 2.3 and feet.z < 7.0 - RIVER_SHALLOW
 		var on_islet := MILL_ISLET.has_point(q) and feet.y > -0.45
-		if feet.x > 400.0 and feet.z < TerrainGen.SEA_Z + 2.0 and feet.y < WATER_Y + 0.05:
+		if feet.x > TerrainGen.COAST_X0 and feet.z < TerrainGen.SEA_Z + 2.0 and feet.y < WATER_Y + 0.05:
 			# o mar de Salmar: as ondas devolvem para a praia
 			a.wade = clampf((WATER_Y - feet.y) / 0.55, 0.0, 1.0)
 			var kk := clampf((TerrainGen.SEA_Z + 1.0 - feet.z) / 2.0, 0.3, 1.8)
@@ -1851,6 +1864,12 @@ func _on_actor_died(actor: Node) -> void:
 		return
 	await get_tree().create_timer(2.8).timeout
 	var rp := get_tree().get_first_node_in_group("descanso")
+	var ap := actor as CharacterBody3D
+	if _safe_pos != Vector3.ZERO and TerrainGen.in_domain(ap.global_position.x, ap.global_position.z):
+		ap.revive(_safe_pos + Vector3(0, 0.3, 0))
+		Inventory.refill("bandagens", rp.capacidade_bandagens if rp else 3)
+		Events.subtitle.emit("", "Aren levanta devagar.", 2.0)
+		return
 	if rp:
 		rp.rest(true)
 
@@ -2349,6 +2368,169 @@ func _shot_harness() -> void:
 			print("SALMAR %s  %s  %s" % ["OK    " if r8[1] else "FALHA ", r8[0], r8[2]])
 			ok8 += 1 if r8[1] else 0
 		print("SALMAR resultado: %d ok, %d falhas" % [ok8, res8.size() - ok8])
+	if "--figura-test" in args:
+		# Cap. 7: a introdução com Mara, a estrada antiga, a placa e os passos, a
+		# figura sem reflexo, o estilo pela telemetria, a parada no meio da luta,
+		# a volta depois de cair e a finalização (a insígnia, o farol)
+		var ff: Node = find_child("LutaFigura", true, false)
+		var res9 := []
+		var dbx3: Node = find_child("Dialogo", true, false)
+		var finish3 := func() -> void:
+			for i in 200:
+				if not InkBridge.active:
+					break
+				if dbx3._cur.get("type", "") == "choices":
+					dbx3._pick(0)
+				else:
+					dbx3._advance()
+				await get_tree().process_frame
+		for kf in ["cap6.vida", "cap6.carta", "cap6.aren", "cap6.noite", "cap6.fim"]:
+			NarrativeState.set_flag(kf, true)
+		NarrativeState.set_flag("cap6.passado", "x")
+		aren.rig.combatant.invulneravel = true
+		InkBridge.run("cap6_mara")
+		await finish3.call()
+		res9.append(["Mara pergunta o que ele vai fazer (introdução)", NarrativeState.get_flag("cap7.inicio", false), ""])
+		aren.revive(Vector3(412.0, 1.2, TerrainGen.old_road_z(412.0)))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(1.5).timeout
+		aren.scripted = true
+		aren.scripted_dir = Vector2(-1, 0)
+		var min_up := 99.0
+		for i in 90:
+			await get_tree().physics_frame
+			min_up = minf(min_up, aren.global_position.y - TerrainGen.height(aren.global_position.x, aren.global_position.z))
+		aren.scripted_dir = Vector2.ZERO
+		var e_old: MapEntry = Cartography.entries.get(&"estrada_antiga")
+		res9.append(["a estrada antiga a oeste da vila (chão contínuo, no mapa antigo)", Cartography.regiao == "salmar" and min_up > 0.5 and e_old != null and e_old.no_mapa_antigo,
+			"%s x %.1f, acima do chão %.2f" % [Cartography.regiao, aren.global_position.x, min_up]])
+		InkBridge.run("cap7_placa")
+		await finish3.call()
+		var t9 := 0.0
+		while t9 < 20.0 and not (InkBridge.active and InkBridge.current == "cap7_figura"):
+			await get_tree().create_timer(0.25).timeout
+			t9 += 0.25
+		res9.append(["a placa, os passos: a figura vem pela estrada", InkBridge.current == "cap7_figura" and is_instance_valid(ff.figura), "%.1f s, %s" % [t9, ff.state]])
+		var refl_ok := is_instance_valid(ff.figura)
+		var shadow := false
+		if refl_ok:
+			for g in ff.figura.find_children("*", "GeometryInstance3D", true, false):
+				var gi := g as GeometryInstance3D
+				if gi.layers & (1 << (AsciiView.LAYER_MUNDO - 1)):
+					refl_ok = false
+
+		shadow = refl_ok and ff.figura.model.shadow != null and ff.figura.model.shadow.visible
+		res9.append(["a figura não tem reflexo, mas tem sombra", refl_ok and shadow, "sem reflexo %s, sombra %s" % [refl_ok, shadow]])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_figura.png"))
+		await finish3.call()
+		await get_tree().create_timer(0.5).timeout
+		res9.append(["a conversa leva à luta", ff.state == "luta", ff.state])
+		# o estilo vem da telemetria
+		var keep: Dictionary = Telemetry.data.duplicate(true)
+		var styles := {}
+		for case in [["agressivo", {"ataques": 60, "segundos_combate": 50.0, "recuo": 1.0, "esquivas": 2, "defesas": 8, "paciencia_soma": 5.0, "paciencia_n": 20}],
+				["recuo", {"ataques": 10, "segundos_combate": 50.0, "recuo": 20.0, "esquivas": 30, "defesas": 3, "paciencia_soma": 10.0, "paciencia_n": 10}],
+				["paciente", {"ataques": 15, "segundos_combate": 50.0, "recuo": 2.0, "esquivas": 3, "defesas": 10, "paciencia_soma": 30.0, "paciencia_n": 10, "ataques_abertura": 8}]]:
+			Telemetry.data = {"cap1": case[1]}
+			ff.compute_style()
+			styles[case[0]] = ff.dominante
+		Telemetry.data = keep
+		res9.append(["telemetria vira estilo (agressivo, recuo, paciente)", styles.agressivo == "agressivo" and styles.recuo == "recuo" and styles.paciente == "paciente", str(styles)])
+		# agressivo: cadeias
+		ff.force_style = "agressivo"
+		ff.compute_style()
+		ff._pick_mode()
+		aren.scripted_dir = Vector2.ZERO
+		await get_tree().create_timer(9.0).timeout
+		res9.append(["agressivo encadeia os golpes de Aren", ff.stats.cadeias >= 1, str(ff.stats)])
+		# recuo: esquiva para trás quando Aren ataca e contra-ataca
+		ff.force_style = "recuo"
+		ff.compute_style()
+		ff._pick_mode()
+		aren._drawn = true
+		aren.model.put_sword(true)
+		for i in 10:
+			ff._mode = "recuo"
+			ff._mode_t = 5.0
+			var fpos: Vector3 = ff.figura.global_position
+			aren.face_target = ff.figura
+			if aren.global_position.distance_to(fpos) > 2.2:
+				aren.scripted_dir = Vector2(fpos.x - aren.global_position.x, fpos.z - aren.global_position.z).normalized()
+				await get_tree().create_timer(0.5).timeout
+				aren.scripted_dir = Vector2.ZERO
+			aren.attack(&"aren_leve")
+			await get_tree().create_timer(1.0).timeout
+		aren.face_target = null
+		res9.append(["recuo: esquiva e contra-ataca", ff.stats.esquivas >= 1 and ff.stats.contra >= 1, str(ff.stats)])
+		# paciente: em guarda, pune a recuperação do golpe de Aren
+		ff.force_style = "paciente"
+		ff.compute_style()
+		var p0: int = ff.stats.punicoes
+		ff.figura.rig.combatant.invulneravel = true
+		for i in 8:
+			ff._mode = "paciente"
+			ff._mode_t = 5.0
+			var fpos2: Vector3 = ff.figura.global_position
+			aren.face_target = ff.figura
+			if aren.global_position.distance_to(fpos2) > 2.2:
+				aren.scripted_dir = Vector2(fpos2.x - aren.global_position.x, fpos2.z - aren.global_position.z).normalized()
+				await get_tree().create_timer(0.5).timeout
+				aren.scripted_dir = Vector2.ZERO
+			aren.attack(&"aren_pesado")
+			await get_tree().create_timer(1.6).timeout
+		aren.face_target = null
+		ff.figura.rig.combatant.invulneravel = false
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_luta.png"))
+		res9.append(["paciente: espera em guarda e pune a recuperação", ff.stats.punicoes > p0, str(ff.stats)])
+		# a parada: na metade, a figura para; Aren espera
+		ff.figura.rig.combatant.vida = ff.figura.rig.combatant.vida_max * 0.52
+		ff.figura.rig.combatant.take_hit(load("res://combat/attack_data/aren_leve.tres"), aren)
+		await get_tree().create_timer(0.5).timeout
+		var stopped: bool = ff.state == "parado"
+		await get_tree().create_timer(5.5).timeout
+		var waited := str(NarrativeState.get_flag("cap7.parado", "")) == "esperou"
+		await get_tree().create_timer(4.5).timeout
+		res9.append(["na metade ela para; esperar faz ela abaixar a espada e voltar", stopped and waited and ff.state == "luta", "parou %s, esperou %s, %s" % [stopped, waited, ff.state]])
+		# Aren cai: a figura volta sozinha e a conversa é curta
+		aren.rig.combatant.invulneravel = false
+		Events.actor_died.emit(aren)
+		await get_tree().create_timer(0.3).timeout
+		var reset_ok: bool = ff.state == "espera" and ff.figura == null
+		await get_tree().create_timer(3.2).timeout
+		var up_at := Vector2(aren.global_position.x, aren.global_position.z).distance_to(TerrainGen.ANTIGA)
+		reset_ok = reset_ok and up_at < 20.0
+		aren.rig.combatant.invulneravel = true
+		var t10 := 0.0
+		while t10 < 20.0 and not (InkBridge.active and InkBridge.current == "cap7_figura"):
+			await get_tree().create_timer(0.25).timeout
+			t10 += 0.25
+		var lines_n := 0
+		for i in 50:
+			if not InkBridge.active:
+				break
+			lines_n += 1
+			dbx3._advance()
+			await get_tree().process_frame
+		await get_tree().create_timer(0.4).timeout
+		res9.append(["depois de cair, Aren levanta ali perto; ela volta e a luta recomeça sem a conversa inteira", reset_ok and ff.state == "luta" and lines_n <= 3,
+			"levantou a %.1f m, %.1f s, %d falas, %s" % [up_at, t10, lines_n, ff.state]])
+		res9.append(["toca a faixa do Homem que Voltou", Sound.track_now == "homem_que_voltou" or not Sound.has_tracks(), Sound.track_now])
+		# a finalização: a insígnia e a volta ao farol
+		ff.figura.rig.combatant.vida = 1.0
+		ff.figura.rig.combatant.take_hit(load("res://combat/attack_data/aren_pesado.tres"), aren)
+		await get_tree().create_timer(2.6).timeout
+		var fim_scene := InkBridge.active and InkBridge.current == "cap7_fim"
+		await finish3.call()
+		await get_tree().create_timer(4.0).timeout
+		var pl9 := Vector2(aren.global_position.x, aren.global_position.z)
+		res9.append(["cai; a insígnia (guardou) e Aren volta ao farol", fim_scene and Inventory.has("insignia_aren") and NarrativeState.get_flag("cap7.fim", false) and pl9.distance_to(TerrainGen.FAROL) < 12.0,
+			"cena %s, item %s, farol a %.1f m" % [fim_scene, Inventory.has("insignia_aren"), pl9.distance_to(TerrainGen.FAROL)]])
+		aren.scripted = false
+		var ok9 := 0
+		for r9 in res9:
+			print("FIGURA %s  %s  %s" % ["OK    " if r9[1] else "FALHA ", r9[0], r9[2]])
+			ok9 += 1 if r9[1] else 0
+		print("FIGURA resultado: %d ok, %d falhas" % [ok9, res9.size() - ok9])
 	if "--edran-test" in args:
 		# Chefe 3: a conversa leva à luta; a formação traz um soldado real e uma
 		# ilusão que só existe no reflexo; Edran caído abre a finalização
