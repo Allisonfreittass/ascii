@@ -28,6 +28,7 @@ ramp = " .-:+=*"
 black = 0.012
 white = 0.3
 gamma = 1.15
+min_value = 0.16
 tint = Color(0.5, 0.55, 0.63, 1)
 tint_strength = 0.55
 gain = 1.5
@@ -288,12 +289,12 @@ palette_strength = 0.2
 [sub_resource type="Resource" id="m22"]
 script = ExtResource("2_def")
 name = "poça (chão molhado)"
-ramp = " .-~="
+ramp = " .,~"
 black = 0.02
 white = 0.45
 gamma = 0.85
-tint = Color(0.3, 0.45, 0.56, 1)
-tint_strength = 0.4
+tint = Color(0.26, 0.48, 0.66, 1)
+tint_strength = 0.6
 gain = 1.8
 palette_strength = 0.3
 edges = false
@@ -353,8 +354,21 @@ colors = PackedColorArray(0.03, 0.015, 0.03, 1, 0.25, 0.12, 0.18, 1, 0.75, 0.42,
 offsets = PackedFloat32Array(0, 0.25, 0.6, 1)
 colors = PackedColorArray(0.015, 0.02, 0.025, 1, 0.12, 0.15, 0.18, 1, 0.38, 0.44, 0.5, 1, 0.75, 0.8, 0.86, 1)
 
+[sub_resource type="Resource" id="m25"]
+script = ExtResource("2_def")
+name = "penhasco (rocha em estratos)"
+ramp = " .:-=+#%@"
+black = 0.01
+white = 0.4
+gamma = 0.8
+min_value = 0.28
+tint = Color(0.8, 0.66, 0.5, 1)
+tint_strength = 0.6
+gain = 2.6
+palette_strength = 0.15
+
 [resource]
 script = ExtResource("1_set")
-materials = Array[Resource]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17"), SubResource("m18"), SubResource("m19"), SubResource("m20"), SubResource("m21"), SubResource("m22"), SubResource("m23"), SubResource("m24")])
+materials = Array[Resource]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17"), SubResource("m18"), SubResource("m19"), SubResource("m20"), SubResource("m21"), SubResource("m22"), SubResource("m23"), SubResource("m24"), SubResource("m25")])
 palettes = Array[Gradient]([SubResource("pal_noite"), SubResource("pal_veyr"), SubResource("pal_dia"), SubResource("pal_crepusculo"), SubResource("pal_chuva")])
 palette_names = PackedStringArray("Ponte de Arken (noite)", "Campos de Veyr (dia nublado)", "Ponte de Arken (dia)", "Crepúsculo", "Chuva")

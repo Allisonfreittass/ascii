@@ -14,7 +14,10 @@ const FOLIAGE_SHADER := preload("res://world/props/foliage.gdshader")
 const Chest := preload("res://world/props/chest.gd")
 const LowPoly := preload("res://world/props/lowpoly.gd")
 const Borders := preload("res://world/props/borders.gd")
+## Material do filtro para paredes de penhasco em estratos (materials.tres, m25).
+const PENHASCO := 25
 const Fish := preload("res://world/props/fish.gd")
+const Ripples := preload("res://world/props/ripples.gd")
 const RegionArea := preload("res://world/props/region_area.gd")
 const Gate := preload("res://world/props/gate.gd")
 const Hud := preload("res://ui/hud/hud.gd")
@@ -28,10 +31,116 @@ var _moon_mesh: Node3D
 var _moon_off := Vector3.ZERO
 
 func _process(_delta: float) -> void:
+	_wade_and_current()
 	if _moon_mesh:
 		var pl := get_tree().get_first_node_in_group("jogador") as Node3D
 		if pl:
 			_moon_mesh.global_position = Vector3(pl.global_position.x, 0, pl.global_position.z) + _moon_off
+
+## Margens do rio: barranco de cascalho da beira (y 0) até o leito raso, e o
+## leito (só colisão; a água cobre). Fora do reflexo (o barranco desce abaixo
+## do plano da água).
+func _shallows(w: Node3D) -> void:
+	var slope_len := 1.4
+	var drop := -RIVER_BED_Y
+	var ang := atan2(drop, slope_len)
+	var gravel := Color(0.36, 0.33, 0.28)
+	for side in [1.0, -1.0]:
+		var bank_z: float = 7.0 * side
+		var bed_c: float = (7.0 - RIVER_SHALLOW * 0.5) * side
+		# leito: raso (tornozelo) e depois descendo até o joelho
+		_static(w, Vector3(0, RIVER_BED_Y - 0.5, bed_c), Vector3(80, 1.0, RIVER_SHALLOW))
+		var w0: float = (7.0 - RIVER_SHALLOW) * side
+		var w1: float = (7.0 - RIVER_STOP - 0.4) * side
+		var wl := absf(w1 - w0)
+		var wdrop := RIVER_BED_Y - RIVER_WADE_Y
+		var wang := atan2(wdrop, wl)
+		var wb := StaticBody3D.new()
+		var wcs := CollisionShape3D.new()
+		var wsh := BoxShape3D.new()
+		wsh.size = Vector3(80, 0.3, sqrt(wl * wl + wdrop * wdrop) + 0.1)
+		wcs.shape = wsh
+		wb.add_child(wcs)
+		wb.position = Vector3(0, (RIVER_BED_Y + RIVER_WADE_Y) * 0.5 - 0.15, (w0 + w1) * 0.5)
+		wb.rotation.x = -wang * side
+		w.add_child(wb)
+		# barranco: caixa inclinada (colisão) e tábua de cascalho por cima (vista)
+		var mid_z: float = bank_z - side * slope_len * 0.5
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = Vector3(80, 0.2, sqrt(slope_len * slope_len + drop * drop))
+		cs.shape = sh
+		body.add_child(cs)
+		body.position = Vector3(0, -drop * 0.5 - 0.1, mid_z)
+		body.rotation.x = -ang * side
+		w.add_child(body)
+		var n := 40
+		for i in n:
+			_lp_seed += 1
+			var mi := MeshInstance3D.new()
+			mi.mesh = LowPoly.planks(Vector3(2.1, 0.12, sqrt(slope_len * slope_len + drop * drop) + 0.1), gravel.darkened(rng.randf_range(0.0, 0.2)), _lp_seed, 0.35)
+			mi.position = Vector3(-39.0 + i * 2.0, -drop * 0.5 - 0.02, mid_z)
+			mi.rotation.x = -ang * side
+			mi.set_meta("ascii_material", M.PEDRA)
+			mi.layers = 1 << (AsciiView.LAYER_SEM_REFLEXO - 1)
+			w.add_child(mi)
+		# seixos soltos na beira da água
+		for i in 70:
+			_lp_seed += 1
+			var pb := MeshInstance3D.new()
+			pb.mesh = LowPoly.rock(rng.randf_range(0.08, 0.2), gravel.lightened(rng.randf_range(0.0, 0.15)), _lp_seed, 0.4)
+			var z: float = bank_z - side * rng.randf_range(0.3, slope_len)
+			var t := (absf(z) - (7.0 - slope_len)) / slope_len
+			pb.position = Vector3(rng.randf_range(-39.5, 39.5), lerpf(RIVER_BED_Y, 0.0, t), z)
+			pb.layers = mi_layers_sem_reflexo()
+			pb.set_meta("ascii_material", M.PEDRA)
+			w.add_child(pb)
+
+## Superfície de água sob os pés (para os rastros, world/props/ripples.gd):
+## [altura, material ASCII, corre com o rio] ou [] se não há água ali.
+func water_surface(feet: Vector3) -> Array:
+	if absf(feet.z) < 7.0 and absf(feet.x) < 40.0 and feet.y < WATER_Y + 0.15:
+		return [WATER_Y, M.AGUA, true]
+	if POND.has_point(Vector2(feet.x, feet.z)) and feet.y < 0.05:
+		return [0.015, 22, false]
+	if Sound.in_puddle(feet):
+		return [0.016, 22, false]
+	return []
+
+func mi_layers_sem_reflexo() -> int:
+	return 1 << (AsciiView.LAYER_SEM_REFLEXO - 1)
+
+## No rio: quem anda na água fica mais lento conforme a fundura; perto do canal
+## a correnteza empurra de volta para a margem (e um pouco rio abaixo). Aren
+## comenta uma vez por vez que chega ao fundo.
+func _wade_and_current() -> void:
+	for a in get_tree().get_nodes_in_group("jogador") + get_tree().get_nodes_in_group("inimigo"):
+		if a.get("wade") == null:
+			continue
+		var ms: float = a.get("model_scale") if a.get("model_scale") != null else 1.0
+		var feet: Vector3 = a.global_position - Vector3(0, 0.88 * ms, 0)
+		var in_river := absf(feet.z) < 7.0 and absf(feet.x) < 40.0 and feet.y < WATER_Y + 0.05
+		a.wade = clampf((WATER_Y - feet.y) / 0.55, 0.0, 1.0) if in_river else 0.0
+		var cur := Vector2.ZERO
+		var q := Vector2(feet.x, feet.z)
+		var ford_open: bool = _ford != null and _ford.is_open()
+		var in_ford := ford_open and absf(feet.x - FORD_X) < 1.0 and feet.z > 2.3 and feet.z < 7.0 - RIVER_SHALLOW
+		var on_islet := MILL_ISLET.has_point(q) and feet.y > -0.45
+		if LAKE.has_point(q) and feet.y < WATER_Y + 0.05:
+			# a queda d'água empurra para fora do lago, de volta ao rio
+			a.wade = clampf((WATER_Y - feet.y) / 0.55, 0.0, 1.0)
+			cur = Vector2(0.0, 3.6)
+		elif in_river and not in_ford and not on_islet:
+			var from_bank := 7.0 - absf(feet.z)
+			if from_bank > RIVER_PUSH:
+				# cada vez mais forte para o meio (sem trava: a correnteza é a borda)
+				var k := clampf((from_bank - RIVER_PUSH) / (RIVER_STOP - RIVER_PUSH), 0.0, 1.8)
+				cur = Vector2(1.2 * k, signf(feet.z) * 3.2 * k)
+				if a.is_in_group("jogador") and k > 0.4 and Time.get_ticks_msec() / 1000.0 - _current_said > 25.0:
+					_current_said = Time.get_ticks_msec() / 1000.0
+					Events.subtitle.emit("AREN", "A correnteza é forte demais com a armadura.", 3.0)
+		a.water_push = cur
 
 ## Superfície sob um ponto, para o som dos passos (Sound.surface_at).
 func surface_at(p: Vector3) -> String:
@@ -43,7 +152,7 @@ func surface_at(p: Vector3) -> String:
 	if POND.has_point(q):
 		return "madeira" if absf(p.z - POND.get_center().y) < 0.8 and p.y > 0.0 else "agua"
 	if absf(p.z) < 7.0 or LAKE.has_point(q):
-		return "agua" if p.y < 0.5 else "pedra"         # vau e pedras do rio
+		return "agua" if p.y < WATER_Y + 0.08 else "pedra"   # raso do rio / cascalho e pedras do vau
 	if Rect2(CHAPEL.x - 2.5, CHAPEL.z - 2.5, 5, 5).has_point(q):
 		return "pedra"
 	if Rect2(-8, 9, 4, 3).has_point(q):
@@ -108,6 +217,23 @@ const DECK_Y := 0.3
 ## Lago e cachoeira na margem norte, à esquerda da ponte.
 const LAKE := Rect2(-33, -13, 10, 6)      # x, z, largura, profundidade
 const WATER_Y := -0.6
+## Faixa rasa junto às duas margens do rio: o leito fica 20 cm abaixo da água
+## (o pé afunda); além dela é fundo (a água escurece) e não se passa.
+const RIVER_SHALLOW := 2.4
+const RIVER_BED_Y := WATER_Y - 0.2
+## Até onde se anda no rio (metros da margem): depois do raso o leito desce até
+## o joelho; mais para o meio a correnteza empurra de volta (a armadura pesa).
+const RIVER_WADE := 4.0
+const RIVER_WADE_Y := WATER_Y - 0.55
+## Distância da margem onde a correnteza começa a empurrar, e a trava final.
+const RIVER_PUSH := 3.4
+const RIVER_STOP := 4.6
+## Leito do meio do rio e do lago (fundo: com a correnteza, ninguém fica lá).
+const RIVER_DEEP_Y := -1.5
+var _current_said := -100.0
+var _ford: Node3D
+## Ilhota das ruínas do moinho (x/z).
+const MILL_ISLET := Rect2(MILL_X - 2.3, -1.5, 4.6, 4.2)
 
 var rng := RandomNumberGenerator.new()
 ## Rocha natural: _box faz rochedos, não alvenaria (penhasco, ilhota).
@@ -143,6 +269,7 @@ func _ready() -> void:
 	_regions(world)
 	# som (M8): o rio inteiro e a queda d'água; o mundo volta do silêncio do título
 	Sound.add_area(self, "rio", Rect2(-40, -7, 80, 14))
+	Sound.add_area(self, "sapos", POND)
 	Sound.add_point(self, "cachoeira", Vector3(LAKE.get_center().x, 1.0, LAKE.position.y + 1.0), 4.0)
 	Sound.unsilence(2.5)
 	var aren := _aren(world)
@@ -343,8 +470,28 @@ func _terrain(w: Node3D) -> void:
 	_bank(w, Rect2(-40, -37, LAKE.position.x + 40, 30), far, M.PEDRA)
 	_bank(w, Rect2(LAKE.end.x, -37, 40 - LAKE.end.x, 30), far, M.PEDRA)
 	_bank(w, Rect2(LAKE.position.x, -37, LAKE.size.x, LAKE.position.y + 37), far, M.PEDRA)
-	# rio: corre para +x
-	_water(w, Rect2(-40, -7, 80, 14), Vector2(0.7, 0.0))
+	# rio: corre para +x; mais rápido no meio, raso nas margens (onde dá pé),
+	# esteiras atrás da plataforma da ponte e da ilhota do moinho
+	var river := _water(w, Rect2(-40, -7, 80, 14), Vector2(0.7, 0.0))
+	var rm := river.material_override as ShaderMaterial
+	rm.set_shader_parameter("channel", Vector2(0.0, 7.0))
+	rm.set_shader_parameter("shallow_width", RIVER_WADE)
+	var obs := PackedVector4Array([Vector4(6.2, -3.0, 0.9, 0), Vector4(6.2, 3.0, 0.9, 0), Vector4(2.4, -5.8, 0.7, 0),
+		Vector4(2.4, 5.8, 0.7, 0), Vector4(MILL_X + 2.3, 0.6, 1.8, 0), Vector4(MILL_X + 0.6, -4.6, 0.6, 0),
+		Vector4(-99, 0, 0, 0), Vector4(-99, 0, 0, 0)])
+	rm.set_shader_parameter("obstacles", obs)
+	rm.set_shader_parameter("obstacle_count", 6)
+	_shallows(w)
+	# leito fundo em todo o rio e no lago da cachoeira (ninguém cai no vazio)
+	_static(w, Vector3(0, RIVER_DEEP_Y - 0.5, 0), Vector3(80, 1.0, 14))
+	_static(w, Vector3(LAKE.get_center().x, RIVER_DEEP_Y - 0.5, LAKE.get_center().y), Vector3(LAKE.size.x, 1.0, LAKE.size.y))
+	# a lagoa é rasa (o pé afunda; os peixes fogem)
+	_static(w, Vector3(POND.get_center().x, -0.2 - 0.5, POND.get_center().y), Vector3(POND.size.x, 1.0, POND.size.y))
+	var rip := Node3D.new()
+	rip.set_script(Ripples)
+	rip.name = "Rastros"
+	rip.drift = Vector2(0.7 * 0.3, 0.0)    # na beira a correnteza é lenta
+	w.add_child(rip)
 	# lago: corre devagar para o rio; espuma na base da cachoeira
 	var lake := _water(w, LAKE, Vector2(0.1, 0.25))
 	var lm := lake.material_override as ShaderMaterial
@@ -610,6 +757,7 @@ func _trees(w: Node3D) -> void:
 			_broadleaf(w, spots[i], radius)
 		if i < 64:
 			data.set_pixel(i, 0, Color(spots[i].x, spots[i].z, radius, height))
+		Sound.add_point(self, "folhas", spots[i] + Vector3(0, height * 0.6, 0), radius)
 	# sombras das copas na grama (grass.gdshader): a grama não recebe sombra
 	# de luz (é desenhada sem iluminação), então a sombra é calculada lá
 	RenderingServer.global_shader_parameter_set("ascii_trees", ImageTexture.create_from_image(data))
@@ -914,22 +1062,10 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 ## Limites invisíveis: beiras do rio (menos a ponte), do lago, da lagoa (menos
 ## o píer), as laterais do píer e as bordas do mapa. Sem eles Aren caía no rio.
 func _bounds(w: Node3D) -> void:
-	var walls := [
-		# rio, margem sul e norte (a ponte passa no meio)
-		# (a margem sul abre no vau do moinho; a trava fica no próprio vau)
-		Rect2(-40, 6.85, 37.8, 0.3), Rect2(2.2, 6.85, FORD_X - 0.8 - 2.2, 0.3), Rect2(FORD_X + 0.8, 6.85, 40 - FORD_X - 0.8, 0.3),
-		Rect2(-40, -7.15, LAKE.position.x + 40, 0.3), Rect2(LAKE.end.x, -7.15, -2.2 - LAKE.end.x, 0.3), Rect2(2.2, -7.15, 37.8, 0.3),
-		# lago da cachoeira
-		Rect2(LAKE.position.x - 0.15, LAKE.position.y, 0.3, LAKE.size.y), Rect2(LAKE.end.x - 0.15, LAKE.position.y, 0.3, LAKE.size.y),
-		# lagoa: oeste com abertura do píer, e as outras três beiras
-		Rect2(POND.position.x - 0.15, POND.position.y, 0.3, POND.size.y * 0.5 - 0.65),
-		Rect2(POND.position.x - 0.15, POND.get_center().y + 0.65, 0.3, POND.size.y * 0.5 - 0.65),
-		Rect2(POND.end.x - 0.15, POND.position.y, 0.3, POND.size.y),
-		Rect2(POND.position.x, POND.position.y - 0.15, POND.size.x, 0.3), Rect2(POND.position.x, POND.end.y - 0.15, POND.size.x, 0.3),
-		# laterais e ponta do píer
-		Rect2(POND.position.x, POND.get_center().y - 0.8, 5.4, 0.15), Rect2(POND.position.x, POND.get_center().y + 0.65, 5.4, 0.15),
-		Rect2(POND.position.x + 5.4, POND.get_center().y - 0.8, 0.15, 1.6),
-	]
+	# Sem paredes invisíveis (pedido do usuário): rio, lago da cachoeira e lagoa
+	# têm leito em toda parte; o que segura Aren é a correnteza (_wade_and_current),
+	# a queda d'água, ou coisa que se vê (o entulho na beira da ilhota, a rocha).
+	var walls := []
 	for r in walls:
 		var rr: Rect2 = r
 		_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(maxf(rr.size.x, 0.1), 3.0, maxf(rr.size.y, 0.1)))
@@ -946,14 +1082,16 @@ func _bounds(w: Node3D) -> void:
 	# por cima (ground_height) e a serra atrás; sobre o rio, só rocha (garganta)
 	var ground := Color(0.02, 0.03, 0.03)
 	var strata := Color(0.56, 0.51, 0.44)     # pedra clara em camadas (as referências)
-	_ridges.append(Borders.ridge(w, Vector3(-40, 0, 37), Vector3(-40, 0, 7.4), Vector3(-1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 31))
-	_ridges.append(Borders.ridge(w, Vector3(-40, 0, -7.4), Vector3(-40, 0, -37), Vector3(-1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 33))
-	_ridges.append(Borders.ridge(w, Vector3(40, 0, 7.4), Vector3(40, 0, 37), Vector3(1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 35))
-	_ridges.append(Borders.ridge(w, Vector3(40, 0, -37), Vector3(40, 0, -7.4), Vector3(1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 37))
-	Borders.cliff(w, Vector3(-40, 0, 7.4), Vector3(-40, 0, -7.4), Vector3(-1, 0, 0), rock, M.PEDRA_MACICA, 3)
-	Borders.cliff(w, Vector3(40, 0, -7.4), Vector3(40, 0, 7.4), Vector3(1, 0, 0), rock, M.PEDRA_MACICA, 5)
-	Borders.cliff(w, Vector3(-40, 0, -37), Vector3(40, 0, -37), Vector3(0, 0, -1), rock, M.PEDRA_MACICA, 7, 7.0, 12.0)
-	Borders.ravine(w, Vector3(-40, 0, 37), Vector3(40, 0, 37), Vector3(0, 0, 1), rock, M.PEDRA, 9)
+	_ridges.append(Borders.ridge(w, Vector3(-40, 0, 37), Vector3(-40, 0, 7.4), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 31))
+	_ridges.append(Borders.ridge(w, Vector3(-40, 0, -7.4), Vector3(-40, 0, -37), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 33))
+	_ridges.append(Borders.ridge(w, Vector3(40, 0, 7.4), Vector3(40, 0, 37), Vector3(1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 35))
+	_ridges.append(Borders.ridge(w, Vector3(40, 0, -37), Vector3(40, 0, -7.4), Vector3(1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 37))
+	Borders.cliff(w, Vector3(-40, 0, 7.4), Vector3(-40, 0, -7.4), Vector3(-1, 0, 0), rock, M.PEDRA, 3)
+	Borders.cliff(w, Vector3(40, 0, -7.4), Vector3(40, 0, 7.4), Vector3(1, 0, 0), rock, M.PEDRA, 5)
+	Borders.cliff(w, Vector3(-40, 0, -37), Vector3(40, 0, -37), Vector3(0, 0, -1), rock, M.PEDRA, 7, 7.0, 12.0)
+	# a ravina passa um pouco por baixo das faixas oeste/leste: as duas bordas
+	# se sobrepõem nos cantos em vez de deixar uma quina quadrada aberta.
+	Borders.ravine(w, Vector3(-48, 0, 37), Vector3(48, 0, 37), Vector3(0, 0, 1), rock, M.PEDRA, 9)
 	Borders.rockslide(w, Vector3(0, 0, 35.6), 3.4, rock, M.PEDRA, 11)
 
 ## Abrigo antes da ponte: o descanso antes do clímax (skill de level design:
@@ -985,6 +1123,7 @@ func _rest_area(w: Node3D) -> void:
 		e.position = c + Vector3(rng.randf_range(-0.25, 0.25), 0.04, rng.randf_range(-0.25, 0.25))
 		e.set_meta("ascii_material", M.BRASA)
 		w.add_child(e)
+	Sound.add_point(self, "fogo", c, 0.4)
 	var rp := Node3D.new()
 	rp.set_script(load("res://world/props/rest_point.gd"))
 	rp.name = "Descanso"
@@ -1176,18 +1315,73 @@ const FORD_X := MILL_X - 1.3
 ## ponte velha. Só se chega pelo vau (as pedras do fundo), que o soldado ferido
 ## relata. É a ponte que o mapa antigo de Aren e Mara ainda mostra inteira.
 func _mill_ruins(w: Node3D) -> void:
-	var stone := Color(0.4, 0.41, 0.44)
+	var stone := Color(0.56, 0.54, 0.5)
 	var isle := Vector3(MILL_X, -0.3, 0.6)
-	_natural = true
-	_box(w, isle, Vector3(4.6, 0.6, 4.2), Color(0.22, 0.22, 0.2), M.PEDRA)
-	_natural = false
-	_static(w, isle + Vector3(0, -0.2, 0), Vector3(4.6, 1.0, 4.2))
-	# muretas invisíveis em volta da ilhota (não cair no rio)
-	# (a borda sul tem a abertura do vau)
-	for r in [Rect2(MILL_X - 2.45, -1.6, 0.2, 4.4), Rect2(MILL_X + 2.25, -1.6, 0.2, 4.4), Rect2(MILL_X - 2.3, -1.6, 4.6, 0.2),
-			Rect2(MILL_X - 2.3, 2.65, FORD_X - 0.8 - (MILL_X - 2.3), 0.2), Rect2(FORD_X + 0.8, 2.65, MILL_X + 2.3 - (FORD_X + 0.8), 0.2)]:
-		var rr: Rect2 = r
-		_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(rr.size.x, 3.0, rr.size.y))
+	# ilhota: contorno torto, paredes em estratos até o fundo do rio (material de
+	# penhasco) e topo de musgo; antes era um rochedo escuro de cubos que, visto
+	# do raso, parecia um bloco preto
+	var outline := PackedVector2Array()
+	var tops := PackedFloat32Array()
+	var irng := RandomNumberGenerator.new()
+	irng.seed = 77
+	for i in 22:
+		var a := TAU * i / 22.0
+		var c := cos(a)
+		var sn := sin(a)
+		var e := 3.0
+		var rad := pow(pow(absf(c) / 2.35, e) + pow(absf(sn) / 2.15, e), -1.0 / e) * (1.0 + 0.07 * sin(a * 4.0 + 0.7) + irng.randf_range(-0.03, 0.03))
+		outline.append(Vector2(MILL_X, 0.6) + Vector2(c, sn) * rad)
+		tops.append(0.0)
+	var iw := MeshInstance3D.new()
+	iw.mesh = LowPoly.strata_walls(outline, tops, RIVER_DEEP_Y, Color(0.58, 0.53, 0.46), 771)
+	iw.set_meta("ascii_material", PENHASCO)
+	w.add_child(iw)
+	var itop := MeshInstance3D.new()
+	itop.mesh = LowPoly.cap(outline, tops, Color(0.26, 0.3, 0.2))
+	itop.set_meta("ascii_material", FOLHAGEM_CLARA)
+	w.add_child(itop)
+	var moss := MeshInstance3D.new()
+	moss.mesh = LowPoly.turf(Vector3(3.4, 0.25, 3.0), Color(0.24, 0.32, 0.18), 772)
+	moss.position = Vector3(MILL_X + 0.3, 0.02, 0.4)
+	moss.set_meta("ascii_material", FOLHAGEM_CLARA)
+	w.add_child(moss)
+	# colisão: só o tampo (a parede e a beirada não seguram ninguém; quem chega
+	# pelo vau sobe direto, e em volta há o entulho e a correnteza)
+	var ib := StaticBody3D.new()
+	for msh in [itop.mesh]:
+		var ics := CollisionShape3D.new()
+		ics.shape = (msh as ArrayMesh).create_trimesh_shape()
+		ib.add_child(ics)
+	w.add_child(ib)
+	_static(w, isle + Vector3(0, -0.2, 0), Vector3(4.0, 1.0, 3.6))
+	# beira da ilhota: entulho da ponte velha (pedras de verdade, com colisão),
+	# com a abertura do vau ao sul. Nada de mureta invisível.
+	var per := []
+	for i in 24:
+		var t := float(i) / 24.0
+		var p: Vector2
+		var r := MILL_ISLET
+		if t < 0.25:
+			p = Vector2(lerpf(r.position.x, r.end.x, t * 4.0), r.position.y)
+		elif t < 0.5:
+			p = Vector2(r.end.x, lerpf(r.position.y, r.end.y, (t - 0.25) * 4.0))
+		elif t < 0.75:
+			p = Vector2(lerpf(r.end.x, r.position.x, (t - 0.5) * 4.0), r.end.y)
+		else:
+			p = Vector2(r.position.x, lerpf(r.end.y, r.position.y, (t - 0.75) * 4.0))
+		if p.y > r.end.y - 0.1 and absf(p.x - FORD_X) < 0.9:
+			continue
+		per.append(p)
+	for p in per:
+		_lp_seed += 1
+		var rk := MeshInstance3D.new()
+		var rr := rng.randf_range(0.35, 0.55)
+		rk.mesh = LowPoly.rock(rr, Color(0.4, 0.4, 0.42), _lp_seed, 0.3)
+		rk.position = Vector3(p.x, 0.0, p.y)
+		rk.rotation.y = rng.randf() * TAU
+		rk.set_meta("ascii_material", M.PEDRA)
+		w.add_child(rk)
+		_static(w, Vector3(p.x, 0.4, p.y), Vector3(rr * 1.7, 0.8, rr * 1.7))
 	# pilares quebrados e um pedaço do tabuleiro caído
 	for z in [-4.6, 0.2, 4.8]:
 		var h := 2.2 if z == 0.2 else 1.1
@@ -1199,8 +1393,12 @@ func _mill_ruins(w: Node3D) -> void:
 	var ford := Node3D.new()
 	ford.set_script(Ford)
 	ford.name = "Vau"
-	ford.from = Vector3(FORD_X, 0, 7.0)
-	ford.to = Vector3(FORD_X, 0, 2.5)
+	ford.from = Vector3(FORD_X, 0, 7.0 - RIVER_SHALLOW - 0.15)
+	# termina já em cima da ilhota (passa por cima da beirada de capim dela)
+	ford.to = Vector3(FORD_X, 0, 1.7)
+	ford.start_y = RIVER_BED_Y + 0.25
+	ford.top_y = 0.06
+	_ford = ford
 	w.add_child(ford)
 	var mp := Node3D.new()
 	mp.set_script(MapPoint)
@@ -1219,7 +1417,7 @@ func _plateau(w: Node3D) -> void:
 		tops.append(PLATEAU_H)
 	var walls := MeshInstance3D.new()
 	walls.mesh = LowPoly.strata_walls(outline, tops, -0.4, rock, 404)
-	walls.set_meta("ascii_material", M.PEDRA_MACICA)
+	walls.set_meta("ascii_material", PENHASCO)
 	w.add_child(walls)
 	var top := MeshInstance3D.new()
 	top.mesh = LowPoly.cap(outline, tops, ground)
@@ -1232,7 +1430,7 @@ func _plateau(w: Node3D) -> void:
 	var ftops := PackedFloat32Array([0.0, PLATEAU_H, PLATEAU_H, PLATEAU_H, PLATEAU_H, 0.0])
 	var rw := MeshInstance3D.new()
 	rw.mesh = LowPoly.strata_walls(foot, ftops, -0.4, rock, 405)
-	rw.set_meta("ascii_material", M.PEDRA_MACICA)
+	rw.set_meta("ascii_material", PENHASCO)
 	w.add_child(rw)
 	var rt := MeshInstance3D.new()
 	rt.mesh = LowPoly.cap(foot, ftops, ground)
@@ -1805,6 +2003,70 @@ func _shot_harness() -> void:
 		var lagoa := Sound.surface_at(Vector3(POND.position.x + 2.0, 0.18, POND.get_center().y))
 		print("LAGOA %s  peixes visíveis perto (%s), chegam perto com Aren parado (%.1f m), fogem quando ele corre (%d), píer é madeira (%s)" % [
 			"OK    " if fish.visible and still_d < 4.5 and fled >= 2 and lagoa == "madeira" else "FALHA ", fish.visible, still_d, fled, lagoa])
+	if "--river-test" in args:
+		aren.revive(Vector3(-12.0, 1.2, 9.0))
+		await get_tree().create_timer(0.6).timeout
+		aren.scripted = true
+		aren.scripted_dir = Vector2(0, -1)
+		await get_tree().create_timer(3.0).timeout
+		var inr: Vector3 = aren.global_position
+		var feet := inr.y - 0.88
+		var surf := Sound.surface_at(Vector3(inr.x, feet, inr.z))
+		var rings := 0
+		for r in find_child("Rastros", true, false)._rings:
+			if r[2] < 1.5:
+				rings += 1
+		aren.scripted_dir = Vector2(0, 1)
+		await get_tree().create_timer(3.0).timeout
+		aren.scripted_dir = Vector2.ZERO
+		var out: Vector3 = aren.global_position
+		# anda até o joelho e a correnteza o segura antes da trava (z entre 2,4 e 3,8)
+		var ok := rings >= 2 and inr.z < 7.0 - RIVER_SHALLOW and inr.z > 7.0 - RIVER_STOP - 0.2 and feet < RIVER_BED_Y and surf == "agua" and out.z > 7.5 and out.y > 0.5
+		# poça: com o chão molhado, atravessar uma deixa anéis da poça (material 22)
+		var wx1 := get_tree().get_first_node_in_group("clima")
+		wx1.wetness = 1.0
+		await get_tree().process_frame
+		var pc: Node3D = get_tree().get_nodes_in_group("poca")[0]
+		aren.revive(pc.global_position + Vector3(0, 0.88 + 0.3, 2.2))
+		await get_tree().create_timer(0.4).timeout
+		aren.scripted = true
+		aren.scripted_dir = Vector2(0, -1)
+		var puddle_rings := 0
+		for tq in 10:
+			await get_tree().create_timer(0.2).timeout
+			for r in find_child("Rastros", true, false)._rings:
+				if r[2] < 0.25 and int(r[0].get_meta("ascii_material", 0)) == 22:
+					puddle_rings += 1
+		aren.scripted_dir = Vector2.ZERO
+		aren.scripted = false
+		wx1.wetness = 0.0
+		ok = ok and puddle_rings >= 2
+		print("POCA rastros na poça: %d" % puddle_rings)
+		print("RIO %s  entra no raso e o pé afunda (z %.1f, pé %.2f, som %s), deixa rastros (%d anéis), para no fundo, sai pela margem (z %.1f)" % ["OK    " if ok else "FALHA ", inr.z, feet, surf, rings, out.z])
+	if "--river-walk-test" in args:
+		# seguir o rio pelo raso, de um lado e do outro da ponte, sem parede invisível
+		var legs := [[Vector3(-34.0, 1.2, 9.0), -6.0], [Vector3(6.5, 1.2, 9.0), 36.0]]
+		var res2 := []
+		var ok2 := true
+		for lg in legs:
+			aren.revive(lg[0])
+			await get_tree().create_timer(0.5).timeout
+			aren.scripted = true
+			aren.scripted_dir = Vector2(0, -1)
+			await get_tree().create_timer(1.3).timeout
+			aren.scripted_run = true
+			aren.scripted_dir = Vector2(1, 0)
+			var t0 := 0.0
+			while t0 < 14.0 and aren.global_position.x < float(lg[1]):
+				await get_tree().create_timer(0.25).timeout
+				t0 += 0.25
+			aren.scripted_dir = Vector2.ZERO
+			aren.scripted_run = false
+			var q: Vector3 = aren.global_position
+			res2.append("%s → %s" % [lg[0].x, q.snapped(Vector3.ONE * 0.1)])
+			ok2 = ok2 and q.x >= float(lg[1]) - 0.5 and q.z > 2.0 and q.z < 7.0
+		aren.scripted = false
+		print("RIOANDA %s  segue o rio pelo raso sem bater em nada: %s" % ["OK    " if ok2 else "FALHA ", ", ".join(res2)])
 	if "--edge-test" in args:
 		var probes := [[Vector3(-35.0, 1.2, 20.0), Vector2(-1, 0), "oeste"], [Vector3(35.0, 1.2, 32.0), Vector2(1, 0), "leste"],
 			[Vector3(8.0, 1.2, 33.0), Vector2(0, 1), "sul (ravina)"], [Vector3(-30.0, 1.2, -33.0), Vector2(0, -1), "norte"]]
@@ -1840,7 +2102,8 @@ func _shot_harness() -> void:
 		await get_tree().create_timer(2.0).timeout
 		var z1: float = await walk.call(4.5)
 		await get_tree().create_timer(0.3).timeout
-		var ok := z0 > 6.5 and z1 < 2.5 and Cartography.level(&"vau_moinho") == 2
+		# antes do relato: entra no raso e a correnteza o segura antes da ilhota
+		var ok := z0 > 2.9 and z1 < 2.5 and Cartography.level(&"vau_moinho") == 2
 		print("VAU %s  fechado antes do relato (z %.1f), atravessa andando depois (z %.1f), fica conhecido (%d)" % ["OK    " if ok else "FALHA ", z0, z1, Cartography.level(&"vau_moinho")])
 	if "--hud-test" in args:
 		var hud := find_child("HUD", true, false)
@@ -2151,7 +2414,7 @@ func _audio_test(aren: Node3D) -> void:
 	res.append(["pedra mais seca que grama", st["passo_pedra"].seg <= st["passo_grama"].seg and st["aco_perfeito"].seg > st["aco"].seg, ""])
 	# superfícies
 	var surf := {Vector3(0, 0.3, 4): "pedra", Vector3(0, 0, 20): "terra", Vector3(-10, 0, 22): "grama",
-		Vector3(16, 0.18, POND.get_center().y): "madeira", Vector3(21, -0.3, 4): "agua", CHAPEL + Vector3(0, 0, 1): "pedra"}
+		Vector3(16, 0.18, POND.get_center().y): "madeira", Vector3(21, -0.75, 5.5): "agua", CHAPEL + Vector3(0, 0, 1): "pedra"}
 	var wrong := []
 	for p in surf:
 		if Sound.surface_at(p) != surf[p]:
@@ -2202,6 +2465,8 @@ func _audio_test(aren: Node3D) -> void:
 	aren.revive(Vector3(0, 1.2, 12.0))
 	aren.model.put_sword(true)
 	aren._drawn = true
+	aren._wpn_state = ""
+	aren._idle_t = 0.0
 	await get_tree().create_timer(0.3).timeout
 	aren.attack(&"aren_pesado")
 	await get_tree().create_timer(1.2).timeout
@@ -2216,6 +2481,34 @@ func _audio_test(aren: Node3D) -> void:
 	await get_tree().create_timer(4.0).timeout
 	res.append(["chuva sobe com a tempestade", Sound.target_db("chuva") > -20.0, "%.1f dB (rain %.2f)" % [Sound.target_db("chuva"), wx.rain]])
 	wx.set_estado(0)
+	# ambiente novo: fogueira perto do abrigo; sapos só à noite na lagoa
+	aren.revive(Vector3(-6.0, 1.2, 12.0))
+	await get_tree().create_timer(2.5).timeout
+	res.append(["fogueira estala perto do abrigo", Sound.loop_db("fogo") > -18.0, "%.1f dB" % Sound.loop_db("fogo")])
+	var skyn := get_tree().get_first_node_in_group("tempo")
+	var h0: float = skyn.hour
+	aren.revive(Vector3(POND.get_center().x, 1.2, POND.end.y + 1.5))
+	skyn.hour = 13.0
+	await get_tree().create_timer(2.0).timeout
+	var frogs_day := Sound.target_db("sapos")
+	skyn.hour = 23.0
+	await get_tree().create_timer(2.5).timeout
+	var frogs_night := Sound.target_db("sapos")
+	skyn.hour = h0
+	res.append(["sapos na lagoa só à noite", frogs_day < -70.0 and frogs_night > -35.0, "dia %.0f dB, noite %.0f dB" % [frogs_day, frogs_night]])
+	# música: acordes revezando e notas dedilhadas
+	Sound.counts.erase("musica")
+	# a música sobe devagar a partir do silêncio; espera ela estar audível e
+	# agenda a próxima nota (o intervalo normal é sorteado entre 4 e 16 s)
+	for i in 40:
+		if Sound._music_db > -40.0:
+			break
+		await get_tree().create_timer(0.25).timeout
+	Sound._pluck_t = 0.5
+	await get_tree().create_timer(2.0).timeout
+	var st2 := Sound.stats()
+	res.append(["música toca (acordes e dedilhado)", Sound.counts.get("musica", 0) >= 1 and Sound._pads[Sound._pad_cur].playing and Sound.bank["acorde_la"][0].loop_mode == AudioStreamWAV.LOOP_FORWARD and Sound.bank.has("canto") and Sound.bank.has("tambor"),
+		"%d notas, acorde %s" % [Sound.counts.get("musica", 0), Sound.CHORD_ORDER[Sound._chord_i]]])
 	# silêncio
 	Sound.silence(0.5)
 	await get_tree().create_timer(0.8).timeout

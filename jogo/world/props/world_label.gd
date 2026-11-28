@@ -44,4 +44,5 @@ func _process(delta: float) -> void:
 	if view and not view.cam.is_position_behind(global_position):
 		var uv: Vector2 = view.cam.unproject_position(global_position) / Vector2(view.world_vp.size)
 		var px: Vector2 = uv * (_label.get_parent() as Control).size
-		_label.position = (px / Vector2(8, 14)).floor() * Vector2(8, 14) - Vector2(_label.size.x * 0.5, 0)
+		var cp: Vector2 = view.cell_px
+		_label.position = (px / cp).floor() * cp - Vector2(_label.size.x * 0.5, 0)

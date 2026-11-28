@@ -36,6 +36,16 @@ static func cliff(parent: Node3D, a: Vector3, b: Vector3, out: Vector3, col: Col
 			mi.rotation.y = yaw + rng.randf_range(-0.12, 0.12)
 			mi.set_meta("ascii_material", mid)
 			parent.add_child(mi)
+			if row == 0:
+				# a colisão é a própria rocha (nada de parede invisível na frente)
+				var cb := StaticBody3D.new()
+				var cs := CollisionShape3D.new()
+				var sh := (mi.mesh as ArrayMesh).create_trimesh_shape()
+				sh.backface_collision = true
+				cs.shape = sh
+				cb.add_child(cs)
+				cb.transform = mi.transform
+				parent.add_child(cb)
 			if top_mid >= 0:
 				# capim no topo, cobrindo a borda irregular do rochedo
 				var tf := MeshInstance3D.new()
@@ -54,7 +64,8 @@ static func cliff(parent: Node3D, a: Vector3, b: Vector3, out: Vector3, col: Col
 					pt.position = Vector3(c.x, base_y + h * 1.02, c.z) + off
 					pt.set_meta("ascii_material", tree_mid)
 					parent.add_child(pt)
-	_wall(parent, a + out * 0.4, b + out * 0.4, 8.0, 0.8)
+	# trava de segurança bem atrás da rocha (não se chega a vê-la)
+	_wall(parent, a + out * 6.5, b + out * 6.5, 14.0, 1.0)
 
 ## Beira de ravina de a até b (lado da câmera): pedras baixas na beira, a
 ## face de rocha descendo para o escuro e a colisão na beira.
@@ -66,31 +77,60 @@ static func ravine(parent: Node3D, a: Vector3, b: Vector3, out: Vector3, col: Co
 	var length := d.length()
 	d /= length
 	out = Vector3(out.x, 0, out.z).normalized()
-	var yaw := atan2(-d.z, d.x)
-	# pedras na beira
-	var k := 0
-	var t := 0.0
-	while t < length:
-		var p := a + d * t + out * rng.randf_range(0.1, 0.5)
+	# A antiga fileira de caixas low-poly fazia a quina sul/oeste terminar como
+	# um bloco retangular. Agora a face é uma queda contínua em estratos: o topo
+	# ondula, a parede ganha saliências e a base some no escuro da ravina.
+	var n := maxi(2, int(length / 1.6))
+	var step := length / n
+	var lip := PackedVector2Array()
+	var backs := PackedVector2Array()
+	var lip_y := PackedFloat32Array()
+	for i in n + 1:
+		var t := i * step
+		var wave := sin(t * 0.31 + seed) * 0.18 + sin(t * 0.73 + seed * 0.17) * 0.08
+		var jitter := rng.randf_range(-0.07, 0.07)
+		var offset := (0.28 + wave + jitter) if i > 0 and i < n else 0.25
+		var p := Vector2(a.x, a.z) + Vector2(d.x, d.z) * t + Vector2(out.x, out.z) * offset
+		lip.append(p)
+		backs.append(p + Vector2(out.x, out.z) * (1.2 + 0.22 * sin(t * 0.47 + seed)))
+		lip_y.append(0.18 + wave * 0.35 + jitter * 0.25)
+	var outline := PackedVector2Array(lip)
+	var tops := PackedFloat32Array(lip_y)
+	for i in range(n, -1, -1):
+		outline.append(backs[i])
+		tops.append(lip_y[i])
+	var face := MeshInstance3D.new()
+	face.mesh = LowPoly.strata_walls(outline, tops, -9.0, col.lightened(0.38), seed + 101)
+	face.set_meta("ascii_material", mid)
+	parent.add_child(face)
+	var cap := MeshInstance3D.new()
+	cap.mesh = LowPoly.cap(outline, tops, col.darkened(0.1))
+	cap.set_meta("ascii_material", mid)
+	parent.add_child(cap)
+	# Afloramentos parcialmente embutidos na face. Sem eles, a projeção 3/4
+	# achata as fiadas e o paredão parece um painel; as pedras criam escala e
+	# quebras de luz entre os estratos.
+	for i in 32:
+		var t := rng.randf_range(0.8, length - 0.8)
+		var p := Vector2(a.x, a.z) + Vector2(d.x, d.z) * t + Vector2(out.x, out.z) * rng.randf_range(1.35, 2.2)
+		var h := rng.randf_range(0.8, 2.4)
+		var w := rng.randf_range(1.2, 3.8)
+		var dep := rng.randf_range(0.8, 1.8)
+		var rock := MeshInstance3D.new()
+		rock.mesh = LowPoly.crag(Vector3(w, h, dep), col.lightened(rng.randf_range(0.16, 0.4)), seed * 73 + i)
+		rock.position = Vector3(p.x, rng.randf_range(-6.2, -0.7), p.y)
+		rock.rotation.y = atan2(-d.z, d.x) + rng.randf_range(-0.3, 0.3)
+		rock.set_meta("ascii_material", mid)
+		parent.add_child(rock)
+	# Pedras de queda, concentradas nas duas quinas e espalhadas pelo pé.
+	for i in 54:
+		var t := rng.randf() * length
+		var p := Vector2(a.x, a.z) + Vector2(d.x, d.z) * t + Vector2(out.x, out.z) * rng.randf_range(1.0, 3.4)
+		var r := rng.randf_range(0.25, 0.85)
 		var mi := MeshInstance3D.new()
-		mi.mesh = LowPoly.rock(rng.randf_range(0.3, 0.65), col.lightened(0.05), seed * 17 + k, 0.4)
-		mi.position = Vector3(p.x, 0.0, p.z)
+		mi.mesh = LowPoly.rock(r, col.lightened(rng.randf_range(0.02, 0.12)), seed * 17 + i, 0.45)
+		mi.position = Vector3(p.x, rng.randf_range(-7.8, -6.4), p.y)
 		mi.rotation.y = rng.randf() * TAU
-		mi.set_meta("ascii_material", mid)
-		parent.add_child(mi)
-		t += rng.randf_range(0.9, 1.7)
-		k += 1
-	# a face descendo
-	var n := maxi(1, int(length / 4.0))
-	var seg := length / n
-	for i in n:
-		var h := rng.randf_range(7.0, 11.0)
-		var size := Vector3(seg * 1.2, h, rng.randf_range(1.2, 2.0))
-		var c := a + d * (seg * (i + 0.5)) + out * (0.9 + rng.randf_range(0.0, 0.5))
-		var mi := MeshInstance3D.new()
-		mi.mesh = LowPoly.crag(size, col.darkened(0.25 + rng.randf_range(0.0, 0.15)), seed * 41 + i)
-		mi.position = Vector3(c.x, -0.35 - h * 0.5, c.z)
-		mi.rotation.y = yaw
 		mi.set_meta("ascii_material", mid)
 		parent.add_child(mi)
 	_wall(parent, a + out * 0.3, b + out * 0.3, 3.0, 0.4)
@@ -195,6 +235,18 @@ static func ridge(parent: Node3D, a: Vector3, b: Vector3, out: Vector3, col: Col
 	_wall(parent, a + out * (depth + 0.5), b + out * (depth + 0.5), 14.0, 1.0)
 	# pedras caídas na base e alguns pinheiros no alto (na metade de fora)
 	for i in range(0, n, 2):
+		# Afloramentos presos à face voltada para o campo. Eles quebram o plano
+		# alto do paredão na vista 3/4 (as pedras da base sozinhas não apareciam).
+		if heights[i] > 2.0 and rng.randf() < 0.7:
+			var fp := inner[i] - o * rng.randf_range(0.1, 0.45)
+			var fh := rng.randf_range(0.7, 1.7)
+			var outcrop := MeshInstance3D.new()
+			outcrop.mesh = LowPoly.crag(Vector3(rng.randf_range(1.1, 2.7), fh, rng.randf_range(0.7, 1.25)),
+				col.lightened(rng.randf_range(0.12, 0.32)), seed * 19 + i)
+			outcrop.position = Vector3(fp.x, heights[i] * rng.randf_range(0.25, 0.68), fp.y)
+			outcrop.rotation.y = atan2(-d.y, d.x) + rng.randf_range(-0.2, 0.2)
+			outcrop.set_meta("ascii_material", mid)
+			parent.add_child(outcrop)
 		if rng.randf() < 0.55:
 			var p := inner[i] - o * rng.randf_range(0.2, 0.9)
 			var rk := MeshInstance3D.new()

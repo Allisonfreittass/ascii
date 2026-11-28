@@ -21,11 +21,11 @@ uniform vec2 cell_px = vec2(8.0, 14.0);
 // mat_tint = (cor do material, força)
 // mat_col  = (ganho, força da paleta, reflexivo, -)
 // mat_glow = (cor do brilho, água parada 0..1)
-uniform vec4 mat_ms[25];
-uniform vec4 mat_expo[25];
-uniform vec4 mat_tint[25];
-uniform vec4 mat_col[25];
-uniform vec4 mat_glow[25];
+uniform vec4 mat_ms[32];
+uniform vec4 mat_expo[32];
+uniform vec4 mat_tint[32];
+uniform vec4 mat_col[32];
+uniform vec4 mat_glow[32];
 
 const int MODE_GRADE = 0;
 const int MAT_METAL = 8;
@@ -33,7 +33,7 @@ const int MODE_PASSAGEM = 1;
 const int MODE_VAZIO = 2;
 const float LEVELS = 16.0;
 
-int mat_at(vec2 uv) { return clamp(int(round(texture(id_tex, uv).r * 32.0)), 0, 24); }
+int mat_at(vec2 uv) { return clamp(int(round(texture(id_tex, uv).r * 32.0)), 0, 31); }
 float depth_at(vec2 uv) { return texture(id_tex, uv).g; }
 float lum(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -119,6 +119,15 @@ int edge_code(vec2 cuv, vec2 cell_uv, int m) {
 
 // Estado por célula (ascii_state): R = material*80 + nível*5 + aresta, GBA = cor média.
 // Inteiros são exatos em float16 até 2048 (23*80 + 15*5 + 4 = 1919).
-int state_mat(vec4 s) { return int(floor((s.r + 0.5) / 80.0)); }
-float state_level(vec4 s) { return floor((s.r - float(state_mat(s)) * 80.0 + 0.5) / 5.0); }
-int state_edge(vec4 s) { return int(round(s.r - float(state_mat(s)) * 80.0 - state_level(s) * 5.0)); }
+// Materiais 25..31 (M8: penhasco) usam o lado negativo: -(1 + (m-25)*80 + ...),
+// para que tudo continue exato em float16 (|valor| <= 2048).
+const int MAT_SPLIT = 25;
+float state_v(vec4 s) { return s.r < -0.5 ? -s.r - 1.0 : s.r; }
+float state_rest(vec4 s) { float v = state_v(s); return v - floor((v + 0.5) / 80.0) * 80.0; }
+int state_mat(vec4 s) { return (s.r < -0.5 ? MAT_SPLIT : 0) + int(floor((state_v(s) + 0.5) / 80.0)); }
+float state_level(vec4 s) { return floor((state_rest(s) + 0.5) / 5.0); }
+int state_edge(vec4 s) { float r = state_rest(s); return int(round(r - floor((r + 0.5) / 5.0) * 5.0)); }
+float state_encode(int m, float k, int e) {
+	if (m >= MAT_SPLIT) return -(1.0 + float(m - MAT_SPLIT) * 80.0 + k * 5.0 + float(e));
+	return float(m) * 80.0 + k * 5.0 + float(e);
+}

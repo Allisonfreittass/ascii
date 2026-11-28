@@ -15,6 +15,11 @@ Pedidos registrados durante a fatia vertical que ficam para o polimento (M8) ou 
 | 9 | ~~**Bordas do mundo sem parede invisível.**~~ **Feito.** | Nível | Paredões a oeste, leste e norte; ravina ao sul (lado da câmera); estrada cortada por desmoronamento; no prólogo, o mar ao norte. `tecnico/arquitetura.md` §8. |
 | 10 | ~~**Água parada como espelho, peixes; terreno alto com capim** (referências de poças e "high ground").~~ **Feito.** | Render/nível | Material de poça com `mirror` (sem ondulação, reflexo forte); a Lagoa Parada cheia até a borda com ele, refletindo a lua (que acompanha Aren, como no infinito) e Aren; peixes que vagam, fogem da corrida e chegam perto de quem fica parado. Capim e pinheiros no topo dos paredões; platô "Alto de Veyr" com degraus, baú e marco de pedras. |
 | 11 | ~~**Penhascos e platô destoando das referências.**~~ **Feito.** | Nível/arte | Penhascos em estratos com contorno irregular; a grama do campo continua no alto; rampa de capim no platô; luz de preenchimento do lado da câmera. `tecnico/arquitetura.md` §8. |
+| 12 | ~~**Material próprio de penhasco; poça parecida com pedra.**~~ **Feito.** | Filtro | Material 25 (penhasco); poça só com `.,~`. `tecnico/render-ascii.md` §14. |
+| 13 | ~~**Rio: fluxo melhor, andar no raso, rastros na água e nas poças.**~~ **Feito.** | Água | Fluxo mais rápido no meio (flow map), esteiras atrás da ponte e da ilhota, faixa rasa mais clara; rastros em anéis (`world/props/ripples.gd`). |
+| 14 | ~~**Visual muito ASCII; deveria ser suave, ASCII só de perto.**~~ **Feito.** | Filtro | Intensidade do ASCII e tamanho dos caracteres nas configurações. |
+| 15 | ~~**Sons ambientes melhores e música ambiente.**~~ **Feito.** | Som | Música sintetizada medieval (bordões em quintas, alaúde dórico, cantochão, tambor distante; some no combate), fogueira, folhas, sapos, coruja, corvos. |
+| 16 | ~~**Paredes invisíveis no rio e nas bordas.**~~ **Feito.** | Nível | Correnteza, queda d'água e ondas no lugar das paredes; colisão dos penhascos é a rocha. `tecnico/arquitetura.md` §8. |
 
 ## Decisão: mundo contínuo em chunks
 

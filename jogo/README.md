@@ -108,6 +108,10 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--ford-test`: o vau fecha antes do relato do soldado e se atravessa andando depois.
 - `--edge-test`: anda contra os paredões e a ravina das bordas; ninguém sai do mundo.
 - `--alto-test`: sobe a rampa de capim até o platô Alto de Veyr.
+- `--river-test`: entra no raso do rio (o pé afunda), deixa rastros, a correnteza segura, sai pela margem; e rastros numa poça.
+- `--river-walk-test`: segue o rio pelo raso dos dois lados da ponte sem bater em parede invisível.
+- `--scene=prologo --sea-test`: entra no mar do prólogo, as ondas seguram, volta à praia.
+- `--ascii=N` e `--celula=N`: força a intensidade do ASCII (0..1) e o tamanho dos caracteres (0, 1, 2) numa captura.
 - `--pond-test`: peixes da lagoa (aparecem perto, chegam perto de Aren parado, fogem da corrida).
 
 Teste com pessoas: `producao/teste-m8.md`; números das sessões: `godot --headless --path jogo --script res://tools/playtest_report.gd`.
@@ -116,6 +120,8 @@ Teste com pessoas: `producao/teste-m8.md`; números das sessões: `godot --headl
 - `--bench`: tempo de quadro por ablação (rode com `--disable-vsync --max-fps 0`).
 
 ## Som (M8)
+
+Música (barramento Musica, volume próprio nas configurações), medieval: bordões de sanfona em quintas e oitavas (sem terças, como o organum), alaúde no modo dórico de lá, cantochão em quintas paralelas (vozes distantes) e um tambor de moldura longe, de dia. Some no combate. Ambiente: vento, rio, cachoeira, mar, chuva, trovão, grilos, pássaros, fogueira, folhas, sapos (noite), coruja e corvos.
 
 Nada de arquivo de áudio: `audio/synth.gd` gera cada som ao abrir o jogo (≈1 s, numa thread) e `audio/sound.gd` (autoload `Sound`) mistura as camadas pelo lugar onde Aren está. A cena diz onde há água (`Sound.add_area` / `add_point`) e qual é o chão (`surface_at(pos)`: grama, terra, pedra, madeira, água). Na chuva, grama e terra viram lama e pisar numa poça é um respingo. Barramentos: Master (volume da configuração) ← Mundo (`Sound.silence()` / `unsilence()`) ← Ambiente (abaixa nas conversas) e Efeitos. O título começa em silêncio e o prólogo cala o mundo antes de "O ÚLTIMO MAPA".
 

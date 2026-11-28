@@ -13,8 +13,10 @@ const LowPoly := preload("res://world/props/lowpoly.gd")
 @export var from := Vector3.ZERO
 @export var to := Vector3.ZERO
 @export var width := 1.4
-## Altura do topo do caminho (as pedras ficam um pouco acima da água).
+## Altura do topo do caminho no fim (as pedras ficam um pouco acima da água)
+## e no começo (start_y; NAN = igual ao fim). O caminho sobe em rampa.
 @export var top_y := -0.15
+@export var start_y := NAN
 
 var _stones: Array[MeshInstance3D] = []
 var _walk: CollisionShape3D
@@ -28,26 +30,23 @@ func _ready() -> void:
 	var length := dir.length()
 	var yaw := atan2(dir.x, dir.z)
 	var mid := (from + to) * 0.5
+	var y0 := top_y if is_nan(start_y) else start_y
+	var a3 := Vector3(from.x, y0, from.z)
+	var b3 := Vector3(to.x, top_y, to.z)
 	# chão do caminho (só colisão) e a trava na margem enquanto não se sabe do vau
 	var body := StaticBody3D.new()
 	body.name = "Caminho"
 	add_child(body)
 	_walk = CollisionShape3D.new()
 	var ws := BoxShape3D.new()
-	ws.size = Vector3(width, 0.4, length + 0.6)
+	ws.size = Vector3(width, 0.4, (b3 - a3).length() + 0.6)
 	_walk.shape = ws
-	_walk.position = Vector3(mid.x, top_y - 0.2, mid.z)
-	_walk.rotation.y = yaw
+	# caixa inclinada de a3 a b3 (o topo é o caminho)
+	var basis := Basis.looking_at((b3 - a3).normalized(), Vector3.UP)
+	_walk.transform = Transform3D(basis, (a3 + b3) * 0.5 - basis.y * 0.2)
 	body.add_child(_walk)
-	# paredes dos lados: a correnteza (não se sai do vau para o rio)
-	for sx in [-1.0, 1.0]:
-		var side := CollisionShape3D.new()
-		var ss := BoxShape3D.new()
-		ss.size = Vector3(0.2, 3.0, length)
-		side.shape = ss
-		side.position = Vector3(mid.x, 1.0, mid.z) + Vector3(cos(yaw), 0, -sin(yaw)) * sx * (width * 0.5 + 0.1)
-		side.rotation.y = yaw
-		body.add_child(side)
+	# sem paredes: fora das pedras é a correnteza do rio que empurra (a cena
+	# desliga o empurrão no corredor do vau quando ele está aberto: is_open)
 	_block = CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = Vector3(width + 0.2, 3.0, 0.3)
@@ -64,7 +63,8 @@ func _ready() -> void:
 		mi.mesh = LowPoly.rock(0.42, Color(0.36, 0.36, 0.38), 900 + i, 0.15)
 		mi.scale = Vector3(1.2, 0.55, 0.9)
 		mi.rotation.y = yaw + (0.4 if i % 2 == 0 else -0.3)
-		mi.position = Vector3(p.x + (0.22 if i % 2 == 0 else -0.22), top_y - 0.9, p.z)
+		mi.position = Vector3(p.x + (0.22 if i % 2 == 0 else -0.22), lerpf(y0, top_y, t) - 0.9, p.z)
+		mi.set_meta("y_open", lerpf(y0, top_y, t) - 0.12)
 		mi.set_meta("ascii_material", 2)   # pedra
 		add_child(mi)
 		_stones.append(mi)
@@ -76,10 +76,10 @@ func _known() -> bool:
 func _apply(open: bool, instant := false) -> void:
 	_open = open
 	_walk.disabled = not open
-	_block.disabled = open
+	_block.disabled = true   # nada de parede invisível: fechado, só não há pedras
 	for i in _stones.size():
 		var s := _stones[i]
-		var y := top_y - 0.12 if open else top_y - 0.9
+		var y: float = (s.get_meta("y_open") as float) if open else (s.get_meta("y_open") as float) - 0.8
 		if instant:
 			s.position.y = y
 		else:

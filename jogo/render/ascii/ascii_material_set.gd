@@ -2,7 +2,9 @@
 ## (índice = ID, ver tecnico/render-ascii.md §4) e uma paleta por região.
 extends Resource
 
-const MAX_MATERIALS := 25  # 24*80+79 = 1999 ainda é exato em float16 (estado por célula)
+## 0..24 no estado direto (24*80+79 = 1999, exato em float16); 25..31 no lado
+## negativo (ascii_common: state_encode). O ID vai como id/32 (exato até 31).
+const MAX_MATERIALS := 32
 
 ## Índice = ID de material. Entradas vazias usam o material 2 (pedra).
 @export var materials: Array[Resource] = []

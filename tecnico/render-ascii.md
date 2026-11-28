@@ -61,7 +61,7 @@ A tabela vive em `jogo/render/ascii/materials.tres` (um `AsciiMaterialDef` por I
 |---|---|---|---|---|---|
 | 0 | céu / vazio | vazio | — | — | portão aberto, lâmpadas das luzes habitadas |
 | 1 | névoa | grade | 1 | ` .'`:;` | |
-| 2 | pedra | grade | 1 | ` .-:+=*` | ponte, chão da margem; sem `# % @` para não competir |
+| 2 | pedra | grade | 1 | ` .-:+=*` | rocha natural e penhascos mantêm valor mínimo para as camadas não sumirem na sombra; sem `# % @` para não competir |
 | 3 | madeira | grade | 1 | ` .-:+=x` | |
 | 4 | água | grade | 1 | ` .-~=` | reflexiva (§7) |
 | 5 | vegetação rasteira | **passagem** | — | — | grama em traços e o chão quase preto embaixo |
@@ -230,3 +230,12 @@ A biblioteca (JavaScript, MIT) não roda no Godot e não tem entrada de imagem; 
 - **Subir degrau** (`aren.gd`): ao bater numa parede baixa, testa se o corpo cabe erguido até 35 cm e um pouco à frente, sobe e assenta no degrau. Junto com a rampa da cabeceira sul e os lados da ponte abertos em terra, ele volta para a ponte de qualquer lado.
 - **Peso da armadura** (`aren.gd`): a velocidade tem módulo e direção separados. A direção gira com limite (9 rad/s andando, 3 correndo), e curvas fechadas custam até 45% da velocidade. Inverter correndo obriga a frear primeiro (≈0,65 s até andar para o outro lado), e soltar o direcional correndo freia em ≈0,5 s, em ≈1,3 m, com pose própria: pé da frente fincado, tronco para trás, agachado, braços e capa jogados para a frente. O corpo olha para onde o movimento vai (sem deslizar de lado), inclina para dentro nas curvas, e o tronco é uma mola puxada pela aceleração, que balança ao parar.
 - **Aren** (`actors/aren/`): modelo de primitivas arredondadas sobre um esqueleto de pivôs; animação procedural por tabelas de 8 poses de marcha (caminhada e corrida, Catmull-Rom periódico, misturadas pela velocidade), altura do quadril pela perna de apoio, peso lateral, rotação de quadril e tronco, abas da sobreveste empurradas pelas coxas, capa em molas. Ver comentários em `aren.gd`.
+
+## 14. Intensidade do ASCII e células menores (M8, pedido do usuário)
+
+Referência: um vídeo em que "só se vê que é ASCII prestando atenção". O filtro mistura duas saídas no modo grade: a clássica (só glifos) e uma suave, que é a cor da cena no pixel (com a paleta) modulada pelo glifo (clareia onde há tinta, escurece onde não há). `ascii_amount` (0..1) escolhe a mistura; 1 é o visual de antes.
+
+- Configuração do jogador (`Profile.config`): `ascii` (intensidade, padrão 0,3) e `celula` (0 grandes 8×14, 1 médios 6×10, padrão, 2 pequenos 5×8). Tela de título → Configurações. `AsciiView.apply_style()`; capturas podem forçar com `--ascii=N` e `--celula=N`.
+- O tamanho visível da câmera não muda com a célula (a célula só define o passo de encaixe).
+- **Materiais 25..31:** o estado por célula guarda `material×80 + nível×5 + aresta` em float16; até 24 é exato. Os materiais 25 a 31 usam o lado negativo (`state_encode` em `ascii_common.gdshaderinc`). O 25 é o **penhasco** (rocha em estratos, tom de arenito, arestas nas saliências).
+- **Poça × pedra:** a poça usa só `.,~` e tom azul forte; a pedra usa `-:+=*`. Antes as duas tinham `-` e `=` e se confundiam.

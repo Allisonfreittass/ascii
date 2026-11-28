@@ -49,6 +49,11 @@ uniform vec3 light_color = vec3(0.95, 0.66, 0.23);
 uniform float vision_mode : hint_range(0.0, 1.0) = 0.0;
 uniform float glitch : hint_range(0.0, 1.0) = 0.0;
 // modo de comparação: pontilhado Bayer 4x4 em vez de glifos
+// Intensidade do ASCII (M8, pedido do usuário: "só vê que é ASCII se prestar
+// atenção"). 1 = só glifos (o visual de antes). Abaixo disso a imagem colorida
+// volta como base e o glifo vira textura: clareia onde há tinta, escurece onde
+// não há. Ver tecnico/render-ascii.md §14.
+uniform float ascii_amount : hint_range(0.0, 1.0) = 0.3;
 uniform bool dither_mode = false;
 uniform float dither_px = 3.0;
 
@@ -112,7 +117,7 @@ void fragment() {
 
 	// raio-x: personagem coberto (árvore, estandarte, muralha) aparece apagado
 	// por cima do que o cobre, com o contorno claro
-	int mx = clamp(int(round(texture(xray_tex, uv).r * 32.0)), 0, 24);
+	int mx = clamp(int(round(texture(xray_tex, uv).r * 32.0)), 0, 31);
 	bool xray = !is_char && near_char && mat_ms[mx].w > 0.5 && mode != MODE_VAZIO;
 
 	vec3 outc = background;
@@ -128,7 +133,7 @@ void fragment() {
 		bool rim = false;
 		vec2 nb[4] = { vec2(o.x, 0.0), vec2(-o.x, 0.0), vec2(0.0, o.y), vec2(0.0, -o.y) };
 		for (int k = 0; k < 4; k++)
-			rim = rim || mat_ms[clamp(int(round(texture(xray_tex, cuv + nb[k]).r * 32.0)), 0, 24)].w < 0.5;
+			rim = rim || mat_ms[clamp(int(round(texture(xray_tex, cuv + nb[k]).r * 32.0)), 0, 31)].w < 0.5;
 		v = rim ? 0.9 : 0.45;
 		int idx = int(round(texelFetch(ramp_lut, ivec2(int(v * LEVELS), mx), 0).r * 255.0));
 		a = clamp(glyph(idx, fract(px / cs)) * small_ink, 0.0, 1.0);
@@ -204,7 +209,11 @@ void fragment() {
 		a = glyph(idx, local);
 		// células pequenas: o glifo reduzido perde tinta no filtro linear; compensa
 		if (sc < 0.99) a = clamp(a * small_ink, 0.0, 1.0);
-		outc = background + col * a;
+		vec3 classic = background + col * a;
+		// base suave: a cor da cena no pixel (com a paleta), modulada pelo glifo
+		vec3 smooth_c = max(background, grade(scene_color(uv, mp) * mat_col[mp].x, mp));
+		vec3 soft = smooth_c * (0.62 + 0.7 * a);
+		outc = mix(soft, classic, ascii_amount);
 	}
 
 	// luzes habitadas e seus reflexos

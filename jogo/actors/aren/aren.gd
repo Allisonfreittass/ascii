@@ -119,6 +119,10 @@ var _atk_w := 0.0
 var _anim_pose: StringName = &""
 var _dodge_dir := Vector2.ZERO
 var _knock := Vector2.ZERO
+## Água (escrito pela cena a cada quadro): wade 0..1 = quão fundo (anda mais
+## devagar); water_push = empurrão da correnteza em m/s, somado ao movimento.
+var wade := 0.0
+var water_push := Vector2.ZERO
 var _buffer := ""
 var _buffer_t := 0.0
 var _punish_t := 0.0
@@ -220,7 +224,7 @@ func _physics_process(delta: float) -> void:
 			_heading = _heading.rotated(clampf(ang, -max_turn * delta, max_turn * delta)).normalized()
 			# curva fechada custa velocidade
 			var turn_cost := clampf(absf(ang) / PI, 0.0, 1.0) * 0.45 * fast
-			var goal := target_speed * (1.0 - turn_cost)
+			var goal := target_speed * (1.0 - turn_cost) * (1.0 - 0.5 * wade)
 			var acc := accel_run if goal > walk_speed else accel_walk
 			_speed = move_toward(_speed, goal, (acc if goal > _speed else brake_decel * 0.7) * delta)
 			brake = goal < _speed - 1.0
@@ -245,6 +249,8 @@ func _physics_process(delta: float) -> void:
 		# finca o pé que estava mais à frente no ciclo
 		_brake_lead = 0 if _cycle(RUN_HIP, _phase) >= _cycle(RUN_HIP, _phase + 0.5) else 1
 	_braking = move_toward(_braking, 1.0 if brake and _speed > 0.6 else 0.0, delta * (7.0 if brake else 4.0))
+	velocity.x += water_push.x
+	velocity.z += water_push.y
 	if not is_on_floor():
 		velocity.y -= 20.0 * delta
 	if is_player and Telemetry.in_combat:

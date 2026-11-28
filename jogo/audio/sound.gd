@@ -13,11 +13,27 @@ signal baked
 
 const Synth := preload("res://audio/synth.gd")
 
-const LOOPS := {"vento": -12.0, "rio": -9.0, "cachoeira": -4.0, "chuva": -7.0, "mar": -7.0, "grilos": -23.0}
+const LOOPS := {"vento": -12.0, "rio": -9.0, "cachoeira": -4.0, "chuva": -7.0, "mar": -7.0, "grilos": -23.0,
+	"fogo": -9.0, "folhas": -15.0, "sapos": -19.0}
+## Música (roteiro §41: econômica; para a cruzada, vozes distantes e percussão).
+## Medieval: bordões de sanfona em quintas e oitavas (sem terças, como o
+## organum), alaúde no modo dórico de lá, cantochão em quintas paralelas e um
+## tambor de moldura distante. Bordões em afinação justa sobre f0 = 11/3 Hz.
+const DRONE_F0 := 11.0 / 3.0
+const CHORDS := {"la": [15, 30, 45], "re": [20, 40, 60], "do": [18, 36, 54]}
+const CHORD_ORDER := ["la", "re", "la", "do"]
+const CHORD_SECONDS := 20.0
+## Dórico de lá (justa): lá, si, dó, ré, mi, fá#, sol, lá.
+const PLUCKS := [220.0, 247.5, 264.0, 293.33, 330.0, 371.25, 396.0, 440.0]
+const LOWS := [110.0, 146.67, 110.0, 132.0]
+## Frases de cantochão (graus do dórico, voz grave; a quinta vai junto).
+const CHANTS := [[110.0, 123.75, 132.0, 123.75, 110.0], [146.67, 132.0, 146.67, 165.0, 146.67], [110.0, 132.0, 146.67, 132.0, 123.75, 110.0]]
+const MUSIC_DB := -24.0
+
 ## Volume base de cada efeito, em dB.
 const FX_DB := {"passo": -13.0, "armadura": -21.0, "aco": -4.0, "aco_perfeito": -3.0, "carne": -5.0,
 	"corte": -11.0, "corte_pesado": -9.0, "aviso": -5.0, "sacar": -15.0, "guardar": -15.0,
-	"queda": -6.0, "poca": -8.0, "passo_lama": -12.0, "trovao": -3.0, "trovao_longe": -6.0, "passaro": -20.0}
+	"queda": -6.0, "poca": -8.0, "passo_lama": -12.0, "coruja": -16.0, "corvo": -19.0, "trovao": -3.0, "trovao_longe": -6.0, "passaro": -20.0}
 const SURFACES := ["grama", "terra", "pedra", "madeira", "agua"]
 const POOL := 24
 const REF_DIST := 2.0
@@ -41,6 +57,17 @@ var _tween: Tween
 var start_silent := false
 ## Quantas vezes cada efeito tocou (testes).
 var counts := {}
+var _pads: Array[AudioStreamPlayer] = []
+var _pad_cur := 0
+var _chord_i := 0
+var _chord_t := 0.0
+var _pluck_t := 4.0
+var _low_t := 9.0
+var _owl_t := 25.0
+var _crow_t := 30.0
+var _music_db := -80.0
+var _chant_t := 20.0
+var _drum_t := 30.0
 var _task := -1
 
 func _ready() -> void:
@@ -49,6 +76,7 @@ func _ready() -> void:
 	_bus("Mundo", "Master")
 	_bus("Ambiente", "Mundo")
 	_bus("Efeitos", "Mundo")
+	_bus("Musica", "Mundo")
 	apply_volume()
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
@@ -75,11 +103,16 @@ func _bus(nm: String, send: String) -> void:
 	AudioServer.set_bus_name(i, nm)
 	AudioServer.set_bus_send(i, send)
 
-## Volume geral (configuração, 0..1).
+## Volume geral e da música (configuração, 0..1).
 func apply_volume() -> void:
 	var v: float = float(Profile.config.get("volume", 0.8))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001)))
 	AudioServer.set_bus_mute(0, v <= 0.001)
+	var mi := AudioServer.get_bus_index("Musica")
+	if mi >= 0:
+		var mv: float = float(Profile.config.get("musica", 0.7))
+		AudioServer.set_bus_volume_db(mi, linear_to_db(maxf(mv, 0.0001)))
+		AudioServer.set_bus_mute(mi, mv <= 0.001)
 
 # ------------------------------------------------------------------ síntese
 
@@ -112,6 +145,25 @@ func _bake() -> void:
 	b["trovao"] = _variants(func(k): return Synth.thunder(true, 390 + k), 2)
 	b["trovao_longe"] = _variants(func(k): return Synth.thunder(false, 395 + k), 2)
 	b["passaro"] = _variants(func(k): return Synth.bird(400 + k), 4)
+	b["fogo"] = [Synth.to_wav(Synth.fire(4.0, 17), true)]
+	b["folhas"] = [Synth.to_wav(Synth.leaves(6.0, 18), true)]
+	b["sapos"] = [Synth.to_wav(Synth.frogs(7.0, 19), true)]
+	b["coruja"] = _variants(func(k): return Synth.owl(420 + k), 2)
+	b["corvo"] = _variants(func(k): return Synth.crow(430 + k), 2)
+	# música: acordes (um período em afinação justa, f0 = 11 Hz), cordas dedilhadas
+	# da pentatônica de lá menor e notas graves longas
+	for nm in CHORDS:
+		b["acorde_" + nm] = [Synth.to_wav(Synth.drone_period(DRONE_F0, CHORDS[nm]), true)]
+	b["canto"] = []
+	for ph in CHANTS:
+		b["canto"].append(Synth.to_wav(Synth.chant(ph)))
+	b["tambor"] = _variants(func(k): return Synth.frame_drum(700 + k), 2)
+	b["dedilhado"] = []
+	for i in PLUCKS.size():
+		b["dedilhado"].append(Synth.to_wav(Synth.pluck(PLUCKS[i], 600 + i)))
+	b["grave"] = []
+	for f in LOWS:
+		b["grave"].append(Synth.to_wav(Synth.low_string(f)))
 	_on_baked.call_deferred(b, Time.get_ticks_msec() - t0)
 
 func _variants(fn: Callable, n: int) -> Array:
@@ -134,6 +186,14 @@ func _on_baked(b: Dictionary, ms: int) -> void:
 		add_child(p)
 		p.play(_rng.randf() * 2.0)
 		_loops[nm] = p
+	for i in 2:
+		var pp := AudioStreamPlayer.new()
+		pp.bus = &"Musica"
+		pp.volume_db = -80.0
+		add_child(pp)
+		_pads.append(pp)
+	_pads[0].stream = bank["acorde_" + CHORD_ORDER[0]][0]
+	_pads[0].play()
 	ready_ok = true
 	baked.emit()
 
@@ -178,6 +238,8 @@ func _process(delta: float) -> void:
 			else:
 				d = maxf((s[2] as Vector3).distance_to(lp) - s[3], 0.0)
 			var k: String = s[1]
+			if k == "sapos" and not sky_night():
+				continue
 			var db: float = LOOPS[k] - 20.0 * log(maxf(d, REF_DIST) / REF_DIST) / log(10.0) * 0.9
 			_target[k] = maxf(_target[k], db)
 	# chuva e grilos
@@ -195,11 +257,92 @@ func _process(delta: float) -> void:
 			_bird_t = _rng.randf_range(6.0, 16.0)
 			var a := _rng.randf() * TAU
 			play("passaro", lp + Vector3(cos(a), 2.0, sin(a)) * _rng.randf_range(6.0, 16.0), 0.0, 0.15)
+	# folhas: só com vento
+	_target["folhas"] += linear_to_db(clampf(wmag * 1.6, 0.05, 1.3))
+	# coruja à noite, corvos de dia, longe
+	if L and sky:
+		if sky.is_night():
+			_owl_t -= delta
+			if _owl_t <= 0.0:
+				_owl_t = _rng.randf_range(18.0, 40.0)
+				var a2 := _rng.randf() * TAU
+				play("coruja", lp + Vector3(cos(a2), 6.0, sin(a2)) * _rng.randf_range(12.0, 22.0), 0.0, 0.05)
+		elif rain < 0.3:
+			_crow_t -= delta
+			if _crow_t <= 0.0:
+				_crow_t = _rng.randf_range(25.0, 60.0)
+				var a3 := _rng.randf() * TAU
+				play("corvo", lp + Vector3(cos(a3), 8.0, sin(a3)) * _rng.randf_range(14.0, 24.0), 0.0, 0.08)
+	_music(delta, sky)
 	var duck := -6.0 if _dialogue else 0.0
 	for nm in LOOPS:
 		var p: AudioStreamPlayer = _loops[nm]
 		var tgt: float = _target[nm] + duck
 		p.volume_db = move_toward(p.volume_db, tgt, delta * (40.0 if tgt > p.volume_db else 25.0))
+
+func sky_night() -> bool:
+	var sky := get_tree().get_first_node_in_group("tempo")
+	return sky != null and sky.is_night()
+
+## Música: acordes lentos que se revezam, notas dedilhadas espaçadas e, de vez
+## em quando, uma nota grave. Some no combate; mais rala à noite; respeita o
+## silêncio (barramento Mundo) e o volume de música da configuração.
+func _music(delta: float, sky: Node) -> void:
+	var night: bool = sky != null and sky.is_night()
+	var target := MUSIC_DB - (4.0 if night else 0.0) + 2.5 * sin(Time.get_ticks_msec() * 0.00012)
+	if Telemetry.in_combat:
+		target = -60.0
+	_music_db = move_toward(_music_db, target, delta * (6.0 if target > _music_db else 15.0))
+	_chord_t += delta
+	var fade := clampf(_chord_t / 3.0, 0.0, 1.0)
+	if _chord_t >= CHORD_SECONDS:
+		_chord_t = 0.0
+		fade = 0.0
+		_chord_i = (_chord_i + 1) % CHORD_ORDER.size()
+		_pad_cur = 1 - _pad_cur
+		var p: AudioStreamPlayer = _pads[_pad_cur]
+		p.stream = bank["acorde_" + CHORD_ORDER[_chord_i]][0]
+		p.play()
+	_pads[_pad_cur].volume_db = _music_db + linear_to_db(maxf(fade, 0.001))
+	_pads[1 - _pad_cur].volume_db = _music_db + linear_to_db(maxf(1.0 - fade, 0.001))
+	if Telemetry.in_combat or _music_db < -45.0:
+		return
+	_pluck_t -= delta
+	if _pluck_t <= 0.0:
+		_pluck_t = _rng.randf_range(4.0, 10.0) * (1.6 if night else 1.0)
+		var notes: int = 1 if _rng.randf() < 0.7 else 2
+		for n in notes:
+			var i := _rng.randi() % PLUCKS.size()
+			_music_note(bank["dedilhado"][i], _music_db + 6.0 - n * 3.0, n * 0.35)
+	_low_t -= delta
+	if _low_t <= 0.0:
+		_low_t = _rng.randf_range(16.0, 30.0)
+		_music_note(bank["grave"][_chord_i % LOWS.size()], _music_db + 3.0, 0.0)
+	# vozes distantes (cantochão) de vez em quando; à noite, mais raras
+	_chant_t -= delta
+	if _chant_t <= 0.0:
+		_chant_t = _rng.randf_range(35.0, 60.0) * (1.4 if night else 1.0)
+		_music_note(bank["canto"][_rng.randi() % bank["canto"].size()], _music_db - 2.0, 0.0)
+	# tambor de moldura longe (a cruzada, o exército): só de dia
+	if not night:
+		_drum_t -= delta
+		if _drum_t <= 0.0:
+			_drum_t = _rng.randf_range(28.0, 50.0)
+			_music_note(bank["tambor"][_rng.randi() % 2], _music_db - 4.0, 0.0)
+
+func _music_note(stream: AudioStream, db: float, delay: float) -> void:
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
+	var p := _pool[_next]
+	_next = (_next + 1) % POOL
+	p.bus = &"Musica"
+	p.stream = stream
+	p.volume_db = db
+	p.pitch_scale = 1.0
+	p.play()
+	counts["musica"] = counts.get("musica", 0) + 1
+	# devolve o canal ao barramento de efeitos quando acabar
+	p.finished.connect(func(): p.bus = &"Efeitos", CONNECT_ONE_SHOT)
 
 # ------------------------------------------------------------------ efeitos
 
@@ -218,6 +361,7 @@ func play(nm: String, at := Vector3.INF, db := 0.0, pitch_var := 0.06) -> float:
 	var arr: Array = bank[nm]
 	var p := _pool[_next]
 	_next = (_next + 1) % POOL
+	p.bus = &"Efeitos"
 	p.stream = arr[_rng.randi() % arr.size()]
 	p.volume_db = vol
 	p.pitch_scale = 1.0 + _rng.randf_range(-pitch_var, pitch_var)
@@ -277,6 +421,7 @@ func thunder(at: Vector3) -> void:
 	if ready_ok:
 		var p := _pool[_next]
 		_next = (_next + 1) % POOL
+		p.bus = &"Efeitos"
 		p.stream = bank[nm][_rng.randi() % bank[nm].size()]
 		p.volume_db = FX_DB[nm]
 		p.pitch_scale = _rng.randf_range(0.9, 1.05)

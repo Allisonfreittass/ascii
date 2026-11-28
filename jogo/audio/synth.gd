@@ -438,3 +438,191 @@ static func bird(seed: int) -> PackedFloat32Array:
 		add_into(out, b, at, 1.0)
 		at += int((d + rng.randf_range(0.03, 0.09)) * SR)
 	return out
+
+# ------------------------------------------------------------------ ambiente, 2ª leva (M8)
+
+## Fogueira: chiado baixo e estalos secos.
+static func fire(sec: float, seed: int) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var n := int(sec * SR) + LOOP_FADE
+	var out := svf(noise(n, rng), 500.0, 1.0, 0)
+	for i in n:
+		out[i] *= 0.25
+	for k in int(sec * 9.0):
+		var f := rng.randf_range(1200.0, 3600.0)
+		add_into(out, svf(burst(0.03, rng.randf_range(0.002, 0.008), rng), f, 0.4, 1), rng.randi_range(0, n - 800), rng.randf_range(0.4, 1.2))
+	return make_loop(out)
+
+## Folhas ao vento: chiado agudo em ondas.
+static func leaves(sec: float, seed: int) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var n := int(sec * SR) + LOOP_FADE
+	var env := drift(n, 0.6, 0.2, 1.0, rng)
+	var b := svf(noise(n, rng), 2400.0, 0.9, 2)
+	for i in n:
+		b[i] *= env[i] * env[i]
+	return make_loop(b)
+
+## Sapos (noite, lagoa): coaxos graves em pulsos, dois ou três sapos.
+static func frogs(sec: float, seed: int) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var n := int(sec * SR) + LOOP_FADE
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for f in 3:
+		var base := rng.randf_range(180.0, 320.0)
+		var t := rng.randf_range(0.0, 1.0)
+		while t < sec:
+			var pulses := rng.randi_range(2, 5)
+			for p in pulses:
+				var croak := PackedFloat32Array()
+				var d := 0.06
+				croak.resize(int(d * SR))
+				for i in croak.size():
+					var tt := float(i) / SR
+					croak[i] = sin(TAU * base * tt + 2.0 * sin(TAU * 30.0 * tt)) * sin(PI * tt / d)
+				add_into(out, croak, int((t + p * 0.09) * SR), 0.6 - f * 0.15)
+			t += rng.randf_range(1.2, 3.5)
+	return make_loop(out)
+
+## Coruja: dois piados graves.
+static func owl(seed: int) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var out := silence(1.6)
+	var f := rng.randf_range(360.0, 420.0)
+	add_into(out, ping(0.45, f * 1.05, f, 0.25, 0.08), 0, 0.8)
+	add_into(out, ping(0.7, f, f * 0.94, 0.35, 0.1), int(0.6 * SR), 1.0)
+	return out
+
+## Corvo: grasnado áspero, duas vezes.
+static func crow(seed: int) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var out := silence(1.2)
+	for k in 2:
+		var d := 0.22
+		var c := PackedFloat32Array()
+		c.resize(int(d * SR))
+		var f := rng.randf_range(700.0, 900.0)
+		for i in c.size():
+			var t := float(i) / SR
+			var saw := fmod(t * f * (1.0 - t * 0.6), 1.0) * 2.0 - 1.0
+			c[i] = saw * sin(PI * t / d) * (0.6 + 0.4 * rng.randf())
+		add_into(out, svf(c, 1400.0, 0.5, 1), int(k * 0.35 * SR), 1.0)
+	return out
+
+# ------------------------------------------------------------------ música (roteiro §41: econômica)
+
+## Um período de um acorde em afinação justa (todas as frequências múltiplas de
+## f0): o laço é perfeito com poucas amostras. ratios: notas do acorde.
+## Timbre de "cordas graves": poucos harmônicos que caem rápido.
+static func chord_period(f0: float, ratios: Array) -> PackedFloat32Array:
+	var n := int(round(SR / f0))
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var fr := SR / float(n)      # f0 ajustado para caber em n amostras
+	for r in ratios:
+		for h in 4:
+			var amp := 1.0 / pow(h + 1.0, 1.6)
+			var k := int(r) * (h + 1)
+			for i in n:
+				out[i] += sin(TAU * fr * k * i / SR) * amp
+	return out
+
+## Corda dedilhada (Karplus-Strong): nota curta de instrumento acústico.
+static func pluck(freq: float, seed: int, dur := 2.6) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var n := int(dur * SR)
+	var p := maxi(2, int(SR / freq))
+	var buf := PackedFloat32Array()
+	buf.resize(p)
+	for i in p:
+		buf[i] = rng.randf() * 2.0 - 1.0
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var idx := 0
+	for i in n:
+		var a := buf[idx]
+		var b := buf[(idx + 1) % p]
+		var v := 0.4985 * (a + b)
+		buf[idx] = v
+		out[i] = a
+		idx = (idx + 1) % p
+	# corpo de madeira e ataque macio
+	out = svf(out, 2200.0, 0.9, 0)
+	for i in mini(n, 200):
+		out[i] *= float(i) / 200.0
+	return out
+
+## Nota longa grave (cordas): sobe e desce devagar, com vibrato leve.
+static func low_string(freq: float, dur := 5.0) -> PackedFloat32Array:
+	var n := int(dur * SR)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / SR
+		var f := freq * (1.0 + 0.004 * sin(TAU * 5.0 * t) * smoothstep(0.5, 2.0, t))
+		ph += TAU * f / SR
+		var env := smoothstep(0.0, 1.6, t) * (1.0 - smoothstep(dur - 2.2, dur, t))
+		out[i] = (sin(ph) + 0.4 * sin(2.0 * ph) + 0.18 * sin(3.0 * ph)) * env
+	return out
+
+# ------------------------------------------------------------------ música medieval (2ª versão)
+
+## Bordão de sanfona (viela de roda): quintas e oitavas, sem terças, timbre
+## rico em harmônicos (zumbido). Um período: f0 pequeno, todas as notas múltiplas.
+static func drone_period(f0: float, ratios: Array) -> PackedFloat32Array:
+	var n := int(round(SR / f0))
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var fr := SR / float(n)
+	for r in ratios:
+		for h in 9:
+			var amp := 1.0 / (h + 1.0) * (1.25 if h % 2 == 0 else 0.8)
+			var k := int(r) * (h + 1)
+			if fr * k > SR * 0.45:
+				break
+			for i in n:
+				out[i] += sin(TAU * fr * k * i / SR) * amp
+	return out
+
+## Voz masculina distante cantando "a": dente de serra com vibrato, filtrada
+## por dois formantes. notes: alturas em Hz, uma por sílaba longa.
+static func chant(notes: Array, fifth := true, note_sec := 1.3) -> PackedFloat32Array:
+	var n := int((notes.size() * note_sec + 1.5) * SR)
+	var raw := PackedFloat32Array()
+	raw.resize(n)
+	for voice in (2 if fifth else 1):
+		var ph := 0.0
+		for i in n:
+			var t := float(i) / SR
+			var idx := mini(int(t / note_sec), notes.size() - 1)
+			var f: float = notes[idx] * (1.5 if voice == 1 else 1.0)
+			f *= 1.0 + 0.006 * sin(TAU * 5.2 * t + voice)
+			ph = fmod(ph + f / SR, 1.0)
+			var env := smoothstep(0.0, 0.6, t) * (1.0 - smoothstep(notes.size() * note_sec - 0.2, notes.size() * note_sec + 1.3, t))
+			raw[i] += (ph * 2.0 - 1.0) * env * (0.7 if voice == 1 else 1.0)
+	var a := svf(raw, 700.0, 0.25, 1)
+	var b := svf(raw, 1150.0, 0.3, 1)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		out[i] = a[i] + b[i] * 0.6
+	return svf(out, 2600.0, 0.9, 0)
+
+## Tambor de moldura, grave e distante: duas batidas.
+static func frame_drum(seed: int) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var out := silence(1.6)
+	for k in 2:
+		var at := int((k * 0.55) * SR)
+		add_into(out, ping(0.6, 95.0, 62.0, 0.16), at, 1.0 - k * 0.35)
+		add_into(out, svf(burst(0.12, 0.03, rng), 400.0, 0.8, 0), at, 0.5 - k * 0.15)
+	return svf(out, 900.0, 0.9, 0)

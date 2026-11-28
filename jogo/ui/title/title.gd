@@ -463,7 +463,10 @@ func _cfg_items() -> Array:
 		if is_equal_approx(float(t[0]), float(c.texto)):
 			vel = t[1]
 	return [["Tela cheia", "sim" if c.tela_cheia else "não"], ["VSync", "ligado" if c.vsync else "desligado"],
-		["Velocidade do texto", vel], ["Volume", "%d%%" % roundi(float(c.get("volume", 0.8)) * 100)], ["Voltar", ""]]
+		["Velocidade do texto", vel], ["Volume", "%d%%" % roundi(float(c.get("volume", 0.8)) * 100)],
+		["Música", "%d%%" % roundi(float(c.get("musica", 0.7)) * 100)],
+		["Intensidade do ASCII", "%d%%" % roundi(float(c.get("ascii", 0.3)) * 100)],
+		["Caracteres", ["grandes", "médios", "pequenos"][clampi(int(c.get("celula", 1)), 0, 2)]], ["Voltar", ""]]
 
 func _draw_config() -> void:
 	for ch in _cfg_box.get_children():
@@ -497,6 +500,12 @@ func _change_config(dir: int) -> void:
 		3:
 			c.volume = clampf(snappedf(float(c.get("volume", 0.8)) + 0.1 * (dir if dir != 0 else 1), 0.1), 0.0, 1.0)
 		4:
+			c.musica = clampf(snappedf(float(c.get("musica", 0.7)) + 0.1 * (dir if dir != 0 else 1), 0.1), 0.0, 1.0)
+		5:
+			c.ascii = clampf(snappedf(float(c.get("ascii", 0.3)) + 0.1 * (dir if dir != 0 else 1), 0.1), 0.0, 1.0)
+		6:
+			c.celula = posmod(int(c.get("celula", 1)) + (dir if dir != 0 else 1), 3)
+		7:
 			_cfg.visible = false
 			return
 	Profile.apply_config()

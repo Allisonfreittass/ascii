@@ -143,6 +143,7 @@ func _ready() -> void:
 
 	get_viewport().size_changed.connect(_resize)
 	_resize()
+	apply_style()
 	if world_root:
 		_make_id_twins(world_root, 2)
 	_setup_reflection_env.call_deferred()
@@ -303,6 +304,25 @@ func region_name() -> String:
 		return "paleta dinâmica"
 	var n: PackedStringArray = materials.palette_names
 	return n[region] if region < n.size() else str(region)
+
+## Tamanhos de célula da configuração (Profile.config.celula): grande é o do M1.
+const CELULAS := [Vector2(8, 14), Vector2(6, 10), Vector2(5, 8)]
+
+## Intensidade do ASCII e tamanho da célula, da configuração do jogador.
+## Testes e capturas (--ascii=N, --celula=N) podem forçar.
+func apply_style() -> void:
+	var amount: float = float(Profile.config.get("ascii", 0.3))
+	var ci: int = int(Profile.config.get("celula", 1))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ascii="):
+			amount = float(a.substr(8))
+		elif a.begins_with("--celula="):
+			ci = int(a.substr(9))
+	mat.set_shader_parameter("ascii_amount", clampf(amount, 0.0, 1.0))
+	var c: Vector2 = CELULAS[clampi(ci, 0, CELULAS.size() - 1)]
+	if c != cell_px:
+		cell_px = c
+		_resize()
 
 func _resize() -> void:
 	var s := get_viewport().get_visible_rect().size

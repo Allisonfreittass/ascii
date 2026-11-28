@@ -18,6 +18,8 @@ const Interactable := preload("res://world/props/interactable.gd")
 const Hud := preload("res://ui/hud/hud.gd")
 const LowPoly := preload("res://world/props/lowpoly.gd")
 const Borders := preload("res://world/props/borders.gd")
+## Material do filtro para paredes de penhasco em estratos (materials.tres, m25).
+const PENHASCO := 25
 const WATER_SHADER := preload("res://world/props/water.gdshader")
 const FOLIAGE_SHADER := preload("res://world/props/foliage.gdshader")
 const PONTE := "res://world/greybox/ponte_arken.tscn"
@@ -41,8 +43,24 @@ var _caption: Label
 var _title: Label
 var _rng := RandomNumberGenerator.new()
 
+## Ondas: na água do mar, empurram de volta para a praia (mais forte no fundo).
+func _process(_delta: float) -> void:
+	if aren == null:
+		return
+	var feet := aren.global_position - Vector3(0, 0.88, 0)
+	var push := Vector2.ZERO
+	var depth := 0.0
+	if feet.z < -16.0 and feet.y < -0.55:
+		depth = clampf((-0.6 - feet.y) / 0.25 + 0.3, 0.0, 1.0)
+		var k := clampf((-17.2 - feet.z) / 1.5, 0.0, 1.8)
+		push = Vector2(0.0, 3.4 * k * (0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.0009)))
+	aren.wade = depth
+	aren.water_push = push
+
 ## Superfície sob um ponto, para o som dos passos (Sound.surface_at).
 func surface_at(p: Vector3) -> String:
+	if p.z < -16.0 and p.y < -0.5:
+		return "agua"                                   # mar raso
 	if p.z < -9.8:
 		return "terra"                                  # praia
 	if absf(p.x - GATE.x) < 1.2 and absf(p.z - GATE.z) < 2.2:
@@ -340,15 +358,25 @@ func _terrain(w: Node3D) -> void:
 	# faixas de terreno alto em estratos, com a grama do campo por cima
 	var strata := Color(0.56, 0.51, 0.44)
 	var ground := Color(0.02, 0.03, 0.03)
-	_ridges.append(Borders.ridge(w, Vector3(-35, 0, 28), Vector3(-35, 0, -10), Vector3(-1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 21))
-	_ridges.append(Borders.ridge(w, Vector3(35, 0, -10), Vector3(35, 0, 28), Vector3(1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 23))
+	_ridges.append(Borders.ridge(w, Vector3(-35, 0, 28), Vector3(-35, 0, -10), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 21))
+	_ridges.append(Borders.ridge(w, Vector3(35, 0, -10), Vector3(35, 0, 28), Vector3(1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 23))
 	# na praia, até o mar, só rocha
-	Borders.cliff(w, Vector3(-35, 0, -10), Vector3(-35, 0, -16), Vector3(-1, 0, 0), rock, M.PEDRA_MACICA, 27)
-	Borders.cliff(w, Vector3(35, 0, -16), Vector3(35, 0, -10), Vector3(1, 0, 0), rock, M.PEDRA_MACICA, 29)
+	Borders.cliff(w, Vector3(-35, 0, -10), Vector3(-35, 0, -16), Vector3(-1, 0, 0), rock, M.PEDRA, 27)
+	Borders.cliff(w, Vector3(35, 0, -16), Vector3(35, 0, -10), Vector3(1, 0, 0), rock, M.PEDRA, 29)
 	Borders.ravine(w, Vector3(-35, 0, 28), Vector3(35, 0, 28), Vector3(0, 0, 1), rock, M.PEDRA, 25)
-	for r in [Rect2(-35, -16.2, 70, 0.3)]:
-		var rr: Rect2 = r
-		_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(maxf(rr.size.x, 0.1), 3, maxf(rr.size.y, 0.1)))
+	# o mar: a praia desce em rampa até a água e o fundo segue raso; as ondas
+	# empurram de volta para a areia (sem parede invisível). Ver _process.
+	var sl := 1.6
+	var sb := StaticBody3D.new()
+	var scs := CollisionShape3D.new()
+	var ssh := BoxShape3D.new()
+	ssh.size = Vector3(70, 0.2, sqrt(sl * sl + 0.64))
+	scs.shape = ssh
+	sb.add_child(scs)
+	sb.position = Vector3(0, -0.5, -16.0 - sl * 0.5)
+	sb.rotation.x = -atan2(0.8, sl)    # alta na areia (z -16), desce para o mar
+	w.add_child(sb)
+	_static(w, Vector3(0, -1.3, -26.0), Vector3(70, 1.0, 17.0))
 	# colina (onde Mara espera)
 	var hill := MeshInstance3D.new()
 	var hs := SphereMesh.new()
@@ -438,6 +466,7 @@ func _props(w: Node3D) -> void:
 		tree.add_child(crown)
 	_static(w, tree.position + Vector3(0, 1.3, 0), Vector3(0.6, 2.6, 0.6))
 	_interact(w, "cena1_arvore", "examinar a árvore", tree.position + Vector3(0.7, 1.0, 0.6))
+	Sound.add_point(self, "folhas", tree.position + Vector3(0, 3.0, 0), 2.5)
 	# a pedra com as distâncias
 	var stone := _box(w, Vector3(3.2, 0.45, 9.0), Vector3(0.6, 0.9, 0.35), Color(0.4, 0.4, 0.42), M.PEDRA, Vector3(0, 0.25, 0.05))
 	_static(w, stone.position, Vector3(0.6, 0.9, 0.35))
@@ -505,6 +534,21 @@ func _harness() -> void:
 		if a.begins_with("--story="):
 			pick = int(a.substr(8))
 	await get_tree().create_timer(0.8 if "--prologo-escolha" in args else 1.6).timeout
+	if "--sea-test" in args:
+		aren.global_position = Vector3(4.0, 1.2, -13.0)
+		await get_tree().create_timer(0.5).timeout
+		aren.scripted_dir = Vector2(0, -1)
+		await get_tree().create_timer(5.0).timeout
+		var inside: Vector3 = aren.global_position
+		var feet_y := inside.y - 0.88
+		aren.scripted_dir = Vector2(0, 1)
+		await get_tree().create_timer(3.5).timeout
+		aren.scripted_dir = Vector2.ZERO
+		var back: Vector3 = aren.global_position
+		var ok := inside.z < -16.0 and inside.z > -20.5 and feet_y < -0.55 and back.z > -15.5
+		print("MAR %s  entra no mar (z %.1f, pé %.2f), as ondas seguram, volta à praia (z %.1f)" % ["OK    " if ok else "FALHA ", inside.z, feet_y, back.z])
+		get_tree().quit()
+		return
 	if "--inventory" in args:
 		hud.toggle_inventory()
 		await get_tree().create_timer(0.8, true).timeout

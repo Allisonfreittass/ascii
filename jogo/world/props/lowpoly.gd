@@ -391,19 +391,34 @@ static func strata_walls(outline: PackedVector2Array, tops: PackedFloat32Array, 
 	var hmax := 0.0
 	for t in tops:
 		hmax = maxf(hmax, t - base_y)
-	# camadas comuns a todo o contorno (as linhas dos estratos se alinham)
+	# A espessura das camadas é comum, mas a borda não é uma régua: cada
+	# vértice recebe uma pequena quebra contínua. Isso evita que um paredão
+	# comprido vire um painel de faixas perfeitamente retas no filtro ASCII.
 	var bands := PackedFloat32Array([base_y])
 	var y := base_y
 	while y < base_y + hmax:
 		y += m.rng.randf_range(0.5, 0.9)
 		bands.append(y)
+	var n := outline.size()
 	var offs := PackedFloat32Array()
 	var shades := PackedFloat32Array()
+	var edge_y: Array[PackedFloat32Array] = []
+	var edge_out: Array[PackedFloat32Array] = []
 	for b in bands.size():
-		offs.append(m.rng.randf_range(-0.14, 0.1))
-		shades.append(m.rng.randf_range(-0.12, 0.1))
+		offs.append(m.rng.randf_range(-0.22, 0.16))
+		shades.append(m.rng.randf_range(-0.16, 0.12))
+		var y_jitter := PackedFloat32Array()
+		var out_jitter := PackedFloat32Array()
+		for i in n:
+			# Amplitude pequena diante da altura da fiada; a última fiada fica
+			# fixa para encaixar a parede no topo de terra/grama.
+			var fade := 0.0 if b == bands.size() - 1 else 1.0
+			var wave := sin(i * 1.37 + b * 0.63) * 0.12 + sin(i * 0.51 - b * 1.11) * 0.07
+			y_jitter.append((wave + m.rng.randf_range(-0.07, 0.07)) * fade)
+			out_jitter.append(m.rng.randf_range(-0.1, 0.1))
+		edge_y.append(y_jitter)
+		edge_out.append(out_jitter)
 	var sod := Color(0.13, 0.17, 0.1)
-	var n := outline.size()
 	var edges := n if closed else n - 1
 	for i in edges:
 		var j := (i + 1) % n
@@ -415,26 +430,42 @@ static func strata_walls(outline: PackedVector2Array, tops: PackedFloat32Array, 
 		var tb := tops[j]
 		var mid := (a + b) * 0.5
 		var inside := Vector3(mid.x - (na + nb).x, (ta + tb) * 0.25, mid.y - (na + nb).y)
+		# lado inclinado (rampa): camadas horizontais cortariam a inclinação em
+		# lascas finas e compridas; aqui vai uma face só de pedra, sem beirada
+		if absf(ta - tb) > 0.3:
+			var c0 := col.darkened(0.15)
+			m.quad(Vector3(a.x, base_y, a.y), Vector3(b.x, base_y, b.y), Vector3(b.x, tb - 0.04, b.y), Vector3(a.x, ta - 0.04, a.y), c0, inside)
+			continue
 		for k in bands.size() - 1:
 			var y0 := bands[k]
 			if y0 >= maxf(ta, tb) - 0.18:
 				break
 			var y1a := minf(bands[k + 1], ta - 0.18)
 			var y1b := minf(bands[k + 1], tb - 0.18)
-			var o := offs[k]
+			var oa := offs[k] + edge_out[k][i]
+			var ob := offs[k] + edge_out[k][j]
 			var h := clampf((y0 - base_y) / maxf(hmax, 0.1), 0.0, 1.0)
 			var c := col.darkened(0.3 * (1.0 - h))
 			c = c.lightened(shades[k]) if shades[k] > 0.0 else c.darkened(-shades[k])
-			var p0 := Vector3(a.x + na.x * o, y0, a.y + na.y * o)
-			var p1 := Vector3(b.x + nb.x * o, y0, b.y + nb.y * o)
-			var p2 := Vector3(b.x + nb.x * o, maxf(y1b, y0), b.y + nb.y * o)
-			var p3 := Vector3(a.x + na.x * o, maxf(y1a, y0), a.y + na.y * o)
+			# Facetas muito suaves quebram o tom chapado sem transformar a face
+			# em ruído. A variação depende da semente do trecho.
+			var facet := m.rng.randf_range(-0.07, 0.07)
+			c = c.lightened(facet) if facet > 0.0 else c.darkened(-facet)
+			var y0a := y0 + edge_y[k][i]
+			var y0b := y0 + edge_y[k][j]
+			var y1a_w := maxf(y0a, y1a + edge_y[k + 1][i])
+			var y1b_w := maxf(y0b, y1b + edge_y[k + 1][j])
+			var p0 := Vector3(a.x + na.x * oa, y0a, a.y + na.y * oa)
+			var p1 := Vector3(b.x + nb.x * ob, y0b, b.y + nb.y * ob)
+			var p2 := Vector3(b.x + nb.x * (offs[k + 1] + edge_out[k + 1][j]), y1b_w, b.y + nb.y * (offs[k + 1] + edge_out[k + 1][j]))
+			var p3 := Vector3(a.x + na.x * (offs[k + 1] + edge_out[k + 1][i]), y1a_w, a.y + na.y * (offs[k + 1] + edge_out[k + 1][i]))
 			m.quad(p0, p1, p2, p3, c, inside)
 			# degrau entre esta camada e a de cima (a saliência)
-			var o2 := offs[k + 1]
-			if absf(o2 - o) > 0.02 and bands[k + 1] < maxf(ta, tb) - 0.18:
-				var q0 := Vector3(a.x + na.x * o2, y1a, a.y + na.y * o2)
-				var q1 := Vector3(b.x + nb.x * o2, y1b, b.y + nb.y * o2)
+			var o2a := offs[k + 1] + edge_out[k + 1][i]
+			var o2b := offs[k + 1] + edge_out[k + 1][j]
+			if (absf(o2a - oa) > 0.02 or absf(o2b - ob) > 0.02) and bands[k + 1] < maxf(ta, tb) - 0.18:
+				var q0 := Vector3(a.x + na.x * o2a, y1a_w, a.y + na.y * o2a)
+				var q1 := Vector3(b.x + nb.x * o2b, y1b_w, b.y + nb.y * o2b)
 				m.quad(p3, p2, q1, q0, c.darkened(0.25), inside - Vector3(0, 0.5, 0))
 		# beirada de capim no topo: sobra para fora e cai um pouco
 		var la := Vector3(a.x + na.x * 0.16, ta - 0.22, a.y + na.y * 0.16)
