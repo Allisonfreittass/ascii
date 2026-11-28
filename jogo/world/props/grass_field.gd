@@ -23,6 +23,10 @@ const TRAIL_RES := 6.0
 @export var trail_half_life := 7.0
 ## Segundos para a grama queimada voltar a crescer pela metade.
 @export var burn_half_life := 120.0
+## Altura do chão em cada ponto (x, z) → y. Devolve < -0.5 para "sem grama
+## aqui" (atrás de um paredão). Vazio = chão plano em 0. Com isso a grama do
+## campo continua no alto dos platôs e dos paredões (M8).
+var height_fn: Callable
 ## Quem limpa a grama em volta (Aren).
 @export var clear_target: Node3D
 @export var seed := 11
@@ -65,17 +69,24 @@ func _ready() -> void:
 			var r := Rect2(area.position + Vector2(cx, cz) * chunk_size, Vector2.ONE * chunk_size).intersection(area)
 			var xf: Array[Transform3D] = []
 			var cols: Array[Color] = []
+			var top_y := 0.0
 			var n := int(r.get_area() * density)
 			for i in n:
 				var p := r.position + Vector2(rng.randf() * r.size.x, rng.randf() * r.size.y)
 				if _excluded(p):
 					continue
+				var gy := 0.0
+				if height_fn.is_valid():
+					gy = height_fn.call(p)
+					if gy < -0.5:
+						continue
+				top_y = maxf(top_y, gy)
 				# eixo Y da instância = lâmina (direção e comprimento)
 				var lean := rng.randf_range(-max_lean, max_lean)
 				var tilt := rng.randf_range(-max_lean, max_lean) * 0.5
 				var up := Vector3(sin(lean), cos(lean), sin(tilt)).normalized() * rng.randf_range(blade_length.x, blade_length.y)
 				var b := Basis(Vector3(0.05, 0, 0), up, Vector3(0, 0, 0.05))
-				xf.append(Transform3D(b, Vector3(p.x - r.get_center().x, 0.0, p.y - r.get_center().y)))
+				xf.append(Transform3D(b, Vector3(p.x - r.get_center().x, gy, p.y - r.get_center().y)))
 				var c: Color
 				if rng.randf() < flower_ratio:
 					c = (flower_colors[rng.randi() % flower_colors.size()] if not flower_colors.is_empty() else FLOWER) * rng.randf_range(0.8, 1.0)
@@ -100,7 +111,7 @@ func _ready() -> void:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mmi.visibility_range_end = cut_distance
 			mmi.set_meta("ascii_no_twin", true)
-			mmi.custom_aabb = AABB(Vector3(-r.size.x * 0.5 - 1, -0.1, -r.size.y * 0.5 - 1), Vector3(r.size.x + 2, 1.2, r.size.y + 2))
+			mmi.custom_aabb = AABB(Vector3(-r.size.x * 0.5 - 1, -0.1, -r.size.y * 0.5 - 1), Vector3(r.size.x + 2, 1.2 + top_y, r.size.y + 2))
 			add_child(mmi)
 
 func _excluded(p: Vector2) -> bool:

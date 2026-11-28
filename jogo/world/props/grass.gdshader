@@ -54,6 +54,9 @@ void vertex() {
 	vec3 base = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 up = (MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float k = smoothstep(clear_radius, clear_radius + clear_soft, distance(base.xz, ascii_clear_center.xz));
+	// só abre a grama no mesmo nível de Aren (não a do alto do penhasco acima dele)
+	float dy = abs(base.y - (ascii_clear_center.y - 0.9));
+	k = max(k, step(1.0, dy));
 	// vento: a ponta deita na direção do vento, mantendo mais ou menos o comprimento
 	float len = length(up);
 	float phase = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831;
@@ -102,7 +105,7 @@ void vertex() {
 	}
 	// grama amassada fica mais escura; a sombra falsa escurece em volta de Aren
 	float dc = distance(base.xz, ascii_clear_center.xz + vec2(0.0, 0.12));
-	float shade = 1.0 - shadow_strength * (1.0 - smoothstep(0.25, shadow_radius, dc));
+	float shade = 1.0 - shadow_strength * (1.0 - smoothstep(0.25, shadow_radius, dc)) * (1.0 - step(1.0, dy));
 	tint *= shade * (1.0 - 0.5 * flat_k);
 	VERTEX = p;
 	NORMAL = vec3(0.0, 0.0, 1.0);

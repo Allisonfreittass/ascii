@@ -52,6 +52,8 @@ Cuidados: os testes que fazem Aren andar por tempo podem falhar se a máquina es
 4. **Depois da fatia** (`fatia-vertical.md` §6): exploração de Lúmen, depois Seris e o Chefe 2.
 5. Opcional: Cap. 1, Cena 2 (a carroça).
 
+Arte de terreno alto: ver `tecnico/arquitetura.md` §8 ("Terreno alto"). Para conferir visual, compare a captura em ASCII com `--raw` (imagem crua): se a crua está boa e a ASCII não, o problema é o material do filtro, não a geometria.
+
 Ideias guardadas para depois: `producao/backlog.md`, seção "Ideias de direção" (cena de revelação do mundo inteiro, com referência em `producao/referencias/`).
 
 ## Mapa dos documentos

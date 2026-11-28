@@ -10,6 +10,10 @@ extends Node
 ## Minutos reais para um dia inteiro. 0 congela o relógio.
 @export var day_minutes := 12.0
 @export var light: DirectionalLight3D
+## Luz de preenchimento vinda do lado da câmera (sul), sem sombra: o sol e a
+## lua vêm de trás da cidade (o reflexo no rio pede isso), e sem ela tudo que
+## olha para a câmera (paredões, faces das casas) fica no escuro. Criada sozinha.
+var fill: DirectionalLight3D
 @export var environment: Environment
 ## Vaga-lumes (aparecem só à noite).
 @export var fireflies: GPUParticles3D
@@ -77,6 +81,15 @@ func _apply(force: bool, delta := 0.0) -> void:
 		var col := MOON_COLOR.lerp(SUN_COLOR, dl).lerp(DUSK_COLOR, tw * 0.7)
 		light.light_color = col.lerp(Color(0.6, 0.65, 0.7), overcast * 0.6)
 		light.light_energy = (lerpf(0.7, 1.25, dl) * (1.0 - overcast * 0.55)) + flash * 4.0
+		if fill == null and light.is_inside_tree():
+			fill = DirectionalLight3D.new()
+			fill.name = "Preenchimento"
+			fill.shadow_enabled = false
+			fill.rotation_degrees = Vector3(-38, 0, 0)    # do sul para o norte, de cima
+			light.get_parent().add_child(fill)
+		if fill:
+			fill.light_color = light.light_color
+			fill.light_energy = lerpf(0.06, 0.55, dl) * (1.0 - overcast * 0.5)
 	if environment:
 		var amb := AMB_NIGHT.lerp(AMB_DAY, dl).lerp(Color(0.4, 0.44, 0.5), overcast * 0.5)
 		environment.ambient_light_color = amb

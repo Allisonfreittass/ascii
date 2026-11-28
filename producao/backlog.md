@@ -14,6 +14,7 @@ Pedidos registrados durante a fatia vertical que ficam para o polimento (M8) ou 
 | 8 | ~~**Ruínas do moinho inacessíveis andando.**~~ **Feito.** | Nível | O vau era um botão de teletransporte. Agora é um caminho de pedras: some sob a água até o soldado contar dele e depois se atravessa andando. |
 | 9 | ~~**Bordas do mundo sem parede invisível.**~~ **Feito.** | Nível | Paredões a oeste, leste e norte; ravina ao sul (lado da câmera); estrada cortada por desmoronamento; no prólogo, o mar ao norte. `tecnico/arquitetura.md` §8. |
 | 10 | ~~**Água parada como espelho, peixes; terreno alto com capim** (referências de poças e "high ground").~~ **Feito.** | Render/nível | Material de poça com `mirror` (sem ondulação, reflexo forte); a Lagoa Parada cheia até a borda com ele, refletindo a lua (que acompanha Aren, como no infinito) e Aren; peixes que vagam, fogem da corrida e chegam perto de quem fica parado. Capim e pinheiros no topo dos paredões; platô "Alto de Veyr" com degraus, baú e marco de pedras. |
+| 11 | ~~**Penhascos e platô destoando das referências.**~~ **Feito.** | Nível/arte | Penhascos em estratos com contorno irregular; a grama do campo continua no alto; rampa de capim no platô; luz de preenchimento do lado da câmera. `tecnico/arquitetura.md` §8. |
 
 ## Decisão: mundo contínuo em chunks
 

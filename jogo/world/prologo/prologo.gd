@@ -89,7 +89,8 @@ func _ready() -> void:
 	var g := Node3D.new()
 	g.set_script(GrassField)
 	g.name = "Grama"
-	g.area = Rect2(-30, -9, 60, 34)
+	g.area = Rect2(-42, -9, 84, 34)
+	g.height_fn = ground_height
 	g.exclude.append(Rect2(-1.6, -9, 3.2, 34))      # estrada norte-sul
 	g.exclude.append(Rect2(-1.6, -0.4, 18.6, 2.8))  # ramal até o portão
 	g.exclude.append(Rect2(6.5, -2.5, 6, 5))        # chão da casa
@@ -270,6 +271,18 @@ func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
 	return m
 
 var _lp_seed := 0
+## Faixas altas das bordas (Borders.ridge): a grama sobe nelas.
+var _ridges: Array = []
+
+## Altura do chão para a grama (GrassField.height_fn): o alto das faixas.
+func ground_height(p: Vector2) -> float:
+	for rd in _ridges:
+		var h := Borders.height_at(rd, p)
+		if h > -0.5:
+			return h
+	if absf(p.x) > 35.0:
+		return -1.0
+	return 0.0
 
 func _box(parent: Node, pos: Vector3, size: Vector3, c: Color, mid: int, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -324,8 +337,14 @@ func _terrain(w: Node3D) -> void:
 	# limites: o mar ao norte (a beira da praia); nos lados, paredões de rocha,
 	# e ao sul, do lado da câmera, a beira de uma ravina (world/props/borders.gd)
 	var rock := Color(0.3, 0.29, 0.28)
-	Borders.cliff(w, Vector3(-35, 0, 28), Vector3(-35, 0, -16), Vector3(-1, 0, 0), rock, M.PEDRA_MACICA, 21)
-	Borders.cliff(w, Vector3(35, 0, -16), Vector3(35, 0, 28), Vector3(1, 0, 0), rock, M.PEDRA_MACICA, 23)
+	# faixas de terreno alto em estratos, com a grama do campo por cima
+	var strata := Color(0.56, 0.51, 0.44)
+	var ground := Color(0.02, 0.03, 0.03)
+	_ridges.append(Borders.ridge(w, Vector3(-35, 0, 28), Vector3(-35, 0, -10), Vector3(-1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 21))
+	_ridges.append(Borders.ridge(w, Vector3(35, 0, -10), Vector3(35, 0, 28), Vector3(1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 23))
+	# na praia, até o mar, só rocha
+	Borders.cliff(w, Vector3(-35, 0, -10), Vector3(-35, 0, -16), Vector3(-1, 0, 0), rock, M.PEDRA_MACICA, 27)
+	Borders.cliff(w, Vector3(35, 0, -16), Vector3(35, 0, -10), Vector3(1, 0, 0), rock, M.PEDRA_MACICA, 29)
 	Borders.ravine(w, Vector3(-35, 0, 28), Vector3(35, 0, 28), Vector3(0, 0, 1), rock, M.PEDRA, 25)
 	for r in [Rect2(-35, -16.2, 70, 0.3)]:
 		var rr: Rect2 = r

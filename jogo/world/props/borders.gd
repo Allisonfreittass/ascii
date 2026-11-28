@@ -122,3 +122,103 @@ static func _wall(parent: Node3D, a: Vector3, b: Vector3, h: float, thick: float
 	body.position = Vector3(m.x, h * 0.5 - 0.5, m.z)
 	body.rotation.y = atan2(-d.z, d.x)
 	parent.add_child(body)
+
+## Faixa de terreno alto ao longo de a→b (2ª versão das bordas, pelas
+## referências): parede em estratos com contorno irregular virada para o mundo,
+## topo plano onde a grama do campo continua (height_at → GrassField), e a
+## serra de rocha e pinheiros atrás (cliff). Devolve os dados para height_at.
+static func ridge(parent: Node3D, a: Vector3, b: Vector3, out: Vector3, col: Color, mid: int, ground_col: Color, ground_mid: int,
+		seed: int, h_min := 3.5, h_max := 6.5, depth := 7.0) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var d := Vector2(b.x - a.x, b.z - a.z)
+	var length := d.length()
+	d /= length
+	var o := Vector2(out.x, out.z).normalized()
+	var a2 := Vector2(a.x, a.z)
+	var step := 1.6
+	var n := int(length / step) + 1
+	step = length / (n - 1)
+	var heights := PackedFloat32Array()
+	var inner := PackedVector2Array()
+	var ph := rng.randf() * TAU
+	for i in n:
+		var t := i * step
+		var k := 0.5 + 0.5 * (0.6 * sin(t * 0.11 + ph) + 0.4 * sin(t * 0.31 + ph * 2.0))
+		heights.append(lerpf(h_min, h_max, k))
+		# beira irregular: entra e sai até 1,6 m (nunca para dentro do mundo)
+		var j := 0.8 + 0.6 * sin(t * 0.5 + ph * 3.0) + 0.3 * sin(t * 1.7) + rng.randf_range(-0.12, 0.12)
+		if i == 0 or i == n - 1:
+			j = 0.3
+		inner.append(a2 + d * t + o * maxf(j, 0.05))
+	var outline := PackedVector2Array(inner)
+	var tops := PackedFloat32Array(heights)
+	for i in range(n - 1, -1, -1):
+		outline.append(a2 + d * (i * step) + o * depth)
+		tops.append(heights[i])
+	var walls := MeshInstance3D.new()
+	walls.mesh = LowPoly.strata_walls(outline, tops, -0.4, col, seed)
+	walls.set_meta("ascii_material", mid)
+	parent.add_child(walls)
+	var top := MeshInstance3D.new()
+	top.mesh = LowPoly.cap(outline, tops, ground_col)
+	top.set_meta("ascii_material", ground_mid)
+	parent.add_child(top)
+	var body := StaticBody3D.new()
+	for msh in [walls.mesh, top.mesh]:
+		var cs := CollisionShape3D.new()
+		cs.shape = (msh as ArrayMesh).create_trimesh_shape()
+		body.add_child(cs)
+	# chão por baixo da faixa inteira (da linha da borda até o fundo): entre o
+	# fim do campo e a parede torta não pode haver vão para cair
+	var fl := CollisionShape3D.new()
+	var fs := BoxShape3D.new()
+	fs.size = Vector3(length + 2.0, 1.0, depth + 2.0)
+	fl.shape = fs
+	var fc := a2 + d * (length * 0.5) + o * (depth * 0.5)
+	fl.position = Vector3(fc.x, -0.5, fc.y)
+	fl.rotation.y = atan2(-d.y, d.x)
+	body.add_child(fl)
+	parent.add_child(body)
+	var floor_mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(length + 2.0, 0.6, depth + 2.0)
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = ground_col
+	bm.material = fmat
+	floor_mi.mesh = bm
+	floor_mi.position = Vector3(fc.x, -0.29, fc.y)
+	floor_mi.rotation.y = fl.rotation.y
+	floor_mi.set_meta("ascii_material", ground_mid)
+	parent.add_child(floor_mi)
+	# e uma trava alta na linha de fora (ninguém atravessa a faixa por baixo)
+	_wall(parent, a + out * (depth + 0.5), b + out * (depth + 0.5), 14.0, 1.0)
+	# pedras caídas na base e alguns pinheiros no alto (na metade de fora)
+	for i in range(0, n, 2):
+		if rng.randf() < 0.55:
+			var p := inner[i] - o * rng.randf_range(0.2, 0.9)
+			var rk := MeshInstance3D.new()
+			rk.mesh = LowPoly.rock(rng.randf_range(0.25, 0.6), col.darkened(0.1), seed * 7 + i, 0.4)
+			rk.position = Vector3(p.x, 0.0, p.y)
+			rk.rotation.y = rng.randf() * TAU
+			rk.set_meta("ascii_material", mid)
+			parent.add_child(rk)
+		if rng.randf() < 0.3:
+			var q := a2 + d * (i * step) + o * rng.randf_range(depth * 0.5, depth - 0.8)
+			var pt := MeshInstance3D.new()
+			pt.mesh = LowPoly.pine(rng.randf_range(3.5, 6.0), Color(0.14, 0.24, 0.15), seed * 11 + i)
+			pt.position = Vector3(q.x, heights[i], q.y)
+			pt.set_meta("ascii_material", 10)
+			parent.add_child(pt)
+	# a serra atrás
+	cliff(parent, a + out * depth, b + out * depth, out, col.darkened(0.1), mid, seed + 1, h_max + 3.0, h_max + 8.0)
+	return {"outline": outline, "a": a2, "d": d, "step": step, "heights": heights}
+
+## Altura do alto da faixa em p, ou -1 se p não está nela.
+static func height_at(r: Dictionary, p: Vector2) -> float:
+	if not Geometry2D.is_point_in_polygon(p, r.outline):
+		return -1.0
+	var t: float = (p - (r.a as Vector2)).dot(r.d) / float(r.step)
+	var h: PackedFloat32Array = r.heights
+	var i := clampi(int(t), 0, h.size() - 2)
+	return lerpf(h[i], h[i + 1], clampf(t - i, 0.0, 1.0))

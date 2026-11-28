@@ -46,8 +46,6 @@ func surface_at(p: Vector3) -> String:
 		return "agua" if p.y < 0.5 else "pedra"         # vau e pedras do rio
 	if Rect2(CHAPEL.x - 2.5, CHAPEL.z - 2.5, 5, 5).has_point(q):
 		return "pedra"
-	if STAIRS.has_point(q):
-		return "pedra"
 	if Rect2(-8, 9, 4, 3).has_point(q):
 		return "madeira"                                # abrigo
 	if absf(p.x) < 1.6 and p.z > 9.6:
@@ -60,8 +58,46 @@ func surface_at(p: Vector3) -> String:
 ## a câmera, capim e pinheiros em cima, degraus de pedra no lado oeste.
 const PLATEAU := Rect2(28, 14, 9, 14)
 const PLATEAU_H := 2.5
-## Degraus: 8 de 0,31 m (Aren sobe até 0,35 m sem pular), do oeste para o leste.
-const STAIRS := Rect2(23.2, 25.0, 4.8, 2.0)
+## Centro do platô e a rampa de capim (sobe para o leste, ao sul da lagoa).
+const PLAT_C := Vector2(32.5, 21.0)
+const RAMP := Rect2(22.0, 23.9, 7.4, 2.8)
+## Onde a rampa chega à altura do alto (o resto dela fica sob o platô).
+const RAMP_TOP_X := 27.0
+var _plat_outline := PackedVector2Array()
+## Faixas altas das bordas (Borders.ridge), para a altura do chão.
+var _ridges: Array = []
+
+## Contorno do platô: superelipse com ruído (cantos arredondados, beira torta).
+func plateau_outline() -> PackedVector2Array:
+	if not _plat_outline.is_empty():
+		return _plat_outline
+	var r := RandomNumberGenerator.new()
+	r.seed = 404
+	var n := 32
+	for i in n:
+		var a := TAU * i / n
+		var c := cos(a)
+		var sn := sin(a)
+		var e := 3.5
+		var rad := pow(pow(absf(c) / 4.6, e) + pow(absf(sn) / 7.0, e), -1.0 / e)
+		rad *= 1.0 + 0.08 * sin(a * 3.0 + 1.3) + 0.05 * sin(a * 7.0) + r.randf_range(-0.035, 0.035)
+		_plat_outline.append(PLAT_C + Vector2(c, sn) * rad)
+	return _plat_outline
+
+## Altura do chão em (x, z): o alto do platô, a rampa e as faixas das bordas.
+## Devolve -1 atrás das bordas (sem grama). A grama usa isso (GrassField.height_fn).
+func ground_height(p: Vector2) -> float:
+	if Geometry2D.is_point_in_polygon(p, plateau_outline()):
+		return PLATEAU_H
+	if RAMP.has_point(p):
+		return clampf((p.x - RAMP.position.x) / (RAMP_TOP_X - RAMP.position.x), 0.0, 1.0) * PLATEAU_H
+	for rd in _ridges:
+		var h := Borders.height_at(rd, p)
+		if h > -0.5:
+			return h
+	if absf(p.x) > 40.0:
+		return -1.0
+	return 0.0
 
 ## Lagoa na margem sul (desvio opcional com píer e baú).
 const POND := Rect2(14, 15, 10, 8)
@@ -555,7 +591,7 @@ func _trees(w: Node3D) -> void:
 	var spots: Array[Vector3] = []
 	for i in 16:
 		var p := Vector3(rng.randf_range(-38, 38), 0, rng.randf_range(12, 30))
-		if absf(p.x) < 5.0 or PLATEAU.grow(2.5).has_point(Vector2(p.x, p.z)) or STAIRS.grow(1.5).has_point(Vector2(p.x, p.z)):
+		if absf(p.x) < 5.0 or PLATEAU.grow(2.5).has_point(Vector2(p.x, p.z)) or RAMP.grow(1.5).has_point(Vector2(p.x, p.z)):
 			continue
 		spots.append(p)
 	# beira do lago, na margem norte
@@ -851,8 +887,9 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	g.exclude.append(Rect2(-2.7, 7.6, 5.4, 3.8))
 	g.exclude.append(Rect2(-1.4, 11.4, 2.8, 1.0))
 	g.exclude.append(POND.grow(0.1))
-	g.exclude.append(PLATEAU.grow(0.2))     # platô (a grama é chão; lá em cima é a manta de capim)
-	g.exclude.append(STAIRS.grow(0.3))
+	# a grama segue o chão: sobe a rampa, cobre o platô e o alto das bordas
+	g.area = Rect2(-47, 7.6, 94, 28)
+	g.height_fn = ground_height
 	g.exclude.append(Rect2(-8.6, 8.0, 5.2, 4.6))  # abrigo
 	# juncos em volta da lagoa: lâminas longas, escuras e mais retas
 	var reeds := Node3D.new()
@@ -905,8 +942,16 @@ func _bounds(w: Node3D) -> void:
 			_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(maxf(rr.size.x, 0.1), 3.0, maxf(rr.size.y, 0.1)))
 		return
 	var rock := Color(0.27, 0.28, 0.31)
-	Borders.cliff(w, Vector3(-40, 0, 37), Vector3(-40, 0, -37), Vector3(-1, 0, 0), rock, M.PEDRA_MACICA, 3)
-	Borders.cliff(w, Vector3(40, 0, -37), Vector3(40, 0, 37), Vector3(1, 0, 0), rock, M.PEDRA_MACICA, 5)
+	# oeste e leste: faixas de terreno alto em estratos, com a grama do campo
+	# por cima (ground_height) e a serra atrás; sobre o rio, só rocha (garganta)
+	var ground := Color(0.02, 0.03, 0.03)
+	var strata := Color(0.56, 0.51, 0.44)     # pedra clara em camadas (as referências)
+	_ridges.append(Borders.ridge(w, Vector3(-40, 0, 37), Vector3(-40, 0, 7.4), Vector3(-1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 31))
+	_ridges.append(Borders.ridge(w, Vector3(-40, 0, -7.4), Vector3(-40, 0, -37), Vector3(-1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 33))
+	_ridges.append(Borders.ridge(w, Vector3(40, 0, 7.4), Vector3(40, 0, 37), Vector3(1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 35))
+	_ridges.append(Borders.ridge(w, Vector3(40, 0, -37), Vector3(40, 0, -7.4), Vector3(1, 0, 0), strata, M.PEDRA_MACICA, ground, M.VEGETACAO, 37))
+	Borders.cliff(w, Vector3(-40, 0, 7.4), Vector3(-40, 0, -7.4), Vector3(-1, 0, 0), rock, M.PEDRA_MACICA, 3)
+	Borders.cliff(w, Vector3(40, 0, -7.4), Vector3(40, 0, 7.4), Vector3(1, 0, 0), rock, M.PEDRA_MACICA, 5)
 	Borders.cliff(w, Vector3(-40, 0, -37), Vector3(40, 0, -37), Vector3(0, 0, -1), rock, M.PEDRA_MACICA, 7, 7.0, 12.0)
 	Borders.ravine(w, Vector3(-40, 0, 37), Vector3(40, 0, 37), Vector3(0, 0, 1), rock, M.PEDRA, 9)
 	Borders.rockslide(w, Vector3(0, 0, 35.6), 3.4, rock, M.PEDRA, 11)
@@ -1166,31 +1211,56 @@ func _mill_ruins(w: Node3D) -> void:
 	w.add_child(mp)
 
 func _plateau(w: Node3D) -> void:
-	var c := Vector3(PLATEAU.get_center().x, 0, PLATEAU.get_center().y)
-	var rock := Color(0.3, 0.29, 0.27)
-	_natural = true
-	_box(w, c + Vector3(0, PLATEAU_H * 0.5 - 0.3, 0), Vector3(PLATEAU.size.x, PLATEAU_H + 0.2, PLATEAU.size.y), rock, M.PEDRA_MACICA)
-	_natural = false
-	_static(w, c + Vector3(0, PLATEAU_H * 0.5, 0), Vector3(PLATEAU.size.x, PLATEAU_H, PLATEAU.size.y))
-	_lp_seed += 1
-	var tf := MeshInstance3D.new()
-	tf.mesh = LowPoly.turf(Vector3(PLATEAU.size.x + 0.2, 0.5, PLATEAU.size.y + 0.2), Color(0.2, 0.3, 0.16), _lp_seed)
-	tf.position = c + Vector3(0, PLATEAU_H - 0.08, 0)
-	tf.set_meta("ascii_material", FOLHAGEM_CLARA)   # (VEGETACAO passa a cor crua: é o chão sob a grama)
-	w.add_child(tf)
-	# degraus de pedra no lado oeste
-	var n := 8
-	var rise := PLATEAU_H / n
-	var run := STAIRS.size.x / n
-	for i in n:
-		var x0 := STAIRS.position.x + i * run
-		var top := (i + 1) * rise
-		var sc := Vector3((x0 + PLATEAU.position.x) * 0.5, top * 0.5, STAIRS.get_center().y)
-		var sz := Vector3(PLATEAU.position.x - x0, top, STAIRS.size.y)
-		_box(w, sc, sz, Color(0.42, 0.41, 0.4), M.PEDRA)
-		_static(w, sc, sz)
-	# pinheiros, pedras e um marco de pedras empilhadas no alto
-	for p in [Vector3(35.5, 0, 15.5), Vector3(36.0, 0, 19.0), Vector3(29.5, 0, 15.0), Vector3(35.2, 0, 26.0)]:
+	var rock := Color(0.56, 0.51, 0.44)
+	var ground := Color(0.02, 0.03, 0.03)
+	var outline := plateau_outline()
+	var tops := PackedFloat32Array()
+	for i in outline.size():
+		tops.append(PLATEAU_H)
+	var walls := MeshInstance3D.new()
+	walls.mesh = LowPoly.strata_walls(outline, tops, -0.4, rock, 404)
+	walls.set_meta("ascii_material", M.PEDRA_MACICA)
+	w.add_child(walls)
+	var top := MeshInstance3D.new()
+	top.mesh = LowPoly.cap(outline, tops, ground)
+	top.set_meta("ascii_material", M.VEGETACAO)
+	w.add_child(top)
+	# rampa de capim no sudoeste: sobe do campo até o alto
+	# chega à altura do alto em RAMP_TOP_X, antes da beira do platô (sem degrau)
+	var foot := PackedVector2Array([RAMP.position, Vector2(RAMP_TOP_X, RAMP.position.y), Vector2(RAMP.end.x, RAMP.position.y),
+		RAMP.end, Vector2(RAMP_TOP_X, RAMP.end.y), Vector2(RAMP.position.x, RAMP.end.y)])
+	var ftops := PackedFloat32Array([0.0, PLATEAU_H, PLATEAU_H, PLATEAU_H, PLATEAU_H, 0.0])
+	var rw := MeshInstance3D.new()
+	rw.mesh = LowPoly.strata_walls(foot, ftops, -0.4, rock, 405)
+	rw.set_meta("ascii_material", M.PEDRA_MACICA)
+	w.add_child(rw)
+	var rt := MeshInstance3D.new()
+	rt.mesh = LowPoly.cap(foot, ftops, ground)
+	rt.set_meta("ascii_material", M.VEGETACAO)
+	w.add_child(rt)
+	var body := StaticBody3D.new()
+	body.name = "Plato"
+	for msh in [walls.mesh, top.mesh, rt.mesh]:
+		var cs := CollisionShape3D.new()
+		cs.shape = (msh as ArrayMesh).create_trimesh_shape()
+		body.add_child(cs)
+	w.add_child(body)
+	# pedras caídas em volta da base
+	var normals := LowPoly._vertex_normals(outline)
+	for i in outline.size():
+		if i % 2 == 0 and rng.randf() < 0.7:
+			var p := outline[i] + normals[i] * rng.randf_range(0.3, 1.0)
+			if RAMP.grow(0.5).has_point(p):
+				continue
+			_lp_seed += 1
+			var rk := MeshInstance3D.new()
+			rk.mesh = LowPoly.rock(rng.randf_range(0.2, 0.55), rock.darkened(0.1), _lp_seed, 0.4)
+			rk.position = Vector3(p.x, 0.0, p.y)
+			rk.rotation.y = rng.randf() * TAU
+			rk.set_meta("ascii_material", M.PEDRA)
+			w.add_child(rk)
+	# pinheiros, marco de pedras empilhadas e o baú no alto
+	for p in [Vector3(35.0, 0, 16.5), Vector3(35.6, 0, 19.5), Vector3(30.2, 0, 15.6), Vector3(34.8, 0, 25.0)]:
 		_lp_seed += 1
 		var pt := MeshInstance3D.new()
 		pt.mesh = LowPoly.pine(rng.randf_range(4.0, 6.0), Color(0.14, 0.24, 0.15), _lp_seed)
@@ -1201,14 +1271,12 @@ func _plateau(w: Node3D) -> void:
 	for k in 4:
 		_lp_seed += 1
 		var st := MeshInstance3D.new()
-		var r := 0.42 - k * 0.08
-		st.mesh = LowPoly.rock(r, Color(0.45, 0.44, 0.42), _lp_seed, 0.5)
+		st.mesh = LowPoly.rock(0.42 - k * 0.08, Color(0.45, 0.44, 0.42), _lp_seed, 0.5)
 		st.position = Vector3(31.0, PLATEAU_H + 0.12 + k * 0.3, 18.0)
 		st.rotation.y = k * 1.3
 		st.set_meta("ascii_material", M.PEDRA)
 		w.add_child(st)
 	_static(w, Vector3(31.0, PLATEAU_H + 0.6, 18.0), Vector3(0.8, 1.2, 0.8))
-	# baú no alto: o desvio paga com um item (skill de level design)
 	var ch := Node3D.new()
 	ch.set_script(Chest)
 	ch.name = "Bau_moedas"
@@ -1702,15 +1770,15 @@ func _shot_harness() -> void:
 	if "--playtest-test" in args:
 		await _playtest_test(aren)
 	if "--alto-test" in args:
-		aren.revive(Vector3(STAIRS.position.x - 1.5, 1.2, STAIRS.get_center().y))
+		aren.revive(Vector3(RAMP.position.x - 1.5, 1.2, RAMP.get_center().y))
 		await get_tree().create_timer(0.6).timeout
 		aren.scripted = true
 		aren.scripted_dir = Vector2(1, 0)
-		await get_tree().create_timer(5.0).timeout
+		await get_tree().create_timer(6.0).timeout
 		aren.scripted_dir = Vector2.ZERO
 		await get_tree().create_timer(0.5).timeout
 		var top: Vector3 = aren.global_position
-		print("ALTO %s  sobe os degraus até o platô: %s" % ["OK    " if top.y > PLATEAU_H + 0.5 and PLATEAU.has_point(Vector2(top.x, top.z)) else "FALHA ", top.snapped(Vector3.ONE * 0.1)])
+		print("ALTO %s  sobe a rampa até o platô: %s" % ["OK    " if top.y > PLATEAU_H + 0.5 and Geometry2D.is_point_in_polygon(Vector2(top.x, top.z), plateau_outline()) else "FALHA ", top.snapped(Vector3.ONE * 0.1)])
 	if "--pond-test" in args:
 		var fish := find_child("Peixes", true, false)
 		aren.revive(Vector3(POND.get_center().x, 1.2, POND.end.y + 1.2))
@@ -1748,11 +1816,13 @@ func _shot_harness() -> void:
 			aren.scripted = true
 			aren.scripted_run = true
 			aren.scripted_dir = pr[1]
-			await get_tree().create_timer(3.5).timeout
+			for tq in 7:
+				await get_tree().create_timer(0.5).timeout
 			aren.scripted_dir = Vector2.ZERO
 			aren.scripted_run = false
 			var q: Vector3 = aren.global_position
-			var inside := absf(q.x) < 40.0 and absf(q.z) < 37.0 and q.y > -1.0
+			# a base torta das faixas altas fica até 1,6 m além da linha de ±40
+			var inside := absf(q.x) < 41.8 and absf(q.z) < 37.0 and q.y > -1.0
 			all_ok = all_ok and inside
 			info.append("%s %s" % [pr[2], q.snapped(Vector3.ONE * 0.1)])
 		print("BORDA %s  ninguém sai do mundo: %s" % ["OK    " if all_ok else "FALHA ", ", ".join(info)])

@@ -107,7 +107,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--greybox`: as caixas de antes da arte low-poly (comparação).
 - `--ford-test`: o vau fecha antes do relato do soldado e se atravessa andando depois.
 - `--edge-test`: anda contra os paredões e a ravina das bordas; ninguém sai do mundo.
-- `--alto-test`: sobe os degraus até o platô Alto de Veyr.
+- `--alto-test`: sobe a rampa de capim até o platô Alto de Veyr.
 - `--pond-test`: peixes da lagoa (aparecem perto, chegam perto de Aren parado, fogem da corrida).
 
 Teste com pessoas: `producao/teste-m8.md`; números das sessões: `godot --headless --path jogo --script res://tools/playtest_report.gd`.

@@ -13,6 +13,9 @@ static func material() -> StandardMaterial3D:
 	if _shared_mat == null:
 		_shared_mat = StandardMaterial3D.new()
 		_shared_mat.vertex_color_use_as_albedo = true
+		# as cores dos vértices são escritas em sRGB, como o albedo dos materiais
+		# do greybox (senão tudo fica mais claro que o resto da cena)
+		_shared_mat.vertex_color_is_srgb = true
 		_shared_mat.roughness = 0.92
 		_shared_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return _shared_mat
@@ -349,3 +352,111 @@ static func pine(height: float, col: Color, seed := 0) -> ArrayMesh:
 			m.tri(p0, p1, apex, c if s % 2 == 0 else c.darkened(0.12), Vector3(0, (y0 + y1) * 0.4, 0))
 			m.tri(p0, p1, Vector3(0, y0, 0), c.darkened(0.3), Vector3(0, y1, 0))
 	return _done(m)
+
+# ------------------------------------------------------------------ terreno alto (M8, 2ª versão)
+# Referências: penhascos em camadas (estratos) com a beirada de capim
+# sobrando por cima; o capim do alto é o mesmo do campo (GrassField com
+# height_fn), então só o chão escuro sob a grama vem daqui.
+
+## Normal para fora de cada vértice de um contorno fechado em sentido qualquer
+## (média das normais das duas arestas).
+static func _vertex_normals(outline: PackedVector2Array) -> PackedVector2Array:
+	var n := outline.size()
+	var area := 0.0
+	for i in n:
+		var a := outline[i]
+		var b := outline[(i + 1) % n]
+		area += a.x * b.y - b.x * a.y
+	var sgn := 1.0 if area > 0.0 else -1.0
+	var out := PackedVector2Array()
+	for i in n:
+		var p0 := outline[(i - 1 + n) % n]
+		var p1 := outline[i]
+		var p2 := outline[(i + 1) % n]
+		var e0 := (p1 - p0).normalized()
+		var e1 := (p2 - p1).normalized()
+		var n0 := Vector2(e0.y, -e0.x) * sgn
+		var n1 := Vector2(e1.y, -e1.x) * sgn
+		out.append((n0 + n1).normalized())
+	return out
+
+## Paredes em estratos ao redor de `outline` (x/z), do chão (base_y) até o
+## topo de cada vértice (tops). Camadas de 0,5–0,9 m, cada uma um pouco para
+## dentro ou para fora (as saliências viram linhas no filtro); mais escuras
+## embaixo; no topo, a beirada de capim sobra 15 cm para fora.
+## closed = false: contorno aberto (a borda de dentro de uma faixa).
+static func strata_walls(outline: PackedVector2Array, tops: PackedFloat32Array, base_y: float, col: Color, seed := 0, closed := true) -> ArrayMesh:
+	var m := Mesher.new(seed)
+	var normals := _vertex_normals(outline)
+	var hmax := 0.0
+	for t in tops:
+		hmax = maxf(hmax, t - base_y)
+	# camadas comuns a todo o contorno (as linhas dos estratos se alinham)
+	var bands := PackedFloat32Array([base_y])
+	var y := base_y
+	while y < base_y + hmax:
+		y += m.rng.randf_range(0.5, 0.9)
+		bands.append(y)
+	var offs := PackedFloat32Array()
+	var shades := PackedFloat32Array()
+	for b in bands.size():
+		offs.append(m.rng.randf_range(-0.14, 0.1))
+		shades.append(m.rng.randf_range(-0.12, 0.1))
+	var sod := Color(0.13, 0.17, 0.1)
+	var n := outline.size()
+	var edges := n if closed else n - 1
+	for i in edges:
+		var j := (i + 1) % n
+		var a := outline[i]
+		var b := outline[j]
+		var na := normals[i]
+		var nb := normals[j]
+		var ta := tops[i]
+		var tb := tops[j]
+		var mid := (a + b) * 0.5
+		var inside := Vector3(mid.x - (na + nb).x, (ta + tb) * 0.25, mid.y - (na + nb).y)
+		for k in bands.size() - 1:
+			var y0 := bands[k]
+			if y0 >= maxf(ta, tb) - 0.18:
+				break
+			var y1a := minf(bands[k + 1], ta - 0.18)
+			var y1b := minf(bands[k + 1], tb - 0.18)
+			var o := offs[k]
+			var h := clampf((y0 - base_y) / maxf(hmax, 0.1), 0.0, 1.0)
+			var c := col.darkened(0.3 * (1.0 - h))
+			c = c.lightened(shades[k]) if shades[k] > 0.0 else c.darkened(-shades[k])
+			var p0 := Vector3(a.x + na.x * o, y0, a.y + na.y * o)
+			var p1 := Vector3(b.x + nb.x * o, y0, b.y + nb.y * o)
+			var p2 := Vector3(b.x + nb.x * o, maxf(y1b, y0), b.y + nb.y * o)
+			var p3 := Vector3(a.x + na.x * o, maxf(y1a, y0), a.y + na.y * o)
+			m.quad(p0, p1, p2, p3, c, inside)
+			# degrau entre esta camada e a de cima (a saliência)
+			var o2 := offs[k + 1]
+			if absf(o2 - o) > 0.02 and bands[k + 1] < maxf(ta, tb) - 0.18:
+				var q0 := Vector3(a.x + na.x * o2, y1a, a.y + na.y * o2)
+				var q1 := Vector3(b.x + nb.x * o2, y1b, b.y + nb.y * o2)
+				m.quad(p3, p2, q1, q0, c.darkened(0.25), inside - Vector3(0, 0.5, 0))
+		# beirada de capim no topo: sobra para fora e cai um pouco
+		var la := Vector3(a.x + na.x * 0.16, ta - 0.22, a.y + na.y * 0.16)
+		var lb := Vector3(b.x + nb.x * 0.16, tb - 0.22, b.y + nb.y * 0.16)
+		var ua := Vector3(a.x + na.x * 0.12, ta + 0.02, a.y + na.y * 0.12)
+		var ub := Vector3(b.x + nb.x * 0.12, tb + 0.02, b.y + nb.y * 0.12)
+		m.quad(la, lb, ub, ua, sod, inside)
+		var ka := Vector3(a.x, ta + 0.02, a.y)
+		var kb := Vector3(b.x, tb + 0.02, b.y)
+		m.quad(ua, ub, kb, ka, sod.lightened(0.05), inside - Vector3(0, 1, 0))
+	return _done(m)
+
+## Tampo do alto: o contorno triangulado, cada vértice na sua altura; a cor é
+## a do chão sob a grama (a grama do campo é desenhada por cima).
+static func cap(outline: PackedVector2Array, tops: PackedFloat32Array, col: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var idx := Geometry2D.triangulate_polygon(outline)
+	for i in idx:
+		st.set_color(col)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3(outline[i].x, tops[i] + 0.02, outline[i].y))
+	var mesh := st.commit()
+	mesh.surface_set_material(0, material())
+	return mesh
