@@ -23,7 +23,7 @@ Várias escolhas aparecem só como lista, com "a resposta influencia o restante 
 - Cap. 3, a guarda do portão e Neris (pressionar, perguntar, admitir medo, aceitar).
 - Cap. 6, Cena 5 (perguntar se ela ainda está com essa pessoa / falar do relacionamento / só escutar).
 - Cap. 7 e 5: insígnias (guardar, destruir, deixar).
-Sem a reação e sem um eco depois, essas escolhas parecem falsas. **Elian: escrito (v1.2)**, com eco no Cap. 6. **Proposta:** para cada uma, escrever a reação no corpo do outro e marcar onde ela volta.
+Sem a reação e sem um eco depois, essas escolhas parecem falsas. **Escritos na v1.2:** Elian (eco no Cap. 6), a guarda (eco em Neris), Neris (eco no Cap. 6) e o Cap. 6, Cena 5 (as duas vidas de Mara e a insistência). Faltam as insígnias (Caps. 5 e 7). **Proposta:** para cada uma, escrever a reação no corpo do outro e marcar onde ela volta.
 
 ### 3. Falas repetidas que gastam o efeito
 - **"Você demorou."** é a primeira fala de Mara no farol, a mais importante do jogo, e Ysra já diz a mesma coisa no Cap. 3. Sugestão para Ysra: "Treze anos. O arquivo tem registro de gente que voltou mais rápido de mais longe."
@@ -49,6 +49,11 @@ O prólogo agora tem uma cena curta de intimidade (o círculo). O Cap. 6 começa
 | `prologo_gesto` | prólogo, gesto | Cap. 1 (bússola), Cap. 6 Cena 3 (roteiro) |
 | `prologo_circulo` | prólogo, cena 1 | prólogo (`depois`); **sugestão:** Cap. 3, a árvore: se apagou, o círculo de Mara na árvore é o primeiro que ele vê inteiro |
 | `prologo_mapa` | prólogo, cena 1 | prólogo |
+| `cap2_elian`, `cap2_elian_gesto` | Cap. 2 | Cap. 6, Cena 4 (`cap6_oren`) |
+| `cap3_procura` | Cap. 3, guarda | Cap. 3, Neris |
+| `cap3_neris`, `cap3_neris_respeitou` | Cap. 3, Neris | Cap. 6 (`cap6_neris`); cálculo do Final IV |
+| `cap6_passado`, `cap6_insistiu_relacionamento` | Cap. 6, Cena 5 | cálculo do Final IV |
+| `cap8_decisao`, `cap8_gesto` | Cap. 8 | finais (pesos) |
 
 ## Garantia do final bom
 
@@ -58,4 +63,4 @@ As escolhas de Aren podem levá-lo ao Final IV. Testado em `--narrative-test` co
 - uma única decisão ruim no Cap. 8 não leva ao Final III.
 
 ## Próximo passo sugerido
-Reações escritas para Neris (Cap. 3), a guarda do portão e o Cap. 6, Cena 5, com a mesma skill.
+As escolhas das insígnias (Caps. 5 e 7) e a ordem das cenas 5 e 6 do Cap. 6 (item 5).

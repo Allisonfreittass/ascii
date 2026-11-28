@@ -890,12 +890,16 @@ Seu nome ainda aparece nos registros militares.
 
 **GUARDA:** O que procura?
 
-O jogador escolhe:
+Ela risca alguma coisa na lista. Não é o nome dele: é uma linha ao lado, como quem anota uma devolução.
 
-- "Mara."
-- "Minha antiga casa."
-- "Não sei."
-- "Quero entender o que aconteceu aqui."
+O jogador escolhe (revisão v1.2: cada resposta tem reação; texto jogável em `jogo/narrative/ink/cap3.ink`):
+
+- **"Mara."** (imposição 1) **GUARDA:** Só o nome? Você fala como se ela fosse um endereço.
+- **"Minha antiga casa."** (fuga 1) A guarda olha para as muralhas novas. **GUARDA:** Casas, a gente reconstrói. Por isso ficam mais fáceis de procurar.
+- **"Não sei."** **GUARDA:** É a resposta mais comum aqui. A diferença é que os outros dizem isso saindo.
+- **"Quero entender o que aconteceu aqui."** (presença 1) **GUARDA:** Aconteceu um cerco. Durou onze semanas. O resto você vai ter que perguntar devagar.
+
+*Eco:* se disse só "Mara" ou perguntou pelo cerco, a guarda conta a Neris, e Neris menciona isso na oficina.
 
 A guarda explica que Mara viveu na cidade durante alguns anos, mas deixou a residência antiga.
 
@@ -903,7 +907,7 @@ Não sabe onde ela está agora.
 
 **GUARDA:** As pessoas não costumam ficar esperando para sempre.
 
-Aren entra.
+Ela abre caminho. Não deseja boa sorte.
 
 ## Cena 2 — A casa antiga
 
@@ -1009,14 +1013,18 @@ Neris recusa.
 
 **NERIS:** Não são minhas para entregar.
 
-O jogador pode:
+Neris toca uma gaveta do balcão, sem abrir.
 
-- Pressionar Neris.
-- Perguntar por que Mara escreveu as cartas.
-- Admitir que tem medo de lê-las.
-- Aceitar a decisão.
+O jogador escolhe (revisão v1.2; pressionar e aceitar são pontos de virada, `estado-narrativo.md` §5):
 
-Se respeitar a decisão, Neris permite que Aren volte em outro momento.
+- **"Abra a gaveta. Elas falam de mim."** (imposição 3) Neris tira uma chave do bolso e tranca a gaveta, sem pressa, olhando para ele. **NERIS:** Falam de você. São dela. Ela volta a varrer. A conversa acabou antes de ele perceber. *(Sem segunda visita: a indicação de Salmar chega pelo caminho alternativo, Cap. 5.)*
+- **"Por que ela escrevia, se não mandava?"** (presença 1) **NERIS:** Porque era o único lugar onde ela podia ficar brava com você sem você ir embora. Aren não tem o que dizer a isso. *(A pergunta não encerra a cena: as outras opções voltam.)*
+- **"Tenho medo de ler."** (presença 2) Neris olha para ele de outro jeito, menos como guarda de uma gaveta. **NERIS:** Ela também tinha medo de escrever. Escreveu assim mesmo. Volte outro dia. Talvez eu deixe você ler algumas. Aqui. Sem levar.
+- **"Tudo bem. São dela."** (presença 3) Ele dá um passo para trás do balcão. Neris demora a responder; parecia esperar outra coisa. **NERIS:** Ela disse que você nunca aceitava um não sem desenhar um caminho em volta dele. Volte outro dia.
+
+Ter medo ou aceitar contam como respeitar a decisão (`cap3.neris_respeitou`, uma das condições do Final IV).
+
+*Eco no Cap. 6:* Neris escreveu para Mara. **MARA:** A Neris me escreveu. Disse que você pediu para ela abrir a gaveta. / …que você tinha medo de ler. Eu ri. Depois chorei. Nessa ordem. / …que você aceitou não ler. Eu precisei ler a carta dela duas vezes.
 
 ## Cena 6 — As cartas que não chegaram
 
@@ -1604,11 +1612,25 @@ Conta como parte de sua história.
 
 **MARA:** Agora sou outra pessoa.
 
-Aren pode perguntar se ela ainda está com essa pessoa, se deseja falar sobre o relacionamento ou simplesmente escutar.
+> **Revisão v1.2.** Texto jogável em `jogo/narrative/ink/cap6.ink`. A resposta depende de `mara_vida`, sorteada no novo jogo.
 
-A resposta depende da história atual de Mara, que não é inteiramente determinada por Aren.
+Mara conserta uma rede de pesca enquanto fala. Não olha para ele.
 
-Ela não precisa explicar todos os anos de sua vida.
+O jogador escolhe:
+
+- **"Você ainda está com ele?"** Ela termina o nó antes de responder. *Com alguém:* **MARA:** Estou. Ele sabe que você está aqui. Eu contei. Ele perguntou se eu queria que ele fosse para o barco por uns dias. Eu disse que não. *Sozinha:* **MARA:** Não. Acabou faz dois anos. Ele foi para o sul. Não foi por sua causa. Quero que isso fique claro.
+- **"Quer me contar dele?"** (presença 1) Mara para as mãos na rede. **MARA:** Ele cantarolava consertando as coisas. Errava a letra sempre no mesmo lugar. E nunca me pediu para esperar por nada. *Com alguém:* "Ainda não pede."
+- **Escutar.** (presença 1) Aren pega a outra ponta da rede e segura. Mara olha as mãos dele. **MARA:** Eu ainda estou com ele. / Acabou. Achei que você ia perguntar. **AREN:** Pensei em perguntar.
+
+**MARA:** Agora sou outra pessoa.
+
+Uma onda maior bate nas pedras lá embaixo. O jogador escolhe (as ondas marcam o tempo):
+
+- **"Fico feliz que você não ficou sozinha."** (presença 2) Mara olha para ele pela primeira vez na cena. **MARA:** Você está dizendo isso para mim ou para você? **AREN:** Para os dois. Ela assente, devagar.
+- **"Ele te fazia feliz? Mais do que eu?"** (imposição 3, ponto de virada; marca `cap6.insistiu_relacionamento`, que fecha o Final IV) Ela solta a rede no chão. **MARA:** Você atravessou treze anos para me fazer essa pergunta? Eu não vou medir ele por você. Nem você por ele.
+- **Silêncio** (fuga 1, se as ondas baterem duas vezes). Mara amarra o último nó e corta a linha com os dentes.
+
+*Eco:* no Final III, "Decidindo o que eu deveria sentir" é a mesma acusação; se Aren insistiu aqui, ela pesa.
 
 **MARA:** Não vivi esses anos só para que você tivesse uma resposta quando voltasse.
 

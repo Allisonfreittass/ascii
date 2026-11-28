@@ -113,5 +113,47 @@ func _init() -> void:
 		check("Cap. 8 %d só uma lembrança" % pick, r8.lines.filter(func(l): return l.begins_with("Da última vez")).size() == 1)
 		check("Cap. 8 %d chega ao final" % pick, r8.tags.has("cena:final"))
 		check("Cap. 8 %d círculo coerente com o prólogo" % pick, r8.lines.has("Você deixou um.") == (pick % 2 == 1))
+	# ---- Cap. 3: guarda e Neris
+	var files3 := files + ["res://narrative/ink/cap3.ink", "res://narrative/ink/cap6.ink"]
+	var procura := ["mara", "casa", "nao_sei", "entender"]
+	for pick in 4:
+		var g := InkStory.new()
+		g.load_files(files3)
+		check("cap3/cap6 sem erros de leitura", g.errors().is_empty(), str(g.errors()))
+		g.start("cap3_guarda")
+		var rg := run(g, [pick])
+		check("guarda %d grava %s" % [pick, procura[pick]], g.get_variable("cap3_procura") == procura[pick])
+		check("guarda %d diz que Mara saiu" % pick, rg.lines.has("As pessoas não costumam ficar esperando para sempre."))
+		g.start("cap3_neris")
+		var rn := run(g, [])
+		check("Neris lembra a guarda só em 'mara' e 'entender'", rn.lines.any(func(l): return l.begins_with("A guarda do portão")) == (pick == 0 or pick == 3))
+	# Neris: cada caminho, inclusive perguntar e depois decidir
+	var casos := [[[0], "pressionou", false], [[2], "medo", true], [[3], "aceitou", true], [[1, 2], "aceitou", true], [[1, 0], "pressionou", false]]
+	for c in casos:
+		var n := InkStory.new()
+		n.load_files(files3)
+		n.start("cap3_neris")
+		var rr := run(n, c[0])
+		check("Neris %s → %s, respeitou %s" % [str(c[0]), c[1], c[2]], n.get_variable("cap3_neris") == c[1] and n.get_variable("cap3_neris_respeitou") == c[2], "%s %s" % [n.get_variable("cap3_neris"), n.get_variable("cap3_neris_respeitou")])
+		if (c[0] as Array).size() == 2:
+			check("perguntar some da lista depois de usado", rr.chosen.size() == 2)
+		n.start("cap6_neris")
+		var en := run(n, [])
+		check("eco de Neris (%s) no Cap. 6" % c[1], en.lines.size() >= 1)
+	# ---- Cap. 6, Cena 5: as duas vidas de Mara e a insistência
+	for vida in ["sozinha", "com_alguem"]:
+		for first in 3:
+			for second in 3:
+				var m := InkStory.new()
+				m.load_files(files3)
+				m.variables["jogo_mara_vida"] = vida
+				m.start("cap6_passado")
+				var rm := run(m, [first, second])
+				var tudo := " ".join(rm.lines)
+				var coerente: bool = tudo.contains("Estou.") or tudo.contains("Eu ainda estou com ele") or tudo.contains("Ainda não pede") if vida == "com_alguem" else not (tudo.contains("Estou.") or tudo.contains("Eu ainda estou com ele") or tudo.contains("Ainda não pede"))
+				if first != 1 or vida == "com_alguem":
+					check("Mara %s, %d/%d: fala coerente com a vida dela" % [vida, first, second], coerente, tudo.substr(0, 80))
+				check("Mara %s, %d/%d: insistir marca a flag só na opção 2" % [vida, first, second], m.get_variable("cap6_insistiu_relacionamento") == (second == 1))
+				check("Mara %s, %d/%d: termina na frase dela" % [vida, first, second], rm.lines.back() == "Não vivi esses anos só para que você tivesse uma resposta quando voltasse.")
 	print("INK resultado: %d ok, %d falhas" % [ok, fail])
 	quit(0 if fail == 0 else 1)
