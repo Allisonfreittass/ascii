@@ -10,6 +10,19 @@ const ArenModel := preload("res://actors/aren/aren_model.gd")
 @export var walk_speed := 2.6
 @export var run_speed := 6.0
 @export var turn_speed := 9.0
+@export_group("Peso da armadura")
+## Aceleração (m/s²) andando e correndo: a armadura demora a embalar.
+@export var accel_walk := 9.0
+@export var accel_run := 6.5
+## Frenagem (m/s²) ao soltar o direcional ou ao inverter correndo.
+@export var brake_decel := 13.0
+## Giro máximo da direção do movimento (rad/s), andando e correndo:
+## correndo, a curva é larga.
+@export var turn_rate_walk := 9.0
+@export var turn_rate_run := 3.0
+## Ângulo (rad) a partir do qual, correndo, ele freia antes de virar.
+@export var reverse_angle := 2.0
+@export_group("")
 @export var camera_rig: Node3D
 ## Comprimento de um ciclo (dois passos) em metros, andando e correndo.
 ## Cadência = velocidade / comprimento. Valores casados com a amplitude das
@@ -46,6 +59,20 @@ var _cape_vel: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _cape_side := 0.0
 var _last_y := 0.0
 var _wind: Node
+var _speed := 0.0          # módulo da velocidade horizontal
+var _heading := Vector2(0, -1)  # direção do movimento (xz)
+var _braking := 0.0        # 0..1, suavizado: pose de frenagem
+var _brake_lead := 0       # perna que finca na frenagem (0 esq., 1 dir.)
+var _accel_fwd := 0.0      # aceleração ao longo do movimento (m/s²), suavizada
+var _yaw_rate := 0.0       # giro do corpo (rad/s), suavizado
+var _prev_yaw := 0.0
+var _pitch := 0.0          # mola do tronco (inclinação para frente/trás)
+var _pitch_v := 0.0
+## Captura automática: ignora o teclado real (a janela de teste rouba o foco e
+## o que se digita em outro app chegaria ao jogo) e usa só a entrada simulada.
+var scripted := false
+var scripted_dir := Vector2.ZERO
+var scripted_run := false
 
 func _ready() -> void:
 	model.build(self)
@@ -63,26 +90,59 @@ func _ready() -> void:
 	key.top_level = true
 	add_child(key)
 
+## Movimento com o peso da armadura: a velocidade tem módulo e direção
+## separados. A direção gira com limite (correndo, curva larga) e as curvas
+## fechadas custam velocidade; inverter correndo obriga a frear primeiro; soltar
+## o direcional freia em vez de parar na hora. O corpo olha para onde o
+## movimento vai, então os pés não escorregam de lado.
 func _physics_process(delta: float) -> void:
-	var input := Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo")
+	var input := scripted_dir if scripted else Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo")
 	var dir := Vector3(input.x, 0, input.y)
 	if camera_rig:
 		dir = dir.rotated(Vector3.UP, camera_rig.global_rotation.y)
-	var running := Input.is_key_pressed(KEY_SHIFT)
+	var running := scripted_run if scripted else Input.is_key_pressed(KEY_SHIFT)
 	var target_speed := run_speed if running else walk_speed
-	var hv := Vector2(velocity.x, velocity.z)
+	var fast := clampf(_speed / run_speed, 0.0, 1.0)
+	var prev_speed := _speed
+	var brake := false
 	if dir.length() > 0.01:
-		# aceleração pesada: leva ~0,3 s para chegar à velocidade
-		hv = hv.move_toward(Vector2(dir.x, dir.z).normalized() * target_speed, delta * target_speed * 3.5)
-		var yaw := atan2(-dir.x, -dir.z)
-		rotation.y = lerp_angle(rotation.y, yaw, clampf(delta * turn_speed, 0, 1))
+		var want := Vector2(dir.x, dir.z).normalized()
+		if _speed < 0.3:
+			_heading = want
+		var ang := _heading.angle_to(want)
+		if absf(ang) > reverse_angle and _speed > walk_speed * 1.1:
+			# inverter correndo: finca o pé e freia antes de virar
+			_speed = move_toward(_speed, 0.0, brake_decel * delta)
+			brake = true
+		else:
+			var max_turn := lerpf(turn_rate_walk, turn_rate_run, fast)
+			_heading = _heading.rotated(clampf(ang, -max_turn * delta, max_turn * delta)).normalized()
+			# curva fechada custa velocidade
+			var turn_cost := clampf(absf(ang) / PI, 0.0, 1.0) * 0.45 * fast
+			var goal := target_speed * (1.0 - turn_cost)
+			var acc := accel_run if goal > walk_speed else accel_walk
+			_speed = move_toward(_speed, goal, (acc if goal > _speed else brake_decel * 0.7) * delta)
+			brake = goal < _speed - 1.0
 	else:
-		hv = hv.move_toward(Vector2.ZERO, delta * target_speed * 5.0)
-	velocity.x = hv.x
-	velocity.z = hv.y
+		_speed = move_toward(_speed, 0.0, brake_decel * delta)
+		brake = prev_speed > walk_speed * 0.8
+	velocity.x = _heading.x * _speed
+	velocity.z = _heading.y * _speed
+	# corpo: olha para o movimento (ou para a entrada, parado)
+	var face := _heading if _speed > 0.3 or dir.length() < 0.01 else Vector2(dir.x, dir.z).normalized()
+	if _speed > 0.05 or dir.length() > 0.01:
+		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.y), clampf(delta * turn_speed, 0, 1))
+	var a := (_speed - prev_speed) / maxf(delta, 1e-4)
+	_accel_fwd = lerpf(_accel_fwd, a, clampf(delta * 10.0, 0, 1))
+	if brake and _braking < 0.05:
+		# finca o pé que estava mais à frente no ciclo
+		_brake_lead = 0 if _cycle(RUN_HIP, _phase) >= _cycle(RUN_HIP, _phase + 0.5) else 1
+	_braking = move_toward(_braking, 1.0 if brake and _speed > 0.6 else 0.0, delta * (7.0 if brake else 4.0))
 	if not is_on_floor():
 		velocity.y -= 20.0 * delta
 	move_and_slide()
+	# se bateu em algo, a velocidade real manda
+	_speed = minf(_speed, Vector2(velocity.x, velocity.z).length() + 0.01)
 
 func _process(delta: float) -> void:
 	_animate(delta)
@@ -115,7 +175,11 @@ func _animate(delta: float) -> void:
 	_move = move_toward(_move, 1.0 if spd > 0.3 else 0.0, delta * 4.0)
 	_run = move_toward(_run, smoothstep(walk_speed * 1.15, run_speed * 0.9, spd), delta * 3.0)
 	var cycle_m := lerpf(walk_cycle_m, run_cycle_m, _run)
-	_phase = fposmod(_phase + spd / cycle_m * delta, 1.0)
+	# freando, o passo quase para: o pé fica fincado
+	_phase = fposmod(_phase + spd / cycle_m * delta * (1.0 - 0.85 * _braking), 1.0)
+	var yr := angle_difference(_prev_yaw, rotation.y) / maxf(delta, 1e-4)
+	_prev_yaw = rotation.y
+	_yaw_rate = lerpf(_yaw_rate, yr, clampf(delta * 8.0, 0, 1))
 	var w := _move
 	var idle := 1.0 - w
 	var r := _run
@@ -125,8 +189,13 @@ func _animate(delta: float) -> void:
 	# parado: base larga, joelhos destravados, peso alternando devagar
 	var sway := sin(_t * 0.9)
 	var idle_legs := [Vector3(4.0 + sway, 9.0 + sway * 2.0, -5.0), Vector3(4.0 - sway, 9.0 - sway * 2.0, -5.0)]
+	# frenagem: perna da frente fincada e esticada, a de trás dobrada
+	var brake_legs := [Vector3(34.0, 14.0, 12.0), Vector3(-14.0, 32.0, -8.0)]
+	if _brake_lead == 1:
+		brake_legs.reverse()
 	for i in 2:
 		var a: Vector3 = (legs[i] as Vector3) * w + (idle_legs[i] as Vector3) * idle
+		a = a.lerp(brake_legs[i], _braking)
 		legs[i] = a
 		model.thighs[i].rotation.x = deg_to_rad(a.x)
 		model.knees[i].rotation.x = -deg_to_rad(a.y)
@@ -139,7 +208,9 @@ func _animate(delta: float) -> void:
 	var full := ArenModel.THIGH + ArenModel.SHIN
 	var ground := maxf(_reach(l0.x, l0.y), _reach(l1.x, l1.y)) - full
 	var bob := lerpf(ground, _cycle(RUN_BOB, _phase) + ground * 0.3, r)
-	model.root.position.y = bob - 0.015 * w  # um pouco mais baixo andando: peso
+	model.root.position.y = bob - 0.015 * w - 0.05 * _braking  # mais baixo andando e freando: peso
+	# curva: o corpo inclina para dentro, mais quanto mais rápido
+	model.root.rotation.z = clampf(_yaw_rate * spd * 0.03, -0.28, 0.28)
 	# desloca o peso para a perna de apoio (esquerda na 1ª metade do ciclo)
 	model.root.position.x = -sin(_phase * TAU) * lerpf(0.03, 0.012, r) * w + sway * 0.012 * idle
 	# o quadril gira com a perna que avança; o tronco gira ao contrário
@@ -148,8 +219,14 @@ func _animate(delta: float) -> void:
 	model.pelvis.rotation.z = sin(_phase * TAU) * deg_to_rad(3.0) * w
 	model.torso.rotation.y = -yaw * 1.7
 	model.torso.rotation.z = -model.pelvis.rotation.z * 0.8
-	# inclinação: andando pouco, correndo bem para a frente; ombros pesados
-	model.torso.rotation.x = -deg_to_rad(lerpf(5.0, 15.0, r)) * w - deg_to_rad(2.0)
+	# inclinação: andando pouco, correndo bem para a frente; ombros pesados.
+	# O tronco é uma mola puxada pela aceleração: arrancando vai para a frente,
+	# freando vai para trás e, ao parar, balança um pouco (o peso da armadura).
+	var pitch_goal := -deg_to_rad(lerpf(5.0, 15.0, r)) * w - deg_to_rad(2.0)
+	pitch_goal += clampf(-_accel_fwd * 0.018, -0.25, 0.35) + deg_to_rad(14.0) * _braking
+	_pitch_v += ((pitch_goal - _pitch) * 55.0 - _pitch_v * 7.0) * delta
+	_pitch += _pitch_v * delta
+	model.torso.rotation.x = _pitch
 	model.torso.scale.y = 1.0 + sin(_t * 1.6) * 0.012 * idle
 	# cabeça compensa a inclinação e procura o horizonte quando parado
 	model.head.rotation.x = -model.torso.rotation.x * 0.6 + sin(_t * 0.5) * 0.04 * idle
@@ -161,13 +238,14 @@ func _animate(delta: float) -> void:
 	# esquerdo (carta): andando balança pouco; correndo bombeia a 90°
 	var l_sh := lerpf((hip_r - 10.0) * 0.45, (hip_r - 15.0) * 0.8, r)
 	var l_el := lerpf(30.0 + maxf(0.0, hip_r - 10.0) * 0.3, 88.0 + (hip_r - 15.0) * 0.3, r)
-	model.shoulders[0].rotation.x = deg_to_rad(l_sh * w + 6.0 * idle)
+	# freando, os braços vão para a frente pela inércia
+	model.shoulders[0].rotation.x = deg_to_rad(l_sh * w + 6.0 * idle + 28.0 * _braking)
 	model.shoulders[0].rotation.z = deg_to_rad(-6.0)
 	model.elbows[0].rotation.x = deg_to_rad(l_el * w + (35.0 + sin(_t * 1.6) * 2.0) * idle)
 	# direito (espada): o peso da lâmina segura o braço; ponta baixa à frente
 	var r_sh := lerpf((hip_l - 10.0) * 0.2 + 6.0, (hip_l - 15.0) * 0.45 + 10.0, r)
 	var r_el := lerpf(22.0, 65.0, r)
-	model.shoulders[1].rotation.x = deg_to_rad(r_sh * w + 8.0 * idle)
+	model.shoulders[1].rotation.x = deg_to_rad(r_sh * w + 8.0 * idle + 18.0 * _braking)
 	model.shoulders[1].rotation.z = deg_to_rad(10.0)
 	model.elbows[1].rotation.x = deg_to_rad(r_el * w + 16.0 * idle)
 	model.sword.rotation.x = deg_to_rad(lerpf(42.0, 70.0, r) * w + 30.0 * idle)
@@ -193,7 +271,8 @@ func _animate_cape(delta: float, spd: float, bob: float) -> void:
 	if _wind:
 		wind = _wind.wind_at(global_position, 1.3)
 	var wl := global_transform.basis.inverse() * Vector3(wind.x, 0, wind.y)  # +z local = costas
-	var back := clampf(wl.z, -0.5, 1.0) * 0.6 + spd * 0.075
+	# freando, a capa é jogada para a frente pela inércia
+	var back := clampf(wl.z, -0.5, 1.0) * 0.6 + spd * 0.075 + clampf(_accel_fwd * 0.04, -0.6, 0.2)
 	var side := clampf(wl.x, -1.0, 1.0) * 0.4
 	_cape_side = lerpf(_cape_side, side, clampf(delta * 3.0, 0, 1))
 	var vy := (bob - _last_y) / maxf(delta, 1e-4)

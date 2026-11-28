@@ -65,10 +65,14 @@ O rio, o lago, a lagoa (menos o píer), as laterais do píer, as bordas do mapa,
 
 ## HUD
 
+Estilo de terminal (referência do usuário): tudo em fonte monoespaçada, painéis pretos com borda fina clara e cantos retos, títulos em caixa alta espaçada, glifos em caixinhas.
+
 Camada nítida (`render-ascii.md` §9), em `jogo/ui/hud/hud.gd`. Os contêineres são interface comum (painéis escuros e translúcidos, borda fina); os ícones dos itens são arte ASCII em fonte monoespaçada, na cor do tipo (pergaminho para história, aço para melhoria, vermelho para suprimento).
 
-- Barra de itens (canto inferior esquerdo), na ordem em que foram obtidos.
+- Barra de itens (canto inferior esquerdo): um glifo por item, numa caixinha, como runas, na ordem em que foram obtidos.
+- Vida e estamina em caracteres (`[|||||....]`), embaixo, no centro. A estamina é curta e cresce com as melhorias (a correia alonga a barra).
+- Linha de atalhos no rodapé.
 - Aviso "OBTIDO" no topo, com ícone e descrição.
 - Nome do lugar na primeira entrada em cada sala.
 - Prompt de interação (`E`).
-- Painel de inventário (`Tab` ou `I`): história de um lado, melhorias e suprimentos do outro, e o total dos bônus.
+- Janela de inventário (`Tab` ou `I`): abas (Tudo, História, Melhorias, Suprimentos), lista com glifo, painel de detalhe com o ícone ASCII grande, tipo, bônus e descrição, e rodapé com totais e atalhos. Setas escolhem; ←→ trocam de aba.

@@ -724,7 +724,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------- captura para testes:
 # -- --shot=arquivo.png [--raw] [--vision] [--walk] [--pos=x,z] [--known]
 #    [--dither] [--palette=N] [--bench] [--flicker] [--debug] [--walk-left] [--run] [--hide=No1,No2]
-#    [--interact] [--inventory] [--resolve]
+#    [--interact] [--inventory] [--resolve] [--brake] [--reverse]
 func _key(code: Key) -> void:
 	var ev := InputEventKey.new()
 	ev.physical_keycode = code
@@ -743,6 +743,7 @@ func _shot_harness() -> void:
 	if path == "":
 		return
 	var aren := find_child("Aren", true, false) as Node3D
+	aren.scripted = true
 	for a in args:
 		if a.begins_with("--pos="):
 			var xz := a.substr(6).split(",")
@@ -763,33 +764,47 @@ func _shot_harness() -> void:
 	if "--dither" in args:
 		_key(KEY_B)
 	if "--walk" in args:
-		Input.action_press("mover_cima")
+		aren.scripted_dir = Vector2(0, -1)
 	if "--walk-left" in args:
-		Input.action_press("mover_esquerda")
+		aren.scripted_dir = Vector2(-1, 0)
 	if "--run" in args:
-		var ev := InputEventKey.new()
-		ev.keycode = KEY_SHIFT
-		ev.physical_keycode = KEY_SHIFT
-		ev.pressed = true
-		Input.parse_input_event(ev)
+		aren.scripted_run = true
 	for i in 90:
 		await get_tree().process_frame
+	# --brake: corre e solta; --reverse: corre e inverte. Captura no meio da
+	# manobra e imprime tempo e distância (o peso da armadura em números).
+	if "--brake" in args or "--reverse" in args:
+		var p0 := aren.global_position
+		var t0 := Time.get_ticks_msec()
+		aren.scripted_dir = Vector2(1, 0) if "--reverse" in args else Vector2.ZERO
+		var stopped_at := -1.0
+		var turned_at := -1.0
+		for i in 120:
+			await get_tree().physics_frame
+			var t := (Time.get_ticks_msec() - t0) / 1000.0
+			if i == 9:
+				get_viewport().get_texture().get_image().save_png(path.replace(".png", "_meio.png"))
+				_view().world_vp.get_texture().get_image().save_png(path.replace(".png", "_meio_cru.png"))
+			if stopped_at < 0 and aren._speed < 0.2:
+				stopped_at = t
+				print("MANOBRA parou em %.2f s, deslizou %.2f m" % [t, p0.distance_to(aren.global_position)])
+			if "--reverse" in args and turned_at < 0 and aren.velocity.x > 0.5:
+				turned_at = t
+				print("MANOBRA já anda para o outro lado em %.2f s" % t)
 	if "--flicker" in args:
 		await _flicker_test("--walk" in args)
 	if "--bench" in args:
 		await _bench()
 	if "--interact" in args:
-		var ev := InputEventAction.new()
-		ev.action = "interagir"
-		ev.pressed = true
-		Input.parse_input_event(ev)
+		# abre o baú mais próximo ao alcance
+		for ch in get_tree().get_nodes_in_group("bau"):
+			if not ch.opened and ch._in_range:
+				ch.open()
+				break
 		for i in 40:
 			await get_tree().process_frame
 	if "--inventory" in args:
-		var ev2 := InputEventAction.new()
-		ev2.action = "inventario"
-		ev2.pressed = true
-		Input.parse_input_event(ev2)
+		(find_child("HUD", true, false)).toggle_inventory()
 		for i in 10:
 			await get_tree().process_frame
 	if "--vision" in args:
@@ -935,5 +950,5 @@ func _flicker_test(walking: bool) -> void:
 	# enquanto a câmera anda, e aparecem "mudanças" que não existem
 	print("FLICKER %s: média %.1f células/quadro, pior %d (de ~%d)%s" % [
 		"andando" if walking else "parado", float(total) / (frames - 1), worst,
-		int(1280 / v.cell_px.x) * int(720 / v.cell_px.y),
+		int(prev.get_width() / v.cell_px.x) * int(prev.get_height() / v.cell_px.y),
 		"  [SEM FOCO em %d%% dos quadros: medida inválida]" % (100 * unfocused / frames) if unfocused > 0 else ""])

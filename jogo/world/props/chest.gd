@@ -64,7 +64,7 @@ func _process(_delta: float) -> void:
 	if near != _in_range:
 		_in_range = near
 		Events.interaction_prompt.emit(self, "abrir baú" if near else "")
-	if near and Input.is_action_just_pressed("interagir"):
+	if near and not _player.get("scripted") and Input.is_action_just_pressed("interagir"):
 		open()
 
 func open() -> void:

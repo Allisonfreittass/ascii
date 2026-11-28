@@ -2,6 +2,10 @@
 
 Marco atual: **M1 (filtro ASCII sobre greybox)**, em andamento. Ver `../producao/fatia-vertical.md`.
 
+## Resolução
+
+O jogo renderiza sempre em **1920×1080** (`display/window/stretch/mode = viewport`); a janela abre em 1600×900 e escala. Com a célula de 8×14 px, a grade tem 240×77 células, e todas as medidas visuais (ortográfica de 8 m, linhas da grama em px) foram ajustadas a ela.
+
 ## Abrir
 
 1. Instale o **Godot 4.7** (edição padrão; a edição .NET só será necessária no M3, por causa do Ink).
@@ -74,6 +78,8 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--hide=No1,No2`: esconde nós (ex.: `--hide=NevoaRio,VagaLumes`) para isolar a causa de uma mudança.
 - `--pos=-21.5,-8.3`: lago e cachoeira; `--pos=16.6,19`: píer da lagoa; `--pos=0,-2`: arena.
 - `--interact`, `--inventory`, `--resolve`: abre o baú ao alcance, abre o inventário, resolve Garran.
+- `--brake`, `--reverse` (com `--walk-left --run`): corre e solta, ou corre e inverte. Imprime tempo e distância e salva `_meio.png` e `_meio_cru.png` no meio da manobra.
+- No modo de captura, Aren ignora o teclado real e só usa a entrada simulada: a janela de teste rouba o foco, e o que você digitasse em outro app chegaria ao jogo.
 - `--bench`: tempo de quadro por ablação (rode com `--disable-vsync --max-fps 0`).
 
 ## Nível
