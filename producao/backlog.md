@@ -11,6 +11,8 @@ Pedidos registrados durante a fatia vertical que ficam para o polimento (M8) ou 
 | 5 | ~~**Mapa mais detalhado** (referência: mapa de fantasia desenhado à mão).~~ **Feito (M8).** | Tela do mapa | `tecnico/cartografia.md` §9. |
 | 6 | ~~**Poça faz "plash", passos diferentes na chuva.**~~ **Feito (M8).** | Som | `Sound.step`: poça visível → respingo; chão molhado → lama. |
 | 7 | ~~**HUD some andando à toa** (mais cinematográfico).~~ **Feito (M8).** | HUD | 4 s andando livre: relógio, objetivo, barra e atalhos somem; voltam ao parar 1,6 s, em combate, conversa, menu, aviso de interação, dano ou vida abaixo de 60%. |
+| 8 | ~~**Ruínas do moinho inacessíveis andando.**~~ **Feito.** | Nível | O vau era um botão de teletransporte. Agora é um caminho de pedras: some sob a água até o soldado contar dele e depois se atravessa andando. |
+| 9 | ~~**Bordas do mundo sem parede invisível.**~~ **Feito.** | Nível | Paredões a oeste, leste e norte; ravina ao sul (lado da câmera); estrada cortada por desmoronamento; no prólogo, o mar ao norte. `tecnico/arquitetura.md` §8. |
 
 ## Decisão: mundo contínuo em chunks
 

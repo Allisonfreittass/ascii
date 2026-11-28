@@ -81,13 +81,13 @@ A área "onde o mapa terminava no mar" é uma entrada especial, `mar_vazio`, com
 | `jogo/world/greybox/ponte_arken_map.gd` | Mapa da região do Cap. 1 numa grade de 96 × 44 |
 | `jogo/ui/map_view/map_view.gd` | Tela do mapa (M): grade de caracteres; mapa antigo em sépia por baixo, atual por cima; relatado em pontilhado com a fonte; legenda, diferenças, lugares e anotações com histórico riscado. Pausa o jogo |
 | `jogo/world/props/map_point.gd` | Registro deliberado: E, alguns segundos agachado (recusado em combate), escolha de anotação no Ink |
-| `jogo/world/props/ford.gd` | Passagem que só aparece depois de estar no mapa (o vau do moinho) |
+| `jogo/world/props/ford.gd` | Passagem que só aparece depois de estar no mapa (o vau do moinho): antes do relato as pedras ficam sob a água; depois, atravessa-se andando, e chegar à ilhota torna o vau conhecido (`--ford-test`) |
 | `jogo/narrative/ink/cap1.ink` | O soldado ferido (Cena 1), "Não era assim" (Cena 4, na primeira vez que o mapa abre) e as opções de anotação por tom |
 
 **No Cap. 1:**
 - **Três diferenças:** a Ponte do Moinho virou ruínas no rio; o Vilarejo de Veyr virou o Bosque das Carroças; o píer da lagoa é novo (o abrigo e o vau também).
 - **Três níveis:** rio, estrada e muralha começam conhecidos; o vau começa relatado pelo soldado ("[Vau do Moinho — disse o soldado]"); o resto começa como papel vazio.
-- **Relatado → atalho:** o soldado ferido relata o vau se Aren o ajuda (gasta a única bandagem), negocia ou fica com ele; ignorar não dá a passagem. O vau leva à ilhota com as ruínas.
+- **Relatado → atalho:** o soldado ferido relata o vau se Aren o ajuda (gasta a única bandagem), negocia ou fica com ele; ignorar não dá a passagem. O vau leva à ilhota com as ruínas, andando pelas pedras da ponte caída.
 - **Anotação reescrita:** nas ruínas, a anotação de Mara ("Ponte do Moinho. Atravessamos aqui na chuva.") vira histórico riscado quando Aren escreve a dele. "Não escrever nada" mantém a dela.
 - **Tom:** as opções seguem o padrão de Aren: militar ("Travessia perdida. Sem valor tático."), neutro ("Destruída. Contornar.") ou pessoal ("Caiu. Atravessamos aqui, uma vez.").
 

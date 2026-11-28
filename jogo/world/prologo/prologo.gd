@@ -17,6 +17,7 @@ const SkyCycle := preload("res://world/ambience/sky_cycle.gd")
 const Interactable := preload("res://world/props/interactable.gd")
 const Hud := preload("res://ui/hud/hud.gd")
 const LowPoly := preload("res://world/props/lowpoly.gd")
+const Borders := preload("res://world/props/borders.gd")
 const WATER_SHADER := preload("res://world/props/water.gdshader")
 const FOLIAGE_SHADER := preload("res://world/props/foliage.gdshader")
 const PONTE := "res://world/greybox/ponte_arken.tscn"
@@ -320,8 +321,13 @@ func _terrain(w: Node3D) -> void:
 	sea.position = Vector3(0, -0.6, -36)
 	sea.set_meta("ascii_material", M.AGUA)
 	w.add_child(sea)
-	# limites: mar, bordas
-	for r in [Rect2(-35, -16.2, 70, 0.3), Rect2(-35.3, -16, 0.3, 46), Rect2(35, -16, 0.3, 46), Rect2(-35, 28, 70, 0.3)]:
+	# limites: o mar ao norte (a beira da praia); nos lados, paredões de rocha,
+	# e ao sul, do lado da câmera, a beira de uma ravina (world/props/borders.gd)
+	var rock := Color(0.3, 0.29, 0.28)
+	Borders.cliff(w, Vector3(-35, 0, 28), Vector3(-35, 0, -16), Vector3(-1, 0, 0), rock, M.PEDRA_MACICA, 21)
+	Borders.cliff(w, Vector3(35, 0, -16), Vector3(35, 0, 28), Vector3(1, 0, 0), rock, M.PEDRA_MACICA, 23)
+	Borders.ravine(w, Vector3(-35, 0, 28), Vector3(35, 0, 28), Vector3(0, 0, 1), rock, M.PEDRA, 25)
+	for r in [Rect2(-35, -16.2, 70, 0.3)]:
 		var rr: Rect2 = r
 		_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(maxf(rr.size.x, 0.1), 3, maxf(rr.size.y, 0.1)))
 	# colina (onde Mara espera)

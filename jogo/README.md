@@ -105,6 +105,8 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--map`: abre o mapa ilustrado com o Cap. 1 conhecido e grava `_mapa.png`.
 - `--playtest-test`: registro do teste da fatia (mapa, janela de Garran, luz na tela, capela, arquivo).
 - `--greybox`: as caixas de antes da arte low-poly (comparação).
+- `--ford-test`: o vau fecha antes do relato do soldado e se atravessa andando depois.
+- `--edge-test`: anda contra os paredões e a ravina das bordas; ninguém sai do mundo.
 
 Teste com pessoas: `producao/teste-m8.md`; números das sessões: `godot --headless --path jogo --script res://tools/playtest_report.gd`.
 - `--brake`, `--reverse` (com `--walk-left --run`): corre e solta, ou corre e inverte. Imprime tempo e distância e salva `_meio.png` e `_meio_cru.png` no meio da manobra.

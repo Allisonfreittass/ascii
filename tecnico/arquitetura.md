@@ -138,3 +138,5 @@ Exemplo da Ponte de Arken:
 ## 8. Mundo contínuo (decisão de 2026-11-28)
 
 O jogo acontece num mundo só, sem bordas e sem telas de load, carregado em chunks em segundo plano. Detalhes e consequências em `producao/backlog.md`. A fatia vertical ainda usa uma cena por região; a migração é da produção.
+
+**Bordas são geografia, nunca parede invisível.** Onde o mundo acaba há paredão de rocha (lados e fundo, em duas fileiras, a de trás mais alta como serra), mar, ou, do lado da câmera (sul), a beira de uma ravina, porque um paredão ali taparia Aren; estradas que saem do mapa terminam num desmoronamento. Código: `jogo/world/props/borders.gd` (`cliff`, `ravine`, `rockslide`); verificação: `--edge-test`. Beiras de rio e lago continuam com colisão, mas sempre junto de água visível.

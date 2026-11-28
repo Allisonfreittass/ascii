@@ -13,6 +13,7 @@ const WATERFALL_SHADER := preload("res://world/props/waterfall.gdshader")
 const FOLIAGE_SHADER := preload("res://world/props/foliage.gdshader")
 const Chest := preload("res://world/props/chest.gd")
 const LowPoly := preload("res://world/props/lowpoly.gd")
+const Borders := preload("res://world/props/borders.gd")
 const RegionArea := preload("res://world/props/region_area.gd")
 const Gate := preload("res://world/props/gate.gd")
 const Hud := preload("res://ui/hud/hud.gd")
@@ -839,7 +840,8 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 func _bounds(w: Node3D) -> void:
 	var walls := [
 		# rio, margem sul e norte (a ponte passa no meio)
-		Rect2(-40, 6.85, 37.8, 0.3), Rect2(2.2, 6.85, 37.8, 0.3),
+		# (a margem sul abre no vau do moinho; a trava fica no próprio vau)
+		Rect2(-40, 6.85, 37.8, 0.3), Rect2(2.2, 6.85, FORD_X - 0.8 - 2.2, 0.3), Rect2(FORD_X + 0.8, 6.85, 40 - FORD_X - 0.8, 0.3),
 		Rect2(-40, -7.15, LAKE.position.x + 40, 0.3), Rect2(LAKE.end.x, -7.15, -2.2 - LAKE.end.x, 0.3), Rect2(2.2, -7.15, 37.8, 0.3),
 		# lago da cachoeira
 		Rect2(LAKE.position.x - 0.15, LAKE.position.y, 0.3, LAKE.size.y), Rect2(LAKE.end.x - 0.15, LAKE.position.y, 0.3, LAKE.size.y),
@@ -851,12 +853,24 @@ func _bounds(w: Node3D) -> void:
 		# laterais e ponta do píer
 		Rect2(POND.position.x, POND.get_center().y - 0.8, 5.4, 0.15), Rect2(POND.position.x, POND.get_center().y + 0.65, 5.4, 0.15),
 		Rect2(POND.position.x + 5.4, POND.get_center().y - 0.8, 0.15, 1.6),
-		# bordas do mapa
-		Rect2(-40.3, -37, 0.3, 74), Rect2(40, -37, 0.3, 74), Rect2(-40, 37, 80, 0.3),
 	]
 	for r in walls:
 		var rr: Rect2 = r
 		_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(maxf(rr.size.x, 0.1), 3.0, maxf(rr.size.y, 0.1)))
+	# bordas do mapa: geografia, não parede invisível (world/props/borders.gd).
+	# Paredões a oeste, leste e norte (atrás da cidade); ao sul, do lado da
+	# câmera, a beira de uma ravina, e a estrada de onde Aren veio desmoronada.
+	if _greybox:
+		for r in [Rect2(-40.3, -37, 0.3, 74), Rect2(40, -37, 0.3, 74), Rect2(-40, 37, 80, 0.3)]:
+			var rr: Rect2 = r
+			_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(maxf(rr.size.x, 0.1), 3.0, maxf(rr.size.y, 0.1)))
+		return
+	var rock := Color(0.27, 0.28, 0.31)
+	Borders.cliff(w, Vector3(-40, 0, 37), Vector3(-40, 0, -37), Vector3(-1, 0, 0), rock, M.PEDRA_MACICA, 3)
+	Borders.cliff(w, Vector3(40, 0, -37), Vector3(40, 0, 37), Vector3(1, 0, 0), rock, M.PEDRA_MACICA, 5)
+	Borders.cliff(w, Vector3(-40, 0, -37), Vector3(40, 0, -37), Vector3(0, 0, -1), rock, M.PEDRA_MACICA, 7, 7.0, 12.0)
+	Borders.ravine(w, Vector3(-40, 0, 37), Vector3(40, 0, 37), Vector3(0, 0, 1), rock, M.PEDRA, 9)
+	Borders.rockslide(w, Vector3(0, 0, 35.6), 3.4, rock, M.PEDRA, 11)
 
 ## Abrigo antes da ponte: o descanso antes do clímax (skill de level design:
 ## descanso antes de cada pico). Fogueira baixa, toras, saco de dormir, fumaça.
@@ -1071,6 +1085,8 @@ const MapPoint := preload("res://world/props/map_point.gd")
 const Ford := preload("res://world/props/ford.gd")
 const Interactable := preload("res://world/props/interactable.gd")
 const MILL_X := 21.0
+## O vau corre ao lado do pilar caído, a oeste dele.
+const FORD_X := MILL_X - 1.3
 
 ## Ruínas da Ponte do Moinho, no rio a leste: uma ilhota com os pilares da
 ## ponte velha. Só se chega pelo vau (as pedras do fundo), que o soldado ferido
@@ -1083,7 +1099,9 @@ func _mill_ruins(w: Node3D) -> void:
 	_natural = false
 	_static(w, isle + Vector3(0, -0.2, 0), Vector3(4.6, 1.0, 4.2))
 	# muretas invisíveis em volta da ilhota (não cair no rio)
-	for r in [Rect2(MILL_X - 2.45, -1.6, 0.2, 4.4), Rect2(MILL_X + 2.25, -1.6, 0.2, 4.4), Rect2(MILL_X - 2.3, -1.6, 4.6, 0.2), Rect2(MILL_X - 2.3, 2.65, 4.6, 0.2)]:
+	# (a borda sul tem a abertura do vau)
+	for r in [Rect2(MILL_X - 2.45, -1.6, 0.2, 4.4), Rect2(MILL_X + 2.25, -1.6, 0.2, 4.4), Rect2(MILL_X - 2.3, -1.6, 4.6, 0.2),
+			Rect2(MILL_X - 2.3, 2.65, FORD_X - 0.8 - (MILL_X - 2.3), 0.2), Rect2(FORD_X + 0.8, 2.65, MILL_X + 2.3 - (FORD_X + 0.8), 0.2)]:
 		var rr: Rect2 = r
 		_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(rr.size.x, 3.0, rr.size.y))
 	# pilares quebrados e um pedaço do tabuleiro caído
@@ -1092,31 +1110,14 @@ func _mill_ruins(w: Node3D) -> void:
 		_box(w, Vector3(MILL_X, -0.6 + h * 0.5, z), Vector3(1.2, h, 1.0), stone.darkened(0.15), M.PEDRA)
 	var deck := _box(w, Vector3(MILL_X + 0.8, 0.15, -0.9), Vector3(2.6, 0.25, 1.6), stone, M.PEDRA)
 	deck.rotation = Vector3(0.12, 0.3, -0.18)
-	# pedras do vau, da margem sul até a ilhota
-	for i in 5:
-		var z := 6.6 - i * 1.0
-		var st := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.32
-		sm.height = 0.3
-		sm.material = _mat(Color(0.35, 0.35, 0.37))
-		st.mesh = sm
-		st.position = Vector3(MILL_X + (0.25 if i % 2 == 0 else -0.25), -0.55, z)
-		st.set_meta("ascii_material", M.PEDRA)
-		w.add_child(st)
-	var go := Node3D.new()
-	go.set_script(Ford)
-	go.name = "VauIda"
-	go.position = Vector3(MILL_X, 1.0, 7.9)
-	go.to = Vector3(MILL_X, 0, 2.0)
-	w.add_child(go)
-	var back := Node3D.new()
-	back.set_script(Ford)
-	back.name = "VauVolta"
-	back.prompt = "voltar pelo vau"
-	back.position = Vector3(MILL_X, 1.0, 2.0)
-	back.to = Vector3(MILL_X, 0, 7.9)
-	w.add_child(back)
+	# o vau: pedras da ponte caída, da margem sul até a ilhota, ao lado do
+	# pilar (aparecem quando o soldado conta do vau; atravessa-se andando)
+	var ford := Node3D.new()
+	ford.set_script(Ford)
+	ford.name = "Vau"
+	ford.from = Vector3(FORD_X, 0, 7.0)
+	ford.to = Vector3(FORD_X, 0, 2.5)
+	w.add_child(ford)
 	var mp := Node3D.new()
 	mp.set_script(MapPoint)
 	mp.name = "RegistroMoinho"
@@ -1609,6 +1610,41 @@ func _shot_harness() -> void:
 		await _audio_test(aren)
 	if "--playtest-test" in args:
 		await _playtest_test(aren)
+	if "--edge-test" in args:
+		var probes := [[Vector3(-35.0, 1.2, 20.0), Vector2(-1, 0), "oeste"], [Vector3(35.0, 1.2, 20.0), Vector2(1, 0), "leste"],
+			[Vector3(8.0, 1.2, 33.0), Vector2(0, 1), "sul (ravina)"], [Vector3(-30.0, 1.2, -33.0), Vector2(0, -1), "norte"]]
+		var all_ok := true
+		var info := []
+		for pr in probes:
+			aren.revive(pr[0])
+			await get_tree().create_timer(0.5).timeout
+			aren.scripted = true
+			aren.scripted_run = true
+			aren.scripted_dir = pr[1]
+			await get_tree().create_timer(3.5).timeout
+			aren.scripted_dir = Vector2.ZERO
+			aren.scripted_run = false
+			var q: Vector3 = aren.global_position
+			var inside := absf(q.x) < 40.0 and absf(q.z) < 37.0 and q.y > -1.0
+			all_ok = all_ok and inside
+			info.append("%s %s" % [pr[2], q.snapped(Vector3.ONE * 0.1)])
+		print("BORDA %s  ninguém sai do mundo: %s" % ["OK    " if all_ok else "FALHA ", ", ".join(info)])
+	if "--ford-test" in args:
+		var walk := func(t: float) -> float:
+			aren.revive(Vector3(FORD_X, 1.2, 8.6))
+			await get_tree().create_timer(0.8).timeout
+			aren.scripted = true
+			aren.scripted_dir = Vector2(0, -1)
+			await get_tree().create_timer(t).timeout
+			aren.scripted_dir = Vector2.ZERO
+			return aren.global_position.z
+		var z0: float = await walk.call(3.0)
+		Cartography.map_add(&"vau_moinho", 1, &"npc:soldado")
+		await get_tree().create_timer(2.0).timeout
+		var z1: float = await walk.call(4.5)
+		await get_tree().create_timer(0.3).timeout
+		var ok := z0 > 6.5 and z1 < 2.5 and Cartography.level(&"vau_moinho") == 2
+		print("VAU %s  fechado antes do relato (z %.1f), atravessa andando depois (z %.1f), fica conhecido (%d)" % ["OK    " if ok else "FALHA ", z0, z1, Cartography.level(&"vau_moinho")])
 	if "--hud-test" in args:
 		var hud := find_child("HUD", true, false)
 		aren.revive(Vector3(0, 1.2, 30.0))
@@ -1801,10 +1837,12 @@ func _carto_test(aren: Node3D, path: String) -> void:
 	aren.global_position = Vector3(17, 1.2, 15.5)
 	await get_tree().create_timer(0.5).timeout
 	# o vau e as ruínas
-	aren.global_position = Vector3(MILL_X, 1.2, 8.6)
-	await get_tree().create_timer(0.3).timeout
-	find_child("VauIda", true, false).cross()
-	await get_tree().create_timer(2.4).timeout
+	aren.global_position = Vector3(FORD_X, 1.2, 8.6)
+	await get_tree().create_timer(1.2).timeout
+	aren.scripted = true
+	aren.scripted_dir = Vector2(0, -1)
+	await get_tree().create_timer(4.5).timeout
+	aren.scripted_dir = Vector2.ZERO
 	check.call("o vau leva à ilhota", aren.global_position.z < 3.0, str(aren.global_position))
 	await get_tree().create_timer(0.6).timeout
 	var diffs := C.differences()
