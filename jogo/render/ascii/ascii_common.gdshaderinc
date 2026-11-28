@@ -5,6 +5,10 @@ uniform sampler2D world_tex : filter_linear, repeat_disable;
 uniform sampler2D id_tex : filter_nearest, repeat_disable;
 uniform sampler2D refl_tex : filter_linear, repeat_disable;
 uniform float refl_strength = 0.45;
+// ondulação horizontal do reflexo, em pixels
+uniform float refl_wobble = 3.0;
+// posição da câmera em células (inteira): ancora ruído e ondulação no mundo (§6.3)
+uniform vec2 cam_cell = vec2(0.0);
 
 uniform vec2 screen_px = vec2(1280.0, 720.0);
 uniform vec2 cell_px = vec2(8.0, 14.0);
@@ -36,7 +40,10 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 vec3 scene_color(vec2 uv, int m) {
 	vec3 c = texture(world_tex, uv).rgb;
 	if (mat_col[m].z > 0.5) {
-		c += texture(refl_tex, vec2(1.0 - uv.x, uv.y)).rgb * refl_strength;
+		// ondulação do reflexo, presa à linha do mundo (cam_cell) e não à tela
+		float wy = uv.y * screen_px.y / cell_px.y - cam_cell.y;
+		vec2 ruv = vec2(1.0 - uv.x + sin(wy * 0.9 + TIME * 1.6) * refl_wobble / screen_px.x, uv.y);
+		c += texture(refl_tex, ruv).rgb * refl_strength;
 	}
 	return c;
 }
@@ -73,6 +80,21 @@ uniform float edge_depth = 0.012;
 // segunda derivada (plano inclinado não vira aresta) ou troca de material.
 int edge_code(vec2 cuv, vec2 cell_uv, int m) {
 	if (mat_ms[m].z < 0.5) return 0;
+	// personagens: só o contorno da silhueta (vizinho que não é personagem).
+	// Arestas internas (placa x sobreveste) viravam ruído em células de 4 px.
+	if (mat_ms[m].w > 0.5) {
+		float r = mat_ms[mat_at(cuv + vec2(cell_uv.x, 0.0))].w < 0.5 ? 1.0 : 0.0;
+		float l = mat_ms[mat_at(cuv - vec2(cell_uv.x, 0.0))].w < 0.5 ? 1.0 : 0.0;
+		float d = mat_ms[mat_at(cuv + vec2(0.0, cell_uv.y))].w < 0.5 ? 1.0 : 0.0;
+		float u = mat_ms[mat_at(cuv - vec2(0.0, cell_uv.y))].w < 0.5 ? 1.0 : 0.0;
+		if (r + l + d + u < 0.5) return 0;
+		float gx = r - l, gy = d - u;
+		if (abs(gx) < 0.5 && abs(gy) < 0.5) return (r + l > d + u) ? 1 : 2;
+		float ang = mod(degrees(atan(gy, gx)) + 180.0, 180.0);
+		if (ang < 22.5 || ang > 157.5) return 1;
+		if (ang > 67.5 && ang < 112.5) return 2;
+		return ang < 67.5 ? 3 : 4;
+	}
 	float dC = depth_at(cuv);
 	float dR = depth_at(cuv + vec2(cell_uv.x, 0.0)), dL = depth_at(cuv - vec2(cell_uv.x, 0.0));
 	float dU = depth_at(cuv - vec2(0.0, cell_uv.y)), dD = depth_at(cuv + vec2(0.0, cell_uv.y));

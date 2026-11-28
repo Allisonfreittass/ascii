@@ -1,0 +1,30 @@
+// Mapa de pisoteio da grama (um texel ≈ 15 cm do campo). Ping-pong: lê o
+// quadro anterior, apaga devagar (a grama se levanta) e carimba o ator.
+// R = quanto está deitada (0..1); GB = direção para onde deitou (xz, 0..1).
+shader_type canvas_item;
+render_mode unshaded, blend_disabled;
+
+uniform sampler2D prev : filter_linear, repeat_disable;
+uniform vec4 rect = vec4(-40.0, 7.6, 80.0, 28.0);   // x, z, largura, profundidade
+uniform vec2 actor = vec2(0.0, -1000.0);             // xz do ator
+uniform vec2 actor_vel = vec2(0.0);
+uniform float radius = 0.55;
+uniform float recover = 0.998;  // fator por quadro, calculado pela meia-vida em grass_field.gd
+
+void fragment() {
+	vec2 w = rect.xy + UV * rect.zw;
+	vec4 p = texture(prev, UV);
+	float s = p.r * recover;
+	vec2 dir = p.gb * 2.0 - 1.0;
+	vec2 d = w - actor;
+	float k = 1.0 - smoothstep(radius * 0.55, radius, length(d));
+	if (k > 0.02) {
+		// deita para fora do pé e para a frente do passo
+		vec2 out_dir = length(d) > 1e-3 ? normalize(d) : vec2(0.0, 1.0);
+		float sp = length(actor_vel);
+		vec2 push = sp > 0.3 ? normalize(out_dir * 0.6 + actor_vel / sp) : out_dir;
+		if (k >= s) dir = push;
+		s = max(s, k);
+	}
+	COLOR = vec4(s, dir * 0.5 + 0.5, 1.0);
+}

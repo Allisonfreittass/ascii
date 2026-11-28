@@ -61,3 +61,15 @@ ascii_clear_center={
 "type": "vec3",
 "value": Vector3(0, -100, 0)
 }
+ascii_wind={
+"type": "vec4",
+"value": Vector4(1, 0.2, 0.3, 0.5)
+}
+ascii_trail={
+"type": "sampler2D",
+"value": ""
+}
+ascii_trail_rect={
+"type": "vec4",
+"value": Vector4(-40, 7.6, 80, 28)
+}

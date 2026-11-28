@@ -13,6 +13,7 @@ Marco atual: **M1 (filtro ASCII sobre greybox)**, em andamento. Ver `../producao
 | Tecla | Ação |
 |---|---|
 | W A S D | andar |
+| Shift | correr |
 | F9 | alterna ASCII / imagem 3D crua (depuração) |
 | V | alterna o modo de visão "terminal verde", com transição em glitch |
 | B | modo de comparação: pontilhado Bayer 4×4 em vez de glifos |
@@ -30,6 +31,9 @@ Marco atual: **M1 (filtro ASCII sobre greybox)**, em andamento. Ver `../producao
 - `render/ascii/id_pass.gdshader`: material dos "gêmeos" na camada 20, que escrevem o ID de material e a profundidade.
 - `world/props/grass_field.gd` + `grass.gdshader`: grama em traços finos com ponto na ponta (MultiMesh em blocos de 8 m com distância de corte).
 - `world/props/light_beacon.gd`: luz habitada; `core/events.gd`: autoload `Events`.
+- `world/ambience/wind.gd` + `wind.gdshaderinc`: vento (grama, copas, capa).
+- `world/props/water.gdshader`, `waterfall.gdshader`, `foliage.gdshader`, `trail_stamp.gdshader`: água, cachoeira, copas com vento e o pisoteio da grama.
+- `actors/aren/aren_model.gd` (modelo de cruzado em primitivas) e `aren.gd` (controle e animação procedural de caminhada, corrida e respiração).
 - O material de cada malha vem do metadado `ascii_material` no nó (ou no ancestral mais próximo). Os IDs estão em `tecnico/render-ascii.md` §4. Nós com `ascii_no_twin` não ganham gêmeo de ID.
 
 ### Parâmetros principais
@@ -62,7 +66,10 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--pos=x,z`: coloca Aren num ponto (ex.: `--pos=0,-5` mostra muralha e portão; `--pos=1.5,-3.5` mostra a luz da torre e o lugar do reflexo).
 - `--known`: torna conhecido o dono da luz da torre.
 - `--debug`: salva também os buffers de ID, estado e reflexo, e imprime as células das luzes.
-- `--flicker` (com ou sem `--walk`): conta células que mudam entre quadros, descontado o passo da câmera.
+- `--flicker` (com ou sem `--walk`): conta células de material estático que mudam entre quadros, descontado o passo da câmera. Só vale com a janela em foco.
+- `--walk-left`, `--run`: anda para a esquerda (vista de lado) e corre.
+- `--hide=No1,No2`: esconde nós (ex.: `--hide=NevoaRio,VagaLumes`) para isolar a causa de uma mudança.
+- `--pos=-21.5,-8.3`: lago e cachoeira.
 - `--bench`: tempo de quadro por ablação (rode com `--disable-vsync --max-fps 0`).
 
 ## Desempenho: como medir e o que fazer se não bater 60 fps
@@ -71,7 +78,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 godot --path jogo --disable-vsync --max-fps 0 --resolution 1920x1080 -- --shot=/tmp/b.png --bench
 ```
 
-Imprime o tempo de quadro completo e quanto cai ao desligar filtro, reflexo, passe de ID e grama. No M1 em 1080p: 10,2 ms por quadro (~98 fps), filtro ~1,2 ms. Se não bater 60 fps (16,7 ms), na ordem: `refl_every = 3`, `id_scale = 0.25`, `msaa = MSAA_DISABLED`, `color_scale = 0.75`, menos `density` na grama. Detalhes em `tecnico/render-ascii.md` §10.
+Imprime o tempo de quadro completo e quanto cai ao desligar filtro, reflexo, passe de ID e grama. **Deixe a janela em foco até o fim**: sem foco o macOS deixa de desenhar e o teste marca a medida como inválida. No M1 em 1080p: ~11,5 ms por quadro (~87 fps) com vento, água, cachoeira e partículas; filtro ~1,2 ms. Se não bater 60 fps (16,7 ms), na ordem: `refl_every = 3`, `id_scale = 0.25`, `msaa = MSAA_DISABLED`, `color_scale = 0.75`, menos `density` na grama. Detalhes em `tecnico/render-ascii.md` §10.
 
 ## Falta no M1
 

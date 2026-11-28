@@ -2,18 +2,27 @@
 // A malha só codifica a forma (UV = lado, altura; UV2 = canto do ponto); a lâmina é
 // montada em espaço de vista com largura em pixels, então fica fina em qualquer zoom.
 // O tamanho e a inclinação vêm do eixo Y da instância. Em volta de Aren as lâminas
-// se recolhem: é a sombra falsa que limpa a grama.
+// se recolhem: é a sombra falsa que limpa a grama. O vento (wind.gdshaderinc) inclina
+// a ponta; INSTANCE_CUSTOM.a escala o ponto (flores têm ponto maior).
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+
+#include "res://world/ambience/wind.gdshaderinc"
 
 // metros por pixel da tela (ascii_view.gd) e centro da área limpa (grass_field.gd)
 global uniform float ascii_px_world;
 global uniform vec3 ascii_clear_center;
+// mapa de pisoteio (grass_field.gd): R = quanto deitou, GB = direção
+global uniform sampler2D ascii_trail : filter_linear, repeat_disable;
+global uniform vec4 ascii_trail_rect;
 
 uniform float line_px = 1.1;
 uniform float dot_px = 3.0;
-uniform float clear_radius = 0.85;
-uniform float clear_soft = 0.45;
+uniform float clear_radius = 0.3;
+uniform float clear_soft = 0.25;
+// sombra falsa nas lâminas: escurece em volta de Aren
+uniform float shadow_radius = 1.1;
+uniform float shadow_strength = 0.8;
 
 varying vec3 tint;
 
@@ -21,8 +30,21 @@ void vertex() {
 	vec3 base = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 up = (MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float k = smoothstep(clear_radius, clear_radius + clear_soft, distance(base.xz, ascii_clear_center.xz));
+	// vento: a ponta deita na direção do vento, mantendo mais ou menos o comprimento
+	float len = length(up);
+	float phase = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831;
+	vec2 w = wind_offset(base.xz, phase) * len;
+	vec3 tip = up + vec3(w.x, -0.35 * length(w), w.y);
+	tip = normalize(tip) * len;
+	// pisoteio: a lâmina deita na direção gravada e se levanta aos poucos
+	vec2 tuv = (base.xz - ascii_trail_rect.xy) / ascii_trail_rect.zw;
+	vec4 tr = texture(ascii_trail, tuv);
+	float flat_k = smoothstep(0.0, 0.7, tr.r);
+	vec2 tdir = tr.gb * 2.0 - 1.0;
+	vec3 lying = normalize(vec3(tdir.x, 0.12, tdir.y)) * len * 0.85;
+	tip = mix(tip, lying, flat_k);
 	vec3 bv = (VIEW_MATRIX * vec4(base, 1.0)).xyz;
-	vec3 tv = (VIEW_MATRIX * vec4(base + up * k, 1.0)).xyz;
+	vec3 tv = (VIEW_MATRIX * vec4(base + tip * k, 1.0)).xyz;
 	vec2 dir = tv.xy - bv.xy;
 	float L = length(dir);
 	dir = L > 1e-5 ? dir / L : vec2(0.0, 1.0);
@@ -32,9 +54,13 @@ void vertex() {
 		p = mix(bv, tv, UV.y) + vec3(perp * UV.x * line_px * ascii_px_world * 0.5, 0.0);
 		tint = INSTANCE_CUSTOM.rgb * mix(0.55, 1.0, UV.y);
 	} else {
-		p = tv + vec3(UV2 * dot_px * ascii_px_world * 0.5 * k, 0.002);
+		p = tv + vec3(UV2 * dot_px * INSTANCE_CUSTOM.a * ascii_px_world * 0.5 * k, 0.002);
 		tint = INSTANCE_CUSTOM.rgb * 1.25;
 	}
+	// grama amassada fica mais escura; a sombra falsa escurece em volta de Aren
+	float dc = distance(base.xz, ascii_clear_center.xz + vec2(0.0, 0.12));
+	float shade = 1.0 - shadow_strength * (1.0 - smoothstep(0.25, shadow_radius, dc));
+	tint *= shade * (1.0 - 0.5 * flat_k);
 	VERTEX = p;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }

@@ -72,6 +72,11 @@ A tabela vive em `jogo/render/ascii/materials.tres` (um `AsciiMaterialDef` por I
 | 10 | folhagem (copas) | grade | 1 | ` .,':;` | |
 | 11 | pedra maciça | grade | **2** | ` .:-+=*#%@` | muralha, casas, torres |
 | 12 | estandarte | grade | 1 | ` .:;%&` | tecido no mundo, sem halo |
+| 13 | cachoeira | **passagem** | — | — | riscos caindo desenhados no shader da queda |
+| 14 | insígnia | grade | 0,5 | ` .:+#@` | cruz vermelha de Aren; valor mínimo 0,75 |
+| 15 | armadura | grade | 0,5 | ` =+x%#@` | placa escura: glifo denso, cor escura |
+
+**Contorno do personagem:** nos materiais com halo, a aresta é só a da silhueta (vizinho que não é personagem, nos quatro lados) e é desenhada clara. Arestas internas (placa × sobreveste) viravam ruído em células de 4 px. Aren também tem uma luz de recorte própria (`LuzPersonagem`, camada visual 5, que só ilumina o personagem): com a lua atrás da cidade, a frente dele ficava na sombra e a silhueta apagava.
 
 **Modos de desenho:**
 
@@ -104,7 +109,11 @@ ASCII em movimento pisca. Três medidas, todas implementadas:
 2. **Histerese.** O passe de estado guarda o nível da rampa de cada célula. O nível só muda se o valor novo sair da faixa atual por mais que `margin` (0,04). O estado anterior é lido deslocado pelo passo da câmera daquele quadro, então a histerese acompanha o mundo e não a tela. O estado anterior vem de uma cópia (`copy_vp`, filha da viewport de estado e por isso desenhada antes dela): atraso fixo de um quadro.
 3. **Ruído preso ao mundo.** A variação de glifo por célula usa `célula da tela + cam_cell`, que é fixa no mundo porque a câmera anda em células inteiras.
 
-**Medição** (`--flicker`): compara quadros consecutivos célula a célula, descontado o passo da câmera e fora de Aren. Resultado: média 0,0 célula por quadro parado e 0,1 andando, pior caso 2 de ~8160.
+4. **Histerese do passo da câmera.** A câmera só troca de célula quando o alvo se afasta mais de 0,65 célula da atual (`CameraRig.snap_margin`). Arredondar direto fazia a tela alternar entre duas células quando o alvo parava perto do meio de uma.
+
+**Medição** (`--flicker`): compara quadros consecutivos célula a célula, descontado o passo da câmera, fora de Aren e **só em materiais que devem ficar parados** (céu, pedra, madeira, pedra maciça, estandarte); água, grama, copas e cachoeira se movem de propósito. Resultado: 0 célula por quadro parado. Andando, de 1 a 2 células por quadro (de ~8160). A medição só vale com a janela em foco: sem foco, o macOS deixa de desenhar as SubViewports, e o teste avisa.
+
+**Animação e estabilidade:** o que se move de propósito (vento, água, partículas) é ancorado no mundo, não na tela. Partículas transparentes **não podem passar sobre material estático**: cada partícula que nasce ou morre muda a mistura de uma vez e acende uma faixa de células (era a névoa do rio sobre a ponte).
 
 ## 7. Reflexo controlável
 
@@ -190,3 +199,12 @@ A biblioteca (JavaScript, MIT) não roda no Godot e não tem entrada de imagem; 
 - **Camada de cor separada.** A densidade do glifo carrega a luz; a cor vem da cena, do material e da paleta, à parte.
 - **Dithering Bayer 4×4** no modo de comparação (tecla B), em blocos de 3 px presos ao mundo.
 - **Não portado:** a normalização pelo intervalo do quadro (ver §4, causa pisca).
+
+## 13. Animação do mundo
+
+- **Vento** (`world/ambience/wind.gd` + `wind.gdshaderinc`): uniform global `ascii_wind` (direção, força, rajadas). Faixas de rajada atravessam o campo na direção do vento, em coordenadas de mundo. Lido pela grama, pelas copas (`foliage.gdshader`) e pelo passe de ID (`sway_amount`, para o gêmeo balançar junto). A capa de Aren usa a mesma conta em GDScript (`wind_at`).
+- **Grama:** além do vento, um **mapa de pisoteio** na GPU (`trail_stamp.gdshader`, ping-pong como a histerese, 6 texels/m, float16). Aren carimba as lâminas em volta; elas deitam para fora do pé e na direção do passo, ficam mais escuras e se levantam com meia-vida de 7 s (`trail_half_life`). A sombra falsa também escurece as lâminas em volta dele. Flores: 3,5% das lâminas com ponto branco maior (`INSTANCE_CUSTOM.a`).
+- **Água** (`world/props/water.gdshader`): ondulação alongada e brilhos piscando, que andam com a correnteza (`flow`, rio em +x, lago devagar). Espuma turbulenta na base da cachoeira. O reflexo ondula na horizontal, preso à linha do mundo (`refl_wobble`).
+- **Cachoeira** (`waterfall.gdshader`, material 13 em passagem): colunas de riscos caindo com velocidade própria, mais claras embaixo; respingos e névoa em partículas.
+- **Ambiente:** vaga-lumes sobre a grama, névoa rente ao rio (só sobre a água), lua atrás da cidade, que só aparece refletida.
+- **Aren** (`actors/aren/`): modelo de primitivas arredondadas sobre um esqueleto de pivôs; animação procedural por tabelas de 8 poses de marcha (caminhada e corrida, Catmull-Rom periódico, misturadas pela velocidade), altura do quadril pela perna de apoio, peso lateral, rotação de quadril e tronco, abas da sobreveste empurradas pelas coxas, capa em molas. Ver comentários em `aren.gd`.

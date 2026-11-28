@@ -301,6 +301,8 @@ func _make_id_twins(node: Node, inherited: int) -> void:
 		twin.material_override = _id_mat
 		src.add_child(twin)
 		twin.set_instance_shader_parameter("material_id", m)
+		if src.has_meta("ascii_sway"):
+			twin.set_instance_shader_parameter("sway_amount", float(src.get_meta("ascii_sway")))
 	for child in node.get_children():
 		if not child.has_meta("ascii_twin"):
 			_make_id_twins(child, m)
@@ -320,6 +322,7 @@ func _process(delta: float) -> void:
 		_last_cell = cc
 		state_mat.set_shader_parameter("shift", Vector2(d.x, -d.y))
 		mat.set_shader_parameter("cam_cell", Vector2(cc))
+		state_mat.set_shader_parameter("cam_cell", Vector2(cc))
 		RenderingServer.global_shader_parameter_set("ascii_px_world", rig.size / maxf(world_vp.size.y, 1.0))
 	_update_lights()
 	_update_halo_boxes()

@@ -3,6 +3,9 @@
 extends Node3D
 
 const GRASS_SHADER := preload("res://world/props/grass.gdshader")
+const TRAIL_SHADER := preload("res://world/props/trail_stamp.gdshader")
+## Texels por metro do mapa de pisoteio.
+const TRAIL_RES := 6.0
 
 ## Área coberta, em x/z.
 @export var area := Rect2(-40, 7.5, 80, 29)
@@ -16,6 +19,8 @@ const GRASS_SHADER := preload("res://world/props/grass.gdshader")
 @export var blade_length := Vector2(0.28, 0.62)
 ## Inclinação máxima em radianos.
 @export var max_lean := 0.55
+## Segundos para a grama pisada se levantar pela metade.
+@export var trail_half_life := 7.0
 ## Quem limpa a grama em volta (Aren).
 @export var clear_target: Node3D
 @export var seed := 11
@@ -25,9 +30,17 @@ const COLORS := [
 	Color(0.18, 0.46, 0.58), Color(0.30, 0.66, 0.58),
 ]
 
+## Fração de lâminas com flor (ponto branco maior na ponta).
+@export var flower_ratio := 0.035
+
+const FLOWER := Color(0.86, 0.9, 0.95)
+
 var instance_count := 0
+var _trail_vp: SubViewport
+var _trail_mat: ShaderMaterial
 
 func _ready() -> void:
+	_setup_trail()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var mesh := _blade_mesh()
@@ -51,8 +64,14 @@ func _ready() -> void:
 				var up := Vector3(sin(lean), cos(lean), sin(tilt)).normalized() * rng.randf_range(blade_length.x, blade_length.y)
 				var b := Basis(Vector3(0.05, 0, 0), up, Vector3(0, 0, 0.05))
 				xf.append(Transform3D(b, Vector3(p.x - r.get_center().x, 0.0, p.y - r.get_center().y)))
-				var c: Color = COLORS[rng.randi() % COLORS.size()]
-				cols.append(c * rng.randf_range(0.45, 1.0))
+				var c: Color
+				if rng.randf() < flower_ratio:
+					c = FLOWER * rng.randf_range(0.75, 1.0)
+					c.a = 1.3  # ponto maior
+				else:
+					c = COLORS[rng.randi() % COLORS.size()] * rng.randf_range(0.45, 1.0)
+					c.a = 1.0
+				cols.append(c)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
@@ -78,9 +97,50 @@ func _excluded(p: Vector2) -> bool:
 			return true
 	return false
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_trail_mat.set_shader_parameter("recover", pow(0.5, delta / trail_half_life))
 	if clear_target:
-		RenderingServer.global_shader_parameter_set("ascii_clear_center", clear_target.global_position)
+		var p := clear_target.global_position
+		RenderingServer.global_shader_parameter_set("ascii_clear_center", p)
+		var v: Vector3 = clear_target.get("velocity") if clear_target.get("velocity") != null else Vector3.ZERO
+		_trail_mat.set_shader_parameter("actor", Vector2(p.x, p.z))
+		_trail_mat.set_shader_parameter("actor_vel", Vector2(v.x, v.z))
+
+## Mapa de pisoteio na GPU: uma SubViewport que lê a própria cópia do quadro
+## anterior (copy é filha dela, então é desenhada antes), como a histerese do filtro.
+func _setup_trail() -> void:
+	var size := Vector2i((area.size * TRAIL_RES).ceil())
+	_trail_vp = SubViewport.new()
+	_trail_vp.size = size
+	_trail_vp.use_hdr_2d = true  # o apagar lento precisa de precisão (8 bits travaria)
+	_trail_vp.transparent_bg = true
+	_trail_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_trail_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+	add_child(_trail_vp)
+	var rect := ColorRect.new()
+	rect.size = Vector2(size)
+	_trail_mat = ShaderMaterial.new()
+	_trail_mat.shader = TRAIL_SHADER
+	_trail_mat.set_shader_parameter("rect", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
+	rect.material = _trail_mat
+	_trail_vp.add_child(rect)
+	var copy := SubViewport.new()
+	copy.size = size
+	copy.use_hdr_2d = true
+	copy.transparent_bg = true
+	copy.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_trail_vp.add_child(copy)
+	var tr := TextureRect.new()
+	tr.texture = _trail_vp.get_texture()
+	tr.size = Vector2(size)
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var cm := CanvasItemMaterial.new()
+	cm.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	tr.material = cm
+	copy.add_child(tr)
+	_trail_mat.set_shader_parameter("prev", copy.get_texture())
+	RenderingServer.global_shader_parameter_set("ascii_trail", _trail_vp.get_texture())
+	RenderingServer.global_shader_parameter_set("ascii_trail_rect", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
 
 ## Traço (4 vértices) + ponto na ponta (4 vértices). UV = (lado, altura) do traço;
 ## UV2 = canto do ponto. As posições só servem para o AABB e o passe de ID.

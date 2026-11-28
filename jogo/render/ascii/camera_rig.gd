@@ -15,6 +15,8 @@ extends Node3D
 @export var near := 0.1
 @export var far := 120.0
 @export var follow_speed := 6.0
+## Distância (em células) que o alvo precisa andar para a câmera dar um passo.
+@export var snap_margin := 0.65
 ## Preenchidos pelo AsciiView.
 var screen_px := Vector2(1280, 720)
 var cell_px := Vector2(8, 14)
@@ -44,8 +46,18 @@ func _place(delta: float) -> void:
 	# tamanho de uma célula em metros: size é a altura visível da tela
 	var cell_w := size * cell_px.x / screen_px.y
 	var cell_h := size * cell_px.y / screen_px.y
-	var cr := roundi(desired.dot(b.x) / cell_w)
-	var cu := roundi(desired.dot(b.y) / cell_h)
+	# histerese do passo: só troca de célula quando o alvo se afasta mais que
+	# snap_margin da célula atual. Arredondar direto faz a câmera alternar entre
+	# duas células quando o alvo para perto do meio de uma (resíduo da suavização),
+	# e a tela inteira "pisca" um passo para lá e para cá.
+	var fr := desired.dot(b.x) / cell_w
+	var fu := desired.dot(b.y) / cell_h
+	var cr := cell_coord.x
+	var cu := cell_coord.y
+	if absf(fr - cr) > snap_margin or delta <= 0.0:
+		cr = roundi(fr)
+	if absf(fu - cu) > snap_margin or delta <= 0.0:
+		cu = roundi(fu)
 	cell_coord = Vector2i(cr, cu)
 	var f := desired.dot(b.z)
 	global_position = b.x * (cr * cell_w) + b.y * (cu * cell_h) + b.z * f

@@ -10,8 +10,6 @@ uniform sampler2D palette_lut : filter_linear, repeat_disable;
 uniform sampler2D state_tex : filter_nearest, repeat_disable;
 uniform vec2 atlas_grid = vec2(16.0, 2.0);
 uniform vec2 grid = vec2(160.0, 52.0);
-// posição da câmera em células (inteira): ancora o ruído no mundo (§6.3)
-uniform vec2 cam_cell = vec2(0.0);
 
 // paleta da região
 uniform float palette_row = 0.0;
@@ -166,7 +164,7 @@ void fragment() {
 		int idx;
 		if (e > 0) {
 			// o contorno aparece mesmo na sombra: a silhueta é o que dá leitura
-			v = max(v, edge_min);
+			v = max(v, is_char ? 0.95 : edge_min);  // contorno do personagem claro
 			idx = e == 1 ? glyph_vbar : (e == 2 ? glyph_hbar : (e == 3 ? glyph_bslash : glyph_slash));
 		} else {
 			float jitter = (hash(wcell) - 0.5) * 0.04; // preso ao mundo, não ao tempo
