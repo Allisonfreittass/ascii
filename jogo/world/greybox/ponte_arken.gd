@@ -144,6 +144,20 @@ func _wade_and_current() -> void:
 					Events.subtitle.emit("AREN", "A correnteza é forte demais com a armadura.", 3.0)
 		a.water_push = cur
 
+## Estrada de Veyr: trilha de terra do desmoronamento (sul) até a ponte, por
+## onde Aren chega no capítulo 1. Curva leve, sem grama em cima.
+func _road_veyr(w: Node3D) -> void:
+	var pts: Array[Vector2] = []
+	for i in 13:
+		var z := 35.0 - i * 2.0
+		pts.append(Vector2(sin(z * 0.11) * 0.8, z))
+	for i in pts.size() - 1:
+		var p0 := pts[i]
+		var p1 := pts[i + 1]
+		var mid := (p0 + p1) * 0.5
+		var ang := atan2(p1.x - p0.x, p1.y - p0.y)
+		_box(w, Vector3(mid.x, 0.01, mid.y), Vector3(2.4, 0.02, p0.distance_to(p1) + 0.2), TerrainGen.ROAD, M.MADEIRA, ang)
+
 ## Trilha de terra da margem norte até a passagem a nordeste (x 40, z -16),
 ## onde começa a estrada carregada em chunks.
 func _road_to_pass(w: Node3D) -> void:
@@ -287,6 +301,7 @@ func _ready() -> void:
 	streamer.name = "Mundo_Continuo"
 	add_child(streamer)
 	_road_to_pass(world)
+	_road_veyr(world)
 	_banner_variants(world)
 	_regions(world)
 	# som (M8): o rio inteiro e a queda d'água; o mundo volta do silêncio do título
@@ -1056,6 +1071,7 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	# célula de pedra (medido no --flicker), então a grama não encosta nela
 	g.exclude.append(Rect2(-2.7, 7.6, 5.4, 3.8))
 	g.exclude.append(Rect2(-1.4, 11.4, 2.8, 1.0))
+	g.exclude.append(Rect2(-2.0, 11.0, 4.0, 25.5))   # Estrada de Veyr
 	g.exclude.append(POND.grow(0.1))
 	# a grama segue o chão: sobe a rampa, cobre o platô e o alto das bordas
 	g.area = Rect2(-47, 7.6, 94, 28)
@@ -1284,6 +1300,11 @@ func _enemies(w: Node3D) -> void:
 	gb.mast = w.get_node("Mastro")  # antes de entrar na árvore: o _ready precisa dele
 	g.add_child(gb)
 	gb.add_to_group("cerebro_inimigo")
+
+## Onde Aren chega no capítulo 1 (vindo do prólogo ou de um jogo novo): fim
+## sul da Estrada de Veyr, junto do desmoronamento. O início direto na ponte
+## (0, 1.2, 10.5) fica só para testes e capturas.
+const ARRIVAL := Vector3(0.0, 1.2, 33.0)
 
 ## Aren: cápsula de colisão; o modelo de cruzado e a animação ficam em
 ## actors/aren/ (aren_model.gd e aren.gd).
@@ -1738,7 +1759,11 @@ func _start_state() -> void:
 		wn.overcast = wn.OVERCAST[wn.estado]
 		return
 	if NarrativeState.get_flag("jogo.vindo_do_prologo", false):
-		# capítulo 1, ano 15: a última carta de Mara já chegou
+		# capítulo 1, ano 15: a última carta de Mara já chegou. Aren chega a pé
+		# pelo fim sul da Estrada de Veyr, junto do desmoronamento, de frente
+		# para o norte; a ponte (e Garran) fica longe, como marco (backlog 17)
+		aren.global_position = ARRIVAL
+		aren.rotation.y = 0.0
 		NarrativeState.set_flag("jogo.vindo_do_prologo", false)
 		if not Inventory.has("mapa_lumen"):
 			Inventory.add("mapa_lumen", 1, true)
@@ -2126,6 +2151,23 @@ func _shot_harness() -> void:
 			ok2 = ok2 and q.x >= float(lg[1]) - 0.5 and q.z > 2.0 and q.z < 7.0
 		aren.scripted = false
 		print("RIOANDA %s  segue o rio pelo raso sem bater em nada: %s" % ["OK    " if ok2 else "FALHA ", ", ".join(res2)])
+	if "--arrival-test" in args:
+		# chegada do capítulo 1 (backlog 17): nasce longe da ponte e Garran não
+		# sai do lugar enquanto Aren não entra na arena
+		NarrativeState.set_flag("jogo.vindo_do_prologo", true)
+		await _start_state()
+		var g := find_child("Garran", true, false) as Node3D
+		var g0: Vector3 = g.global_position
+		var d0: float = aren.global_position.distance_to(g0)
+		var brain := g.get_node("Cerebro")
+		aren.scripted = true
+		aren.scripted_dir = Vector2(0, -1)
+		await get_tree().create_timer(4.0).timeout
+		aren.scripted_dir = Vector2.ZERO
+		aren.scripted = false
+		var moved: float = g.global_position.distance_to(g0)
+		var ok: bool = d0 > 30.0 and moved < 0.3 and brain.state == "espera"
+		print("CHEGADA %s  Aren nasce a %.0f m de Garran; andando 4 s pela estrada, Garran se mexe %.2f m e segue em %s" % ["OK    " if ok else "FALHA ", d0, moved, brain.state])
 	if "--edge-test" in args:
 		var probes := [[Vector3(-35.0, 1.2, 20.0), Vector2(-1, 0), "oeste"], [Vector3(35.0, 1.2, 32.0), Vector2(1, 0), "leste"],
 			[Vector3(8.0, 1.2, 33.0), Vector2(0, 1), "sul (ravina)"], [Vector3(-30.0, 1.2, -33.0), Vector2(0, -1), "norte"]]
