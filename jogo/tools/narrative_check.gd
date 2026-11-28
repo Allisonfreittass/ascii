@@ -85,5 +85,27 @@ func run(ns: Node) -> int:
 	check("tendências por capítulo somam o log", tb.cap1.presenca == 2 and tb.cap1.fuga == 1 and tb.cap2.presenca == 1)
 	check("dominante exige 20% de vantagem", NS.dominant({"imposicao": 10.0, "fuga": 9.0, "presenca": 0.0}) == "misto" \
 		and NS.dominant({"imposicao": 12.0, "fuga": 9.0, "presenca": 0.0}) == "imposicao")
+	# ---- partidas com as escolhas escritas de verdade (pesos iguais aos do Ink)
+	# Aren presente: medo no portão, segura a mão, conta de Oren a Elian, dá o
+	# ombro, respeita Neris, protege os moradores, promete as cartas, desenha o círculo.
+	var presente := [ch("prologo.medo", "prologo", {"presenca": 1}), ch("prologo.mao", "prologo", {"presenca": 1}),
+		ch("cap2.confessou", "cap2", {"presenca": 2}), ch("cap2.ombro", "cap2", {"presenca": 1}),
+		ch("cap3.neris", "cap3", {"presenca": 3}), ch("cap4.seris", "cap4", {"presenca": 3}),
+		ch("cap6.ouvir", "cap6", {"presenca": 1}), ch("cap8.cartas", "cap8", {"presenca": 3}), ch("cap8.circulo", "cap8", {"presenca": 1})]
+	var f_bom: String = ns.compute_ending(presente, fl_bom, "sozinha")
+	check("caminho presente leva ao final bom (IV)", f_bom.begins_with("IV"), f_bom)
+	# começou mal (prometeu as neves, foi sem pegar nada, "fiz o que precisava")
+	# e mudou depois: ainda chega ao final bom
+	var mudou := [ch("prologo.neves", "prologo", {"imposicao": 1}), ch("prologo.nada", "prologo", {"fuga": 1}),
+		ch("cap2.precisava", "cap2", {"imposicao": 1}), ch("cap3.neris", "cap3", {"presenca": 3}),
+		ch("cap4.seris", "cap4", {"presenca": 3}), ch("cap6.ouvir", "cap6", {"presenca": 1}),
+		ch("cap8.cartas", "cap8", {"presenca": 3}), ch("cap8.circulo", "cap8", {"presenca": 1})]
+	var f_mudou: String = ns.compute_ending(mudou, fl_bom, "sozinha")
+	check("quem começa mal e muda ainda chega ao final bom", f_mudou.begins_with("IV"), f_mudou)
+	# presente o jogo todo, mas no fim decide ficar e cobrar: não cai no III sozinho
+	var tropeco := presente.duplicate(true)
+	tropeco[7] = ch("cap8.ficar", "cap8", {"imposicao": 3})
+	var f_trop: String = ns.compute_ending(tropeco, fl_bom, "sozinha")
+	check("uma última decisão ruim não leva ao Final III", not f_trop.begins_with("III"), f_trop)
 	print("FINAIS resultado: %d ok, %d falhas" % [ok, fail])
 	return fail

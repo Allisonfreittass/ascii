@@ -687,6 +687,8 @@ O jogador encontra Elian, o antigo soldado.
 
 ## Cena 1 — O reconhecimento
 
+> **Revisão v1.2.** As quatro respostas a Elian não tinham reação escrita. Agora cada uma custa algo, há um silêncio com tempo (as batidas do martelo), um gesto (Elian tenta subir na carroça com a perna de madeira) e um eco no Cap. 6, quando Aren conta a noite de Oren a Mara. Texto jogável em `jogo/narrative/ink/cap2.ink`.
+
 Elian está tentando consertar uma carroça.
 
 **ELIAN:** Você sabe usar essas ferramentas?
@@ -697,15 +699,11 @@ Elian está tentando consertar uma carroça.
 
 **AREN:** Do que precisa ser consertado.
 
-Elian ri.
+Elian ri. Aren segura a carroça enquanto ele bate o pino da roda.
 
-Aren ajuda a levantar a carroça.
-
-Depois de algum tempo, Elian olha para ele.
+Depois de algum tempo, Elian para de bater e olha para ele.
 
 **ELIAN:** Aren?
-
-Aren reconhece o homem.
 
 **AREN:** Elian.
 
@@ -715,26 +713,84 @@ Aren reconhece o homem.
 
 **ELIAN:** Quase é um lugar muito populoso ultimamente.
 
-Os dois conversam.
+Elian bate na perna de madeira com o martelo, duas vezes, como quem bate numa porta.
 
-Elian revela que perdeu a perna durante uma retirada.
+**ELIAN:** Retirada de Varn. Ficou lá.
 
-Elian ouviu as histórias sobre a noite em que Oren ficou para trás. Ele não estava lá, mas conhece a versão que os soldados contam.
+Se o jogador registrou uma justificativa no livro da capela: **ELIAN:** Vi o que você escreveu na capela. A tinta ainda estava fresca.
 
-Não acusa imediatamente Aren.
+Ele volta a bater o pino. Não olha para Aren quando pergunta.
 
-**ELIAN:** Você se lembra daquela noite?
+**ELIAN:** Você se lembra daquela noite? A do Oren? Eu não estava lá. Só sei o que contam.
 
-Se o jogador registrou uma justificativa no livro da capela, Elian já leu o registro ao passar por lá e o menciona: **ELIAN:** Vi o que você escreveu na capela. A tinta ainda estava fresca.
+O jogador escolhe enquanto o martelo bate. Se não escolher a tempo, Aren não responde.
 
-Aren pode responder:
+### "Fiz o que precisava." (imposição 1)
 
-- "Lembro."
-- "Não quero falar sobre isso."
-- "Fiz o que precisava."
-- "Penso nela todos os dias."
+Elian para o martelo no ar.
 
-A resposta influencia o restante da relação.
+**ELIAN:** Era o que o comandante dizia.
+
+Ele bate na perna de madeira, uma vez.
+
+**ELIAN:** Também fizeram o que precisavam comigo.
+
+Volta ao pino. As batidas ficam mais fortes.
+
+*Custo:* a frase é a do comandante; Elian a reconhece.
+
+### "Não quero falar sobre isso." (fuga 1)
+
+**ELIAN:** Tudo bem. Ninguém quer. Por isso a história que ficou é a deles. Nos acampamentos, contam que você nem olhou para trás.
+
+Aren não corrige.
+
+*Custo:* a versão dos soldados continua sendo a única.
+
+### "Ele chamou meu nome. Eu ouvi." (presença 2)
+
+O martelo fica parado.
+
+**AREN:** Eu olhei para trás. O comandante gritou. Eu continuei andando.
+
+Elian fica um tempo olhando a roda.
+
+**ELIAN:** Contam que você nem olhou.
+
+**AREN:** Olhei. Não sei se é melhor ou pior.
+
+**ELIAN:** Pior.
+
+Ele diz isso sem raiva.
+
+**ELIAN:** Agora somos dois carregando.
+
+*Custo:* a verdade não alivia; agora Elian também carrega.
+
+### Silêncio (fuga 1, se o jogador não responder)
+
+Elian bate o pino até o fim. Aren não diz nada.
+
+**ELIAN:** Entendi.
+
+Ele não diz o que entendeu.
+
+### O gesto
+
+Elian tenta subir no banco da carroça. A perna de madeira escorrega no degrau.
+
+- **Oferecer o ombro** (presença 1). Elian hesita, depois apoia a mão e sobe. **ELIAN:** Na retirada, ninguém me ofereceu isso. Ele não agradece. Não precisa.
+- **Segurar a carroça e olhar para o outro lado.** Elian sobe sozinho, devagar, e finge que não demorou.
+- **Pegar a mochila e seguir** (fuga 1). Atrás dele, a perna de madeira escorrega de novo no degrau. Ele ouve. Não volta.
+
+### Eco (Cap. 6, Cena 4)
+
+Quando Aren conta a Mara o abandono de Oren:
+
+- Se confessou a Elian: **AREN:** Ele chamou meu nome. Eu já contei isso uma vez, para o Elian. Achei que da segunda fosse mais fácil.
+- Se disse "Fiz o que precisava": **AREN:** Fiz o que precisava. Mara não responde. Aren ouve a própria frase e percebe de quem ela era.
+- Se evitou ou ficou em silêncio: **AREN:** Teve um homem. Oren. Ele ficou para trás. É a primeira vez que diz o nome em voz alta desde a capela.
+- Se ofereceu o ombro: **AREN:** Elian mancava. Eu ajudei ele a subir numa carroça. Pareceu pouco. Era o que eu tinha.
 
 ## Cena 2 — A aldeia sem nome
 
@@ -1704,13 +1760,11 @@ Aren retorna ao farol.
 
 ## 23. Introdução
 
+> **Revisão v1.2.** A "última decisão principal" não tinha texto. Agora a pergunta de Mara espelha a do portão no prólogo, a luz do farol marca o tempo (três passagens), cada resposta tem peso 3 (ponto de virada) e um gesto final usa o círculo de Mara. O final continua sendo calculado do padrão inteiro (`estado-narrativo.md` §6): nenhuma escolha isolada decide, e um Aren que foi presente durante o jogo chega ao Final IV mesmo se tropeçar aqui. Texto jogável em `jogo/narrative/ink/cap8.ink`.
+
 Aren retorna a Salmar.
 
-Mara está no alto do farol.
-
-O sol está se pondo.
-
-Ela observa a costa.
+Mara está no alto do farol. O sol está se pondo. Ela observa a costa.
 
 **MARA:** Pensei que tivesse ido embora.
 
@@ -1724,17 +1778,65 @@ Ela observa a costa.
 
 **AREN:** Eu sei.
 
-**MARA:** Não sei se você sabe.
+**MARA:** Você aprendeu a dizer isso.
 
-**AREN:** Talvez eu esteja começando.
+**AREN:** Estou tentando aprender o que significa.
 
-A câmera se afasta.
+Ela abre a portinhola da lanterna. A luz começa a girar sobre o mar.
 
-O jogador recebe a última decisão principal.
+Mara lembra o portão (pela resposta do prólogo): "Da última vez, você me deu uma data." / "…você me mandou não esperar." / "…você me disse que tinha medo." / "…você não respondeu."
 
-Não existe uma escolha perfeita.
+**MARA:** Se eu pedir tempo, o que você faz?
 
-O desfecho depende do conjunto de ações, dos acontecimentos e da relação construída.
+A luz passa pela janela. O jogador escolhe antes da terceira passagem; senão, Aren não responde.
+
+### "Eu fico em Salmar. Até você decidir." (imposição 3)
+
+Mara fecha a portinhola devagar.
+
+**MARA:** Você está me dando tempo ou está ocupando ele?
+
+Aren abre a boca para responder. Não encontra a diferença.
+
+*Custo:* parece devoção; é presença que pesa sobre a decisão dela.
+
+### "Eu vou. E escrevo. Dessa vez, mando as cartas." (presença 3)
+
+Mara fica um tempo olhando a luz girar.
+
+**MARA:** Todas?
+
+**AREN:** Até as que eu tiver vergonha de mandar.
+
+Ela ri pelo nariz, sem querer.
+
+**MARA:** Essas são as únicas que eu quero ler.
+
+*Custo:* ele vai embora de novo, agora sem garantia de que haverá volta.
+
+### "Você não me deve tempo nenhum. Eu vou embora." (fuga 3)
+
+Mara assente, como quem já tinha feito essa conta.
+
+**MARA:** Você sempre foi bom em ir embora com educação.
+
+*Custo:* soa como respeito; é a fuga de sempre, com boas maneiras.
+
+### Silêncio (fuga 2, se a luz passar três vezes)
+
+Mara espera até a luz voltar ao mesmo ponto do mar.
+
+**MARA:** Treze anos e ainda é a mesma resposta.
+
+### O gesto
+
+Ela abre o mapa novo da costa sobre a mesa, ao lado do mapa antigo. No antigo, no canto, o círculo que ela desenhou no prólogo (ou a mancha cinza, se Aren o apagou).
+
+- **Desenhar um círculo no mapa dela** (presença 1). Aren traça uma linha curta que termina num pequeno círculo, num ponto da costa ainda em branco. Se tinha apagado o dela no prólogo: **MARA:** Você deixou um. Se não: **MARA:** Você não sabe o que tem aí. **AREN:** Não.
+- **Dobrar o mapa antigo e guardar.** Pelas mesmas marcas de sempre. O mapa novo de Mara fica aberto, sozinho, sobre a mesa.
+- **Deixar o mapa antigo com ela** (fuga 1). **MARA:** Isso não é seu para me dar de volta. Ela não pega. Ele não pega.
+
+O jogo então calcula o final.
 
 ---
 

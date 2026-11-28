@@ -170,7 +170,7 @@ func _compile_text(t: String, knot: String) -> void:
 	# linha inteira condicional com desvio: {cond: -> alvo} / {cond: texto -> alvo|outro}
 	if t.begins_with("{") and t.ends_with("}") and t.contains("->") and t.find(":") > 0:
 		var inner := t.substr(1, t.length() - 2)
-		var colon := inner.find(":")
+		var colon := _cond_colon(inner)
 		var branches := inner.substr(colon + 1).split("|")
 		var jif := _emit(["jif", inner.substr(0, colon).strip_edges(), -1])
 		_compile_text(branches[0].strip_edges(), knot)
@@ -195,7 +195,16 @@ func _compile_text(t: String, knot: String) -> void:
 
 static func _split_tags(t: String) -> Array:
 	var tags: Array[String] = []
-	var hash := t.find("#")
+	var hash := -1
+	var depth := 0
+	for k in t.length():
+		if t[k] == "{":
+			depth += 1
+		elif t[k] == "}":
+			depth -= 1
+		elif t[k] == "#" and depth == 0:
+			hash = k
+			break
 	if hash < 0:
 		return [t.strip_edges(), tags]
 	var text := t.substr(0, hash).strip_edges()
@@ -369,7 +378,12 @@ func next() -> Dictionary:
 			"text":
 				_ip += 1
 				var txt := _interpolate(op[1])
-				if txt == "" and (op[2] as Array).is_empty():
+				# linha condicional que não aparece: some, mesmo com locutor
+				var only_speaker := true
+				for tg in op[2]:
+					if not String(tg).begins_with("fala:"):
+						only_speaker = false
+				if txt == "" and only_speaker:
 					continue
 				return {"type": "line", "text": txt, "tags": op[2]}
 			"assign":
@@ -478,6 +492,16 @@ func evaluate(expr: String) -> Variant:
 		return null
 	return r
 
+## Posição do ":" que separa condição e texto (fora de aspas), ou -1.
+static func _cond_colon(inner: String) -> int:
+	var in_str := false
+	for k in inner.length():
+		if inner[k] == '"':
+			in_str = not in_str
+		elif inner[k] == ":" and not in_str:
+			return k
+	return -1
+
 ## {var} e {cond: sim|não} dentro do texto.
 func _interpolate(t: String) -> String:
 	var out := ""
@@ -494,8 +518,8 @@ func _interpolate(t: String) -> String:
 					depth -= 1
 				j += 1
 			var inner := t.substr(i + 1, j - i - 2)
-			var colon := inner.find(":")
-			if colon >= 0 and not inner.substr(0, colon).contains('"'):
+			var colon := _cond_colon(inner)
+			if colon >= 0:
 				var cond := inner.substr(0, colon)
 				var branches := inner.substr(colon + 1).split("|")
 				var yes := _truthy(evaluate(cond))

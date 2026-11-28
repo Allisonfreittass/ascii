@@ -83,5 +83,35 @@ func _init() -> void:
 	s4.load_source("VAR n = 0\n== t ==\n-> END")
 	s4.state_from_dict(st)
 	check("estado sobrevive ao save", s4.get_variable("n") == 5)
+	# ---- Cap. 2 (Elian) e Cap. 8 (última decisão): todos os ramos chegam ao fim
+	var files := ["res://narrative/ink/prologo.ink", "res://narrative/ink/cap2.ink", "res://narrative/ink/cap8.ink"]
+	var elian := ["precisava", "evitou", "confessou", "silencio"]
+	for pick in 4:
+		var s5 := InkStory.new()
+		s5.load_files(files)
+		check("cap2 sem erros de leitura", s5.errors().is_empty(), str(s5.errors()))
+		s5.variables["cap1_oren_registro"] = "justificativa" if pick == 0 else ""
+		s5.start("cap2_elian")
+		var r6 := run(s5, [pick, pick % 3])
+		check("Elian %d grava %s" % [pick, elian[pick]], s5.get_variable("cap2_elian") == elian[pick], str(s5.get_variable("cap2_elian")))
+		check("Elian %d termina a cena" % pick, r6.tags.has("cena:fim_elian"))
+		check("Elian %d lembra a capela só com justificativa" % pick, (pick == 0) == r6.lines.has("Vi o que você escreveu na capela. A tinta ainda estava fresca."))
+		s5.start("cap6_oren")
+		var e6 := run(s5, [])
+		check("eco de Elian %d no Cap. 6" % pick, e6.lines.size() >= 1 and not e6.lines.has(""), str(e6.lines))
+	var decis := ["ficar", "cartas", "partir", "silencio"]
+	var proms := ["neves", "nao_espere", "medo", "silencio"]
+	for pick in 4:
+		var s7 := InkStory.new()
+		s7.load_files(files)
+		s7.variables["prologo_promessa"] = proms[pick]
+		s7.variables["prologo_circulo"] = pick % 2 == 0
+		s7.start("cap8_ultima")
+		var r8 := run(s7, [pick, 0])
+		check("Cap. 8 %d grava %s" % [pick, decis[pick]], s7.get_variable("cap8_decisao") == decis[pick])
+		check("Cap. 8 %d lembra a promessa '%s'" % [pick, proms[pick]], r8.lines.any(func(l): return l.begins_with("Da última vez")))
+		check("Cap. 8 %d só uma lembrança" % pick, r8.lines.filter(func(l): return l.begins_with("Da última vez")).size() == 1)
+		check("Cap. 8 %d chega ao final" % pick, r8.tags.has("cena:final"))
+		check("Cap. 8 %d círculo coerente com o prólogo" % pick, r8.lines.has("Você deixou um.") == (pick % 2 == 1))
 	print("INK resultado: %d ok, %d falhas" % [ok, fail])
 	quit(0 if fail == 0 else 1)
