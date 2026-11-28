@@ -2191,6 +2191,23 @@ func _shot_harness() -> void:
 			for xx in range(maxi(px.x - 12, 0), mini(px.x + 13, img.get_width())):
 				v = maxf(v, img.get_pixel(xx, yy).r)
 		print("RASTRO %s  janela em %s cobre Aren (%s), pisoteio sob ele %.2f" % ["OK    " if r.has_point(q) and v > 0.2 else "FALHA ", r.position.round(), r.has_point(q), v])
+	if "--garran-retry-test" in args:
+		# a conversa de entrada só na primeira vez; depois, uma linha e luta
+		var gb: Node = find_child("Garran", true, false).get_node("Cerebro")
+		var t0 := Time.get_ticks_msec()
+		Events.boss_arena_entered.emit("garran")
+		while gb.state != "luta" and Time.get_ticks_msec() - t0 < 30000:
+			await get_tree().process_frame
+		var first := (Time.get_ticks_msec() - t0) / 1000.0
+		gb.reset()
+		aren.set_cutscene(false)
+		await get_tree().create_timer(0.3).timeout
+		t0 = Time.get_ticks_msec()
+		Events.boss_arena_entered.emit("garran")
+		while gb.state != "luta" and Time.get_ticks_msec() - t0 < 30000:
+			await get_tree().process_frame
+		var second := (Time.get_ticks_msec() - t0) / 1000.0
+		print("RETRY %s  primeira entrada %.1f s de conversa; depois de cair, %.1f s até lutar" % ["OK    " if first > 10.0 and second < 3.0 else "FALHA ", first, second])
 	if "--seris-test" in args:
 		# Chefe 2: começa ao entrar no cais depois da barricada; interrompe o
 		# golpe pesado com uma carga; e cada uma das quatro resoluções

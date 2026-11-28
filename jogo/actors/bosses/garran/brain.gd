@@ -22,6 +22,7 @@ const INTRO := [
 	["GARRAN", "Repita."], ["AREN", "A cruzada terminou."], ["GARRAN", "Não recebi essa ordem."],
 	["AREN", "Não há mais ninguém para recebê-la."], ["GARRAN", "Então atravesse sobre meu corpo."],
 ]
+const RETRY := [["GARRAN", "De novo."]]
 const OUTRO := [["GARRAN", "Eles tinham nomes."], ["AREN", "Eu sei."], ["GARRAN", "Não. Você sabia."]]
 
 @export var arena := Rect2(-6, -4.5, 12, 9)
@@ -75,11 +76,15 @@ func _on_arena(id: String) -> void:
 	actor.set_cutscene(true)
 	player.set_cutscene(true)
 	actor.face_target = player
-	for line in INTRO:
+	# a conversa só na primeira vez; depois de cair, Aren volta e a luta
+	# recomeça com uma linha só (o save guarda a flag)
+	var lines: Array = INTRO if not NarrativeState.get_flag("cap1.garran_intro", false) else RETRY
+	for line in lines:
 		if seq != _seq_id:
 			return
 		Events.subtitle.emit(line[0], line[1], line_time - 0.2)
 		await get_tree().create_timer(line_time).timeout
+	NarrativeState.set_flag("cap1.garran_intro", true)
 	if seq != _seq_id or state != "intro":
 		return
 	actor.set_cutscene(false)
