@@ -21,6 +21,8 @@ const TRAIL_RES := 6.0
 @export var max_lean := 0.55
 ## Segundos para a grama pisada se levantar pela metade.
 @export var trail_half_life := 7.0
+## Segundos para a grama queimada voltar a crescer pela metade.
+@export var burn_half_life := 120.0
 ## Quem limpa a grama em volta (Aren).
 @export var clear_target: Node3D
 @export var seed := 11
@@ -41,6 +43,7 @@ const DEFAULT_COLORS := [
 const FLOWER := Color(0.86, 0.9, 0.95)
 
 var instance_count := 0
+var _burn_frames := 0
 var _trail_vp: SubViewport
 var _trail_mat: ShaderMaterial
 
@@ -108,12 +111,31 @@ func _process(delta: float) -> void:
 	if not trample:
 		return
 	_trail_mat.set_shader_parameter("recover", pow(0.5, delta / trail_half_life))
+	_trail_mat.set_shader_parameter("burn_recover", pow(0.5, delta / burn_half_life))
+	# o carimbo de queimada vale por um quadro
+	if _burn_frames > 0:
+		_burn_frames -= 1
+		if _burn_frames == 0:
+			_trail_mat.set_shader_parameter("burn_radius", 0.0)
 	if clear_target:
 		var p := clear_target.global_position
 		RenderingServer.global_shader_parameter_set("ascii_clear_center", p)
 		var v: Vector3 = clear_target.get("velocity") if clear_target.get("velocity") != null else Vector3.ZERO
 		_trail_mat.set_shader_parameter("actor", Vector2(p.x, p.z))
 		_trail_mat.set_shader_parameter("actor_vel", Vector2(v.x, v.z))
+
+## Queima a grama num círculo (raio do clima). Devolve false se o ponto está
+## fora do campo (o raio caiu na água, na pedra...).
+func burn(at: Vector3, radius: float) -> bool:
+	if not trample or not area.has_point(Vector2(at.x, at.z)):
+		return false
+	for e in exclude:
+		if e.has_point(Vector2(at.x, at.z)):
+			return false
+	_trail_mat.set_shader_parameter("burn_center", Vector2(at.x, at.z))
+	_trail_mat.set_shader_parameter("burn_radius", radius)
+	_burn_frames = 2
+	return true
 
 ## Mapa de pisoteio na GPU: uma SubViewport que lê a própria cópia do quadro
 ## anterior (copy é filha dela, então é desenhada antes), como a histerese do filtro.

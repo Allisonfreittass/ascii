@@ -64,6 +64,7 @@ var _last_cell := Vector2i.ZERO
 var _perf_label: Label
 
 func _ready() -> void:
+	add_to_group("ascii_view")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_id_mat = ShaderMaterial.new()
@@ -227,12 +228,14 @@ func _apply_materials() -> void:
 	# paletas por região: uma linha de LUT por gradiente
 	var pals: Array = materials.palettes
 	_palette_count = maxi(1, pals.size())
-	var pimg := Image.create(256, _palette_count, false, Image.FORMAT_RGB8)
+	# uma linha a mais no fim: a paleta dinâmica (mistura por hora e clima)
+	_pal_img = Image.create(256, _palette_count + 1, false, Image.FORMAT_RGB8)
 	for r in pals.size():
 		for x in 256:
-			pimg.set_pixel(x, r, (pals[r] as Gradient).sample(x / 255.0))
-	mat.set_shader_parameter("palette_lut", ImageTexture.create_from_image(pimg))
-	mat.set_shader_parameter("palette_rows", float(_palette_count))
+			_pal_img.set_pixel(x, r, (pals[r] as Gradient).sample(x / 255.0))
+	_pal_tex = ImageTexture.create_from_image(_pal_img)
+	mat.set_shader_parameter("palette_lut", _pal_tex)
+	mat.set_shader_parameter("palette_rows", float(_palette_count + 1))
 	_set_region(region)
 
 ## Tinta de cada glifo medida no próprio atlas (a técnica da ascii-magic-art,
@@ -254,6 +257,39 @@ func _measure_ink(grid: Vector2i) -> PackedFloat32Array:
 		out.append(acc)
 	return out
 
+var _pal_img: Image
+var _pal_tex: ImageTexture
+var _dynamic := false
+var _override := false
+
+## Paleta dinâmica: mistura as paletas de materials.tres pelos pesos
+## (índice → peso). Usada pelo ciclo do dia e pelo clima (sky_cycle.gd).
+func set_palette_weights(weights: Dictionary) -> void:
+	var pals: Array = materials.palettes
+	var total := 0.0
+	for k in weights:
+		total += float(weights[k])
+	if total <= 0.0:
+		return
+	var row := _palette_count
+	for x in 256:
+		var c := Color(0, 0, 0)
+		for k in weights:
+			var i := int(k)
+			if i < pals.size():
+				c += (pals[i] as Gradient).sample(x / 255.0) * (float(weights[k]) / total)
+		_pal_img.set_pixel(x, row, c)
+	_pal_tex.update(_pal_img)
+	_dynamic = true
+	if not _override:
+		mat.set_shader_parameter("palette_row", float(row))
+		var bg := _pal_img.get_pixel(0, row)
+		mat.set_shader_parameter("background", Vector3(bg.r, bg.g, bg.b))
+
+## Clarão do raio (0..1), somado à tela inteira pelo filtro.
+func set_flash(v: float) -> void:
+	mat.set_shader_parameter("flash", v)
+
 func _set_region(r: int) -> void:
 	region = posmod(r, _palette_count)
 	mat.set_shader_parameter("palette_row", float(region))
@@ -263,6 +299,8 @@ func _set_region(r: int) -> void:
 		mat.set_shader_parameter("background", Vector3(bg.r, bg.g, bg.b))
 
 func region_name() -> String:
+	if _dynamic and not _override:
+		return "paleta dinâmica"
 	var n: PackedStringArray = materials.palette_names
 	return n[region] if region < n.size() else str(region)
 
@@ -480,6 +518,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				_dither = not _dither
 				mat.set_shader_parameter("dither_mode", _dither)
 			KEY_P:
-				_set_region(region + 1)
+				# P: força uma paleta fixa por vez; depois da última volta à dinâmica
+				if not _override:
+					_override = true
+					_set_region(0)
+				elif region < _palette_count - 1:
+					_set_region(region + 1)
+				else:
+					_override = false
+					mat.set_shader_parameter("palette_row", float(_palette_count))
+					var bg := _pal_img.get_pixel(0, _palette_count)
+					mat.set_shader_parameter("background", Vector3(bg.r, bg.g, bg.b))
 			KEY_F3:
 				_perf_label.visible = not _perf_label.visible

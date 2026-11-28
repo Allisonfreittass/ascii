@@ -22,6 +22,8 @@ const ArenModel := preload("res://actors/aren/aren_model.gd")
 @export var turn_rate_run := 3.0
 ## Ângulo (rad) a partir do qual, correndo, ele freia antes de virar.
 @export var reverse_angle := 2.0
+## Altura máxima de degrau que ele sobe andando (borda da ponte, pedras).
+@export var step_height := 0.35
 @export_group("")
 @export var camera_rig: Node3D
 ## Comprimento de um ciclo (dois passos) em metros, andando e correndo.
@@ -75,6 +77,7 @@ var scripted_dir := Vector2.ZERO
 var scripted_run := false
 
 func _ready() -> void:
+	floor_snap_length = step_height + 0.05
 	model.build(self)
 	_wind = get_tree().get_first_node_in_group("vento")
 	# luz de recorte: vem do lado da câmera, acima e à esquerda, e só ilumina o
@@ -140,9 +143,29 @@ func _physics_process(delta: float) -> void:
 	_braking = move_toward(_braking, 1.0 if brake and _speed > 0.6 else 0.0, delta * (7.0 if brake else 4.0))
 	if not is_on_floor():
 		velocity.y -= 20.0 * delta
+	var wanted := Vector3(velocity.x, 0, velocity.z)
 	move_and_slide()
+	_try_step(wanted, delta)
 	# se bateu em algo, a velocidade real manda
 	_speed = minf(_speed, Vector2(velocity.x, velocity.z).length() + 0.01)
+
+## Subir degrau: CharacterBody3D não sobe quinas sozinho. Se bateu numa parede
+## andando, testa se o corpo cabe erguido até step_height e um pouco à frente;
+## se couber, sobe e o floor snap assenta no degrau.
+func _try_step(wanted: Vector3, delta: float) -> void:
+	if not is_on_wall() or wanted.length() < 0.2:
+		return
+	var up := Vector3(0, step_height, 0)
+	var fwd := wanted.normalized() * maxf(wanted.length() * delta, 0.06)
+	var t := global_transform
+	if test_move(t, up):
+		return
+	if test_move(t.translated(up), fwd):
+		return
+	global_position += up + fwd
+	velocity.x = wanted.x
+	velocity.z = wanted.z
+	apply_floor_snap()
 
 func _process(delta: float) -> void:
 	_animate(delta)

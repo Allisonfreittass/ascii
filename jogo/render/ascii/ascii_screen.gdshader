@@ -18,6 +18,8 @@ uniform vec2 grid = vec2(160.0, 52.0);
 uniform float palette_row = 0.0;
 uniform float palette_rows = 2.0;
 uniform vec3 background = vec3(0.012, 0.016, 0.03);
+// clarão do raio (clima): ilumina a tela inteira por um instante
+uniform float flash = 0.0;
 
 // arestas
 uniform float edge_min = 0.3;
@@ -229,6 +231,7 @@ void fragment() {
 	}
 
 	outc += glow;
+	outc += flash * vec3(0.7, 0.78, 0.95) * (0.18 + 0.82 * clamp(a, 0.0, 1.0));
 
 	// modo terminal verde
 	vec3 green = vec3(0.10, 1.0, 0.30) * (0.15 + 0.85 * v) * clamp(a, 0.0, 1.0) + vec3(0.0, 0.025, 0.0);

@@ -15,6 +15,8 @@ global uniform vec3 ascii_clear_center;
 // mapa de pisoteio (grass_field.gd): R = quanto deitou, GB = direção
 global uniform sampler2D ascii_trail : filter_linear, repeat_disable;
 global uniform vec4 ascii_trail_rect;
+// chuva (weather.gd): grama molhada fica mais escura
+global uniform float ascii_rain;
 
 uniform float line_px = 1.1;
 uniform float dot_px = 3.0;
@@ -43,6 +45,10 @@ void vertex() {
 	vec2 tdir = tr.gb * 2.0 - 1.0;
 	vec3 lying = normalize(vec3(tdir.x, 0.12, tdir.y)) * len * 0.85;
 	tip = mix(tip, lying, flat_k);
+	// queimada (A do mapa): lâmina curta, torta e carbonizada, com brasa na ponta
+	float burn = smoothstep(0.1, 0.6, tr.a);
+	tip *= 1.0 - 0.6 * burn;
+	tip.xz += vec2(sin(phase * 3.0), cos(phase * 2.0)) * 0.08 * burn;
 	vec3 bv = (VIEW_MATRIX * vec4(base, 1.0)).xyz;
 	vec3 tv = (VIEW_MATRIX * vec4(base + tip * k, 1.0)).xyz;
 	vec2 dir = tv.xy - bv.xy;
@@ -57,6 +63,15 @@ void vertex() {
 		p = tv + vec3(UV2 * dot_px * INSTANCE_CUSTOM.a * ascii_px_world * 0.5 * k, 0.002);
 		tint = INSTANCE_CUSTOM.rgb * 1.25;
 	}
+	vec3 charcoal = vec3(0.07, 0.055, 0.045);
+	tint = mix(tint, charcoal, burn);
+	if (UV2 != vec2(0.0)) {
+		// brasas: algumas pontas ainda acesas logo depois do raio; a chuva apaga
+		float lit = smoothstep(0.55, 0.95, tr.a) * step(0.55, fract(phase * 7.13)) * (1.0 - 0.75 * ascii_rain);
+		float flick = 0.6 + 0.4 * sin(TIME * 9.0 + phase * 5.0);
+		tint = mix(tint, vec3(1.0, 0.42, 0.1) * 1.6 * flick, lit);
+	}
+	tint *= 1.0 - 0.18 * ascii_rain;
 	// grama amassada fica mais escura; a sombra falsa escurece em volta de Aren
 	float dc = distance(base.xz, ascii_clear_center.xz + vec2(0.0, 0.12));
 	float shade = 1.0 - shadow_strength * (1.0 - smoothstep(0.25, shadow_radius, dc));

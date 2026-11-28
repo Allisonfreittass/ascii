@@ -21,6 +21,9 @@ O jogo renderiza sempre em **1920×1080** (`display/window/stretch/mode = viewpo
 | E | interagir (abrir baú) |
 | Tab ou I | inventário |
 | G | depuração: dá Garran por resolvido (abre a grade norte) |
+| T / Shift+T | avança / volta uma hora |
+| K | próximo clima (limpo → nublado → chuva → tempestade) |
+| J | chama um raio perto de Aren |
 | F9 | alterna ASCII / imagem 3D crua (depuração) |
 | V | alterna o modo de visão "terminal verde", com transição em glitch |
 | B | modo de comparação: pontilhado Bayer 4×4 em vez de glifos |
@@ -78,6 +81,8 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--hide=No1,No2`: esconde nós (ex.: `--hide=NevoaRio,VagaLumes`) para isolar a causa de uma mudança.
 - `--pos=-21.5,-8.3`: lago e cachoeira; `--pos=16.6,19`: píer da lagoa; `--pos=0,-2`: arena.
 - `--interact`, `--inventory`, `--resolve`: abre o baú ao alcance, abre o inventário, resolve Garran.
+- `--hour=13`, `--weather=tempestade`, `--strike`: hora, clima e um raio perto de Aren. Nas capturas o relógio fica parado e o clima não troca sozinho; `--timelapse` deixa correr.
+- `--climb`: testa subir na ponte pela lateral e pela rampa.
 - `--brake`, `--reverse` (com `--walk-left --run`): corre e solta, ou corre e inverte. Imprime tempo e distância e salva `_meio.png` e `_meio_cru.png` no meio da manobra.
 - No modo de captura, Aren ignora o teclado real e só usa a entrada simulada: a janela de teste rouba o foco, e o que você digitasse em outro app chegaria ao jogo.
 - `--bench`: tempo de quadro por ablação (rode com `--disable-vsync --max-fps 0`).

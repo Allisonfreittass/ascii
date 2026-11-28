@@ -89,3 +89,7 @@ ascii_trail_rect={
 "type": "vec4",
 "value": Vector4(-40, 7.6, 80, 28)
 }
+ascii_rain={
+"type": "float",
+"value": 0.0
+}

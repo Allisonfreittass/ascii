@@ -16,6 +16,9 @@ uniform float sparkle_density = 0.06;
 uniform vec3 foam_center = vec3(0.0, 0.0, 0.0);
 uniform float foam_radius = 0.0;
 
+// chuva (weather.gd): anéis de gotas na superfície
+global uniform float ascii_rain;
+
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
@@ -42,7 +45,18 @@ void fragment() {
 		float churn = vnoise(wp.xz * 2.5 + vec2(0.0, TIME * 1.5)) * vnoise(wp.xz * 5.0 - TIME * 0.8);
 		foam = (1.0 - smoothstep(0.3, 1.0, d)) * smoothstep(0.15, 0.4, churn);
 	}
-	ALBEDO = deep + ripple_color * ripple + vec3(0.25, 0.3, 0.34) * foam;
+	// anéis de chuva: uma gota por célula de 0,5 m, em tempos sorteados
+	float rings = 0.0;
+	if (ascii_rain > 0.01) {
+		vec2 rc = floor(wp.xz * 2.0);
+		float rh = hash(rc + 3.7);
+		float t = fract(TIME * (0.9 + rh) + rh * 9.0);
+		vec2 rpos = (rc + 0.25 + 0.5 * vec2(hash(rc + 1.3), hash(rc + 5.1))) / 2.0;
+		float d = distance(wp.xz, rpos);
+		float r = t * 0.22;
+		rings = (1.0 - smoothstep(0.0, 0.025, abs(d - r))) * (1.0 - t) * step(1.0 - ascii_rain * 0.8, hash(rc + floor(TIME * (0.9 + rh) + rh * 9.0)));
+	}
+	ALBEDO = deep + ripple_color * (ripple + ascii_rain * 0.5) + vec3(0.25, 0.3, 0.34) * foam + vec3(0.3, 0.36, 0.42) * rings;
 	EMISSION = sparkle_color * spark + vec3(0.18, 0.22, 0.26) * foam;
 	ROUGHNESS = 0.25;
 	SPECULAR = 0.3;

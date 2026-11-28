@@ -16,6 +16,11 @@ const RegionArea := preload("res://world/props/region_area.gd")
 const Gate := preload("res://world/props/gate.gd")
 const Hud := preload("res://ui/hud/hud.gd")
 const Layout := preload("res://world/greybox/ponte_arken_layout.gd")
+const SkyCycle := preload("res://world/ambience/sky_cycle.gd")
+const Weather := preload("res://world/ambience/weather.gd")
+
+var _env: Environment
+var _moon: DirectionalLight3D
 
 ## Lagoa na margem sul (desvio opcional com píer e baú).
 const POND := Rect2(14, 15, 10, 8)
@@ -63,6 +68,22 @@ func _ready() -> void:
 	view.rig = rig
 	view.world_root = world
 	layer.add_child(view)
+	# ciclo do dia e clima (world/ambience/)
+	var sky := Node.new()
+	sky.set_script(SkyCycle)
+	sky.name = "Tempo"
+	sky.light = _moon
+	sky.environment = _env
+	sky.fireflies = find_child("VagaLumes", true, false)
+	add_child(sky)
+	var weather := Node3D.new()
+	weather.set_script(Weather)
+	weather.name = "Clima"
+	weather.player = aren
+	weather.grass = find_child("Grama", true, false)
+	weather.sky = sky
+	weather.wind = find_child("Vento", true, false)
+	add_child(weather)
 	var hud := CanvasLayer.new()
 	hud.set_script(Hud)
 	hud.name = "HUD"
@@ -133,7 +154,10 @@ func _environment() -> void:
 	env.ssr_enabled = false  # o reflexo da água é planar (render-ascii.md §7)
 	we.environment = env
 	add_child(we)
+	_env = env
 	var moon := DirectionalLight3D.new()
+	moon.name = "LuzPrincipal"
+	_moon = moon
 	moon.light_color = Color(0.62, 0.72, 0.92)
 	moon.light_energy = 0.7
 	moon.shadow_enabled = true
@@ -253,13 +277,36 @@ func _bridge(w: Node3D) -> void:
 		var c := Vector3(r.get_center().x, 0.0, r.get_center().y)
 		_box(w, c, Vector3(r.size.x, 0.6, r.size.y), stone, M.PEDRA)
 		_static(w, c, Vector3(r.size.x, 0.6, r.size.y))
-	# parapeitos dos lances
-	for z0 in [ARENA.end.y, -9.0]:
-		var ln := 9.0 - ARENA.end.y
+	# parapeitos só sobre o rio (|z| < 7): onde a ponte já está em terra, os
+	# lados ficam abertos para descer e subir
+	for z0 in [ARENA.end.y, -7.0]:
+		var ln := 7.0 - ARENA.end.y
 		for sx in [-2.3, 2.3]:
 			var c := Vector3(sx, 0.6, z0 + ln * 0.5)
 			_box(w, c, Vector3(0.35, 0.8, ln), stone.darkened(0.1), M.PEDRA)
 			_static(w, c, Vector3(0.35, 1.6, ln))
+	# rampa de pedra na cabeceira sul: o tabuleiro fica 30 cm acima do chão
+	var ramp_len := 1.8
+	var ang := atan2(DECK_Y, ramp_len)
+	var ramp := MeshInstance3D.new()
+	var rm := BoxMesh.new()
+	rm.size = Vector3(4.4, 0.3, sqrt(ramp_len * ramp_len + DECK_Y * DECK_Y))
+	rm.material = _mat(stone.darkened(0.05))
+	ramp.mesh = rm
+	var n := Vector3(0, cos(ang), sin(ang))
+	ramp.position = Vector3(0, DECK_Y * 0.5, 9.0 + ramp_len * 0.5) - n * 0.15
+	ramp.rotation.x = ang
+	ramp.set_meta("ascii_material", M.PEDRA)
+	w.add_child(ramp)
+	var rb := StaticBody3D.new()
+	var rcs := CollisionShape3D.new()
+	var rbs := BoxShape3D.new()
+	rbs.size = rm.size
+	rcs.shape = rbs
+	rb.add_child(rcs)
+	rb.position = ramp.position
+	rb.rotation = ramp.rotation
+	w.add_child(rb)
 	# mureta baixa em volta da plataforma, aberta onde os lances chegam
 	var low := stone.darkened(0.15)
 	for sx in [-1.0, 1.0]:
@@ -717,6 +764,17 @@ func _aren(w: Node3D) -> CharacterBody3D:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_L:
 		Events.light_owner_known.emit("torre_arken")
+	# T: +1 hora (Shift: -1); K: próximo clima; J: chama um raio
+	if event is InputEventKey and event.pressed and not event.echo:
+		var sky := find_child("Tempo", false, false)
+		var weather := find_child("Clima", false, false)
+		match event.physical_keycode:
+			KEY_T:
+				sky.hour = fposmod(sky.hour + (-1.0 if event.shift_pressed else 1.0), 24.0)
+			KEY_K:
+				weather.set_estado(weather.estado + 1)
+			KEY_J:
+				weather.strike()
 	# G: dá Garran por resolvido (o combate é do M6); abre a grade norte
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_G:
 		Events.boss_resolved.emit("garran", "derrotado")
@@ -724,7 +782,8 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------- captura para testes:
 # -- --shot=arquivo.png [--raw] [--vision] [--walk] [--pos=x,z] [--known]
 #    [--dither] [--palette=N] [--bench] [--flicker] [--debug] [--walk-left] [--run] [--hide=No1,No2]
-#    [--interact] [--inventory] [--resolve] [--brake] [--reverse]
+#    [--interact] [--inventory] [--resolve] [--brake] [--reverse] [--climb]
+#    [--hour=H] [--weather=limpo|nublado|chuva|tempestade] [--strike] [--timelapse]
 func _key(code: Key) -> void:
 	var ev := InputEventKey.new()
 	ev.physical_keycode = code
@@ -749,14 +808,30 @@ func _shot_harness() -> void:
 			var xz := a.substr(6).split(",")
 			aren.global_position = Vector3(float(xz[0]), 1.2, float(xz[1]))
 		if a.begins_with("--palette="):
-			for i in int(a.substr(10)):
+			# o 1º P força a paleta 0, o 2º a 1...
+			for i in int(a.substr(10)) + 1:
 				_key(KEY_P)
+		if a.begins_with("--hour="):
+			(find_child("Tempo", false, false)).hour = float(a.substr(7))
+		if a.begins_with("--weather="):
+			var wn := find_child("Clima", false, false)
+			wn.set_estado(["limpo", "nublado", "chuva", "tempestade"].find(a.substr(10)))
+			wn.rain = wn.RAIN[wn.estado]
+			wn.overcast = wn.OVERCAST[wn.estado]
+	# capturas: relógio parado e sem troca automática de clima (a não ser --timelapse)
+	if not "--timelapse" in args:
+		(find_child("Tempo", false, false)).day_minutes = 0.0
+		(find_child("Clima", false, false)).change_every = Vector2.ZERO
+		(find_child("Clima", false, false)).lightning_every = Vector2(999, 999)
 	for a in args:
 		if a.begins_with("--hide="):
 			for nm in a.substr(7).split(","):
 				var n := find_child(nm, true, false)
 				if n:
 					n.visible = false
+	if "--strike" in args:
+		var wn := find_child("Clima", false, false)
+		wn.strike.call_deferred(aren.global_position + Vector3(2.5, 0, -1.0))
 	if "--resolve" in args:
 		Events.boss_resolved.emit.call_deferred("garran", "derrotado")
 	if "--known" in args:
@@ -791,6 +866,24 @@ func _shot_harness() -> void:
 			if "--reverse" in args and turned_at < 0 and aren.velocity.x > 0.5:
 				turned_at = t
 				print("MANOBRA já anda para o outro lado em %.2f s" % t)
+	# --climb: anda do chão da margem norte para cima da ponte (pela lateral)
+	if "--climb" in args:
+		aren.global_position = Vector3(4.0, 1.0, -8.3)
+		for i in 20:
+			await get_tree().physics_frame
+		aren.scripted_dir = Vector2(-1, 0)
+		for i in 90:
+			await get_tree().physics_frame
+		print("SUBIDA lateral: x=%.2f y=%.2f (na ponte se x < 2 e y > 1.1)" % [aren.global_position.x, aren.global_position.y])
+		aren.global_position = Vector3(0.0, 1.0, 12.0)
+		aren.scripted_dir = Vector2.ZERO
+		for i in 20:
+			await get_tree().physics_frame
+		aren.scripted_dir = Vector2(0, -1)
+		for i in 90:
+			await get_tree().physics_frame
+		print("SUBIDA rampa sul: z=%.2f y=%.2f (na ponte se z < 8 e y > 1.1)" % [aren.global_position.z, aren.global_position.y])
+		aren.scripted_dir = Vector2.ZERO
 	if "--flicker" in args:
 		await _flicker_test("--walk" in args)
 	if "--bench" in args:

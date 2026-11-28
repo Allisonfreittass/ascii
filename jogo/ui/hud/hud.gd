@@ -62,6 +62,7 @@ var _detail_desc: Label
 var _stats: Label
 var _tab := 0
 var _sel := 0
+var _clock: Label
 var _tween_toast: Tween
 var _tween_title: Tween
 
@@ -85,6 +86,7 @@ func _ready() -> void:
 	_build_title()
 	_build_prompt()
 	_build_window()
+	_build_clock()
 	Inventory.changed.connect(_refresh)
 	Inventory.item_added.connect(_on_item_added)
 	Events.place_discovered.connect(_on_place)
@@ -171,6 +173,27 @@ func _anchor(c: Control, ax: float, ay: float, off: Vector2) -> void:
 	c.grow_horizontal = Control.GROW_DIRECTION_BOTH if ax == 0.5 else (Control.GROW_DIRECTION_BEGIN if ax == 1.0 else Control.GROW_DIRECTION_END)
 	c.grow_vertical = Control.GROW_DIRECTION_BEGIN if ay == 1.0 else Control.GROW_DIRECTION_END
 
+# ---------- relógio e clima (canto superior direito)
+const GLIFO_CLIMA := {"limpo": "  o  ", "nublado": " ~~~ ", "chuva": " /// ", "tempestade": " /!/ "}
+
+func _build_clock() -> void:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _frame(BG, LINHA, 8))
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_anchor(pc, 1.0, 0.0, Vector2(-24, 24))
+	_root.add_child(pc)
+	_clock = _label("", FS, TEXTO)
+	pc.add_child(_clock)
+
+func _process(_delta: float) -> void:
+	var sky := get_tree().get_first_node_in_group("tempo")
+	var wn := get_tree().get_first_node_in_group("clima")
+	if sky == null or wn == null:
+		return
+	var periodo := "noite" if sky.is_night() else ("crepúsculo" if sky.twilight() > 0.4 else "dia")
+	var clima: String = wn.nome()
+	_clock.text = "DIA %d  ·  %s  ·  %s  [%s]  %s" % [sky.day, sky.clock_text(), periodo, GLIFO_CLIMA.get(clima, "?"), clima]
+
 # ---------- barra de itens (glifos)
 func _build_items_bar() -> void:
 	var pc := PanelContainer.new()
@@ -235,7 +258,7 @@ func _update_status() -> void:
 
 # ---------- linha de atalhos
 func _build_hints() -> void:
-	var l := _label("WASD — andar  ·  Shift — correr  ·  E — interagir  ·  Tab — inventário  ·  V — visão  ·  F9 — cena crua", FS_PEQ, FRACO)
+	var l := _label("WASD — andar  ·  Shift — correr  ·  E — interagir  ·  Tab — inventário  ·  T — hora  ·  K — clima  ·  V — visão", FS_PEQ, FRACO)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.anchor_left = 0.0
 	l.anchor_right = 1.0
