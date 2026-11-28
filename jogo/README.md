@@ -100,9 +100,20 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--boss`, `--boss-hp=0.69`, `--finisher`: luta com Garran sem a introdução, com vida ajustada, e o golpe final cinematográfico.
 - `--swing=leve|pesado|leve_3`: golpe e captura no impacto (`_golpe.png`, `_golpe_cru.png`).
 - `--swing-test`: imprime para onde a lâmina aponta (frente/lado/cima) em cada fase de cada golpe, na guarda e na defesa.
+- `--audio-test`: som (M8): síntese, laços sem emenda, rio/cachoeira pela distância, superfície dos passos, poça e lama na chuva, golpe, trovão, silêncio. `--audio-dump=pasta` grava todos os sons em .wav para ouvir.
+- `--hud-test`: a HUD some andando à toa e volta ao parar e com dano.
+- `--map`: abre o mapa ilustrado com o Cap. 1 conhecido e grava `_mapa.png`.
+- `--playtest-test`: registro do teste da fatia (mapa, janela de Garran, luz na tela, capela, arquivo).
+- `--greybox`: as caixas de antes da arte low-poly (comparação).
+
+Teste com pessoas: `producao/teste-m8.md`; números das sessões: `godot --headless --path jogo --script res://tools/playtest_report.gd`.
 - `--brake`, `--reverse` (com `--walk-left --run`): corre e solta, ou corre e inverte. Imprime tempo e distância e salva `_meio.png` e `_meio_cru.png` no meio da manobra.
 - No modo de captura, Aren ignora o teclado real e só usa a entrada simulada: a janela de teste rouba o foco, e o que você digitasse em outro app chegaria ao jogo.
 - `--bench`: tempo de quadro por ablação (rode com `--disable-vsync --max-fps 0`).
+
+## Som (M8)
+
+Nada de arquivo de áudio: `audio/synth.gd` gera cada som ao abrir o jogo (≈1 s, numa thread) e `audio/sound.gd` (autoload `Sound`) mistura as camadas pelo lugar onde Aren está. A cena diz onde há água (`Sound.add_area` / `add_point`) e qual é o chão (`surface_at(pos)`: grama, terra, pedra, madeira, água). Na chuva, grama e terra viram lama e pisar numa poça é um respingo. Barramentos: Master (volume da configuração) ← Mundo (`Sound.silence()` / `unsilence()`) ← Ambiente (abaixa nas conversas) e Efeitos. O título começa em silêncio e o prólogo cala o mundo antes de "O ÚLTIMO MAPA".
 
 ## Nível
 

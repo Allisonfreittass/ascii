@@ -88,6 +88,8 @@ Em ordem. Cada marco só começa quando o anterior cumpre o critério de pronto.
 
 ### M8 — Conteúdo e teste
 
+> **Feito na parte do código (2026-11-28):** som sintetizado (`jogo/audio/`, sem arquivos de áudio: vento, rio, cachoeira, mar, chuva, trovão, grilos, pássaros, passos por superfície, lama e poças na chuva, armadura, aço) e o silêncio antes do título; alvenaria, ameias, telhados, pedras e pilares low-poly (`jogo/world/props/lowpoly.gd`) no prólogo, na ponte e na capela; mapa ilustrado em pergaminho; HUD que some andando à toa; registro de sessão e roteiro do teste em `producao/teste-m8.md`. **Falta:** o teste com 5 pessoas.
+
 - Troca do greybox por arte low-poly, só nas três áreas da fatia.
 - Som ambiente (vento, água, passos) e o silêncio antes do título.
 - Teste com 5 pessoas que não conhecem o projeto.

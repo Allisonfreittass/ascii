@@ -95,6 +95,7 @@ var _brake_lead := 0       # perna que finca na frenagem (0 esq., 1 dir.)
 var _accel_fwd := 0.0      # aceleração ao longo do movimento (m/s²), suavizada
 var _yaw_rate := 0.0       # giro do corpo (rad/s), suavizado
 var _prev_yaw := 0.0
+var _prev_atk_phase := 0.0
 var _pitch := 0.0          # mola do tronco (inclinação para frente/trás)
 var _pitch_v := 0.0
 ## Captura automática: ignora o teclado real (a janela de teste rouba o foco e
@@ -522,6 +523,13 @@ func receive_hit(atk: AttackData, attacker: Node3D) -> String:
 	_last_hit_by_heavy = attacker.get("ataques") != null and attacker.ataques.size() > 1 and atk == attacker.ataques[1]
 	var r := rig.combatant.take_hit(atk, attacker, mult)
 	hit_received.emit(r, atk)
+	match r:
+		"defesa_perfeita":
+			Sound.play("aco_perfeito", global_position + Vector3(0, 1.1, 0))
+		"defendeu", "quebrou_defesa":
+			Sound.play("aco", global_position + Vector3(0, 1.1, 0))
+		"acertou", "desequilibrou":
+			Sound.play("carne", global_position + Vector3(0, 1.0, 0))
 	if r == "" or r == "esquivou":
 		return r
 	var push := (global_position - attacker.global_position)
@@ -605,6 +613,7 @@ func fall_down() -> void:
 	collision_layer = 0
 	remove_from_group("ascii_halo")
 	remove_from_group("inimigo")
+	get_tree().create_timer(0.45).timeout.connect(func(): if is_inside_tree(): Sound.play("queda", global_position))
 
 func _apply_fall(delta: float) -> void:
 	if _fall <= 0.0:
@@ -702,6 +711,7 @@ func _ensure_drawn() -> bool:
 		_wpn_t = DRAW_TIME * 0.5
 	elif _wpn_state == "":
 		_wpn_state = "sacando"
+		Sound.play("sacar", global_position + Vector3(0, 1.4, 0))
 		# para defender, saca às pressas (metade do tempo)
 		_wpn_t = DRAW_TIME * 0.5 if _want_block else 0.0
 	_buffer_t = maxf(_buffer_t, DRAW_TIME + 0.15)  # a ação pedida acontece ao terminar
@@ -716,6 +726,7 @@ func _tick_weapon(delta: float) -> void:
 		_idle_t += delta
 	if _wpn_state == "" and _drawn and _idle_t > SHEATHE_AFTER:
 		_wpn_state = "guardando"
+		Sound.play("guardar", global_position + Vector3(0, 1.4, 0))
 		_wpn_t = 0.0
 	if _wpn_state == "guardando":
 		_wpn_t += delta
@@ -982,6 +993,10 @@ func _leg(p: float, r: float) -> Vector3:
 		lerpf(_cycle(WALK_ANKLE, p), _cycle(RUN_ANKLE, p), r))
 
 ## Alcance vertical da perna (quadril → tornozelo) para ângulos em graus.
+## Armadura de placa faz barulho a cada passo (Aren, Garran); desertores de chapéu, não.
+func _armored() -> bool:
+	return model != null and str(model.look.get("elmo", "fechado")) == "fechado"
+
 static func _reach(hip: float, knee: float) -> float:
 	return ArenModel.THIGH * cos(deg_to_rad(hip)) + ArenModel.SHIN * cos(deg_to_rad(hip - knee))
 
@@ -992,7 +1007,11 @@ func _animate(delta: float) -> void:
 	_run = move_toward(_run, smoothstep(walk_speed * 1.15, run_speed * 0.9, spd), delta * 3.0)
 	var cycle_m := lerpf(walk_cycle_m, run_cycle_m, _run)
 	# freando, o passo quase para: o pé fica fincado
+	var ph0 := _phase
 	_phase = fposmod(_phase + spd / cycle_m * delta * (1.0 - 0.85 * _braking), 1.0)
+	# passo: o pé toca o chão em 0 e 0,5 do ciclo
+	if spd > 0.4 and _fall <= 0.0 and is_on_floor() and (_phase < ph0 or (ph0 < 0.5 and _phase >= 0.5)):
+		Sound.step(global_position - Vector3(0, 0.88 * model_scale, 0), _run, _armored(), (0.0 if is_player else -3.0) + (4.0 if model_scale > 1.15 else 0.0))
 	var yr := angle_difference(_prev_yaw, rotation.y) / maxf(delta, 1e-4)
 	_prev_yaw = rotation.y
 	_yaw_rate = lerpf(_yaw_rate, yr, clampf(delta * 8.0, 0, 1))
@@ -1110,6 +1129,9 @@ func _update_trail(delta: float) -> void:
 	while not _trail_pts.is_empty() and _trail_pts[0][2] > 0.16:
 		_trail_pts.pop_front()
 	var swinging := estado == Estado.ATACANDO and atk_phase >= 0.85 and atk_phase <= 2.2 and model.sword.is_inside_tree()
+	if estado == Estado.ATACANDO and _prev_atk_phase < 1.0 and atk_phase >= 1.0:
+		Sound.play("corte_pesado" if _anim_pose in [&"pesado", &"investida", &"varredura", &"corte_largo"] else "corte", global_position + Vector3(0, 1.0, 0))
+	_prev_atk_phase = atk_phase if estado == Estado.ATACANDO else 0.0
 	if swinging:
 		var st := model.sword.global_transform
 		var length := 1.0 if model_scale == 1.0 else 1.0 * model_scale

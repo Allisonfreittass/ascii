@@ -16,6 +16,7 @@ const Wind := preload("res://world/ambience/wind.gd")
 const SkyCycle := preload("res://world/ambience/sky_cycle.gd")
 const Interactable := preload("res://world/props/interactable.gd")
 const Hud := preload("res://ui/hud/hud.gd")
+const LowPoly := preload("res://world/props/lowpoly.gd")
 const WATER_SHADER := preload("res://world/props/water.gdshader")
 const FOLIAGE_SHADER := preload("res://world/props/foliage.gdshader")
 const PONTE := "res://world/greybox/ponte_arken.tscn"
@@ -39,6 +40,16 @@ var _caption: Label
 var _title: Label
 var _rng := RandomNumberGenerator.new()
 
+## Superfície sob um ponto, para o som dos passos (Sound.surface_at).
+func surface_at(p: Vector3) -> String:
+	if p.z < -9.8:
+		return "terra"                                  # praia
+	if absf(p.x - GATE.x) < 1.2 and absf(p.z - GATE.z) < 2.2:
+		return "pedra"                                  # arco do portão
+	if absf(p.x) < 1.6 or (p.x > -1.6 and p.x < 17.0 and absf(p.z - 1.0) < 1.4):
+		return "terra"                                  # estradas
+	return "grama"
+
 func _ready() -> void:
 	_rng.seed = 3
 	NarrativeState.capitulo = "prologo"
@@ -54,6 +65,8 @@ func _ready() -> void:
 	add_child(world)
 	_terrain(world)
 	_props(world)
+	Sound.add_area(self, "mar", Rect2(-45, -56, 90, 40))
+	Sound.unsilence(2.0)
 	aren = _person(world, "Aren", AREN_START, {
 		"material": M.CIVIL, "elmo": "nenhum", "capa": false, "cruz": false, "carta": false, "escudo_costas": false, "ombreiras": false,
 		"cores": {"WHITE": Color(0.5, 0.42, 0.3), "MAIL": Color(0.46, 0.4, 0.33), "PLATE": Color(0.3, 0.23, 0.16), "LEATHER": Color(0.24, 0.17, 0.11)},
@@ -173,8 +186,11 @@ func _cena3() -> void:
 	await get_tree().create_timer(1.6).timeout
 	mara.scripted_dir = Vector2.ZERO
 	await get_tree().create_timer(1.6).timeout
+	# o mundo some junto com a imagem: o título aparece em silêncio
+	Sound.silence(2.4)
 	await _fade_to(1.0, 2.0)
 	aren.scripted_dir = Vector2.ZERO
+	await get_tree().create_timer(1.2).timeout
 	_title.text = " ".join("O ÚLTIMO MAPA".split(""))
 	var tw := create_tween()
 	tw.tween_property(_title, "modulate:a", 1.0, 2.0)
@@ -252,12 +268,21 @@ func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
 	m.roughness = rough
 	return m
 
+var _lp_seed := 0
+
 func _box(parent: Node, pos: Vector3, size: Vector3, c: Color, mid: int, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	bm.material = _mat(c)
-	mi.mesh = bm
+	# M8: pedra vira alvenaria, madeira fina vira tábuas (world/props/lowpoly.gd)
+	_lp_seed += 1
+	if (mid == M.PEDRA or mid == M.PEDRA_MACICA) and size.y >= 0.4 and size.x * size.z <= 150.0:
+		mi.mesh = LowPoly.masonry(size, c, _lp_seed)
+	elif mid == M.MADEIRA and size.y >= 0.05 and size.y <= 0.2 and maxf(size.x, size.z) >= 0.9 and minf(size.x, size.z) >= 0.2:
+		mi.mesh = LowPoly.planks(size, c, _lp_seed)
+	else:
+		var bm := BoxMesh.new()
+		bm.size = size
+		bm.material = _mat(c)
+		mi.mesh = bm
 	mi.position = pos
 	mi.rotation = rot
 	mi.set_meta("ascii_material", mid)
@@ -323,6 +348,15 @@ func _terrain(w: Node3D) -> void:
 	_box(w, GATE + Vector3(0.3, 2.5, -6.0), Vector3(1.5, 5, 10), wall, M.PEDRA_MACICA)
 	_box(w, GATE + Vector3(0.3, 2.5, 8.0), Vector3(1.5, 5, 10), wall, M.PEDRA_MACICA)
 	_box(w, GATE + Vector3(0.3, 4.5, 1.0), Vector3(1.5, 1, 4), wall, M.PEDRA_MACICA)
+	# ameias ao longo da muralha (ao longo de z)
+	for zc in [-6.0, 8.0]:
+		var mm := MeshInstance3D.new()
+		_lp_seed += 1
+		mm.mesh = LowPoly.merlons(10.0, 0.5, wall, _lp_seed)
+		mm.position = GATE + Vector3(-0.15, 5.08, zc)
+		mm.rotation.y = PI * 0.5
+		mm.set_meta("ascii_material", M.PEDRA_MACICA)
+		w.add_child(mm)
 	_static(w, GATE + Vector3(0.3, 2.5, -6.0), Vector3(1.5, 5, 10))
 	_static(w, GATE + Vector3(0.3, 2.5, 8.0), Vector3(1.5, 5, 10))
 	for z in [-1.0, 3.0]:

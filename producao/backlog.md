@@ -8,6 +8,9 @@ Pedidos registrados durante a fatia vertical que ficam para o polimento (M8) ou 
 | 2 | **Mundo contínuo, sem bordas e sem telas de load.** O jogo inteiro acontece num mundo só, carregado em chunks. | Arquitetura (`tecnico/arquitetura.md` §8) | Ver a decisão abaixo. Hoje cada região é uma cena com limites invisíveis e troca de cena (prólogo → ponte). |
 | 3 | ~~**A espada some ao bloquear e atacar.**~~ **Feito.** | Render/animação | Lâmina mais larga (7,5 × 3,5 cm), metal com valor mínimo 0,8 e contorno próprio no filtro (o metal contorna contra qualquer outro material, inclusive o corpo de Aren). |
 | 4 | ~~**O golpe parece ir para baixo.**~~ **Feito.** | Animação (`aren.gd`) | A direção da lâmina no mundo vem de chaves por golpe (`LAMINA`: preparo, meio, impacto), não de ângulos do pulso. Corte leve: de trás-direita para frente-esquerda na altura do peito; pesado: de cima-trás para a frente. Medir com `--swing-test`. |
+| 5 | ~~**Mapa mais detalhado** (referência: mapa de fantasia desenhado à mão).~~ **Feito (M8).** | Tela do mapa | `tecnico/cartografia.md` §9. |
+| 6 | ~~**Poça faz "plash", passos diferentes na chuva.**~~ **Feito (M8).** | Som | `Sound.step`: poça visível → respingo; chão molhado → lama. |
+| 7 | ~~**HUD some andando à toa** (mais cinematográfico).~~ **Feito (M8).** | HUD | 4 s andando livre: relógio, objetivo, barra e atalhos somem; voltam ao parar 1,6 s, em combate, conversa, menu, aviso de interação, dano ou vida abaixo de 60%. |
 
 ## Decisão: mundo contínuo em chunks
 

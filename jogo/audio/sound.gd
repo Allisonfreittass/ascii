@@ -1,0 +1,351 @@
+## Som do jogo (autoload "Sound", M8). Gera tudo com Synth numa thread ao
+## abrir o jogo e mistura, a cada quadro, as camadas de ambiente pelo lugar
+## onde Aren está: vento (pela força do vento ali), água (pelas fontes que a
+## cena registra), chuva e trovão (pelo clima), grilos à noite, pássaros de dia.
+## Os efeitos (passos, aço, golpes) são tocados em posição, atenuados pela
+## distância até Aren. O "silêncio" (antes do título) abaixa o mundo inteiro.
+##
+## Barramentos: Master (volume da configuração) ← Mundo (silêncio) ← Ambiente
+## (abaixa nos diálogos) e Efeitos.
+extends Node
+
+signal baked
+
+const Synth := preload("res://audio/synth.gd")
+
+const LOOPS := {"vento": -12.0, "rio": -9.0, "cachoeira": -4.0, "chuva": -7.0, "mar": -7.0, "grilos": -23.0}
+## Volume base de cada efeito, em dB.
+const FX_DB := {"passo": -13.0, "armadura": -21.0, "aco": -4.0, "aco_perfeito": -3.0, "carne": -5.0,
+	"corte": -11.0, "corte_pesado": -9.0, "aviso": -5.0, "sacar": -15.0, "guardar": -15.0,
+	"queda": -6.0, "poca": -8.0, "passo_lama": -12.0, "trovao": -3.0, "trovao_longe": -6.0, "passaro": -20.0}
+const SURFACES := ["grama", "terra", "pedra", "madeira", "agua"]
+const POOL := 24
+const REF_DIST := 2.0
+const MAX_DIST := 34.0
+
+var ready_ok := false
+var bake_ms := 0
+var bank := {}          # nome -> Array[AudioStreamWAV]
+var _loops := {}        # nome -> AudioStreamPlayer
+var _target := {}       # nome -> dB alvo
+var _pool: Array[AudioStreamPlayer] = []
+var _next := 0
+var _sources: Array = []   # [owner, kind, Rect2 | Vector3, raio]
+var _rng := RandomNumberGenerator.new()
+var _bird_t := 6.0
+var _dialogue := false
+var _silenced := false
+var _mundo_db := 0.0
+var _tween: Tween
+## Silêncio pedido antes do bake terminar: o mundo começa calado.
+var start_silent := false
+## Quantas vezes cada efeito tocou (testes).
+var counts := {}
+var _task := -1
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_rng.randomize()
+	_bus("Mundo", "Master")
+	_bus("Ambiente", "Mundo")
+	_bus("Efeitos", "Mundo")
+	apply_volume()
+	for i in POOL:
+		var p := AudioStreamPlayer.new()
+		p.bus = &"Efeitos"
+		add_child(p)
+		_pool.append(p)
+	Events.dialogue_started.connect(func(_k): _dialogue = true)
+	Events.dialogue_ended.connect(func(_k): _dialogue = false)
+	Events.telegraph.connect(func(src, at, _d): play("aviso", at))
+	# sem tela (ferramentas e testes headless) não há o que tocar
+	if DisplayServer.get_name() != "headless":
+		_task = WorkerThreadPool.add_task(_bake)
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+func _bus(nm: String, send: String) -> void:
+	if AudioServer.get_bus_index(nm) >= 0:
+		return
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, nm)
+	AudioServer.set_bus_send(i, send)
+
+## Volume geral (configuração, 0..1).
+func apply_volume() -> void:
+	var v: float = float(Profile.config.get("volume", 0.8))
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001)))
+	AudioServer.set_bus_mute(0, v <= 0.001)
+
+# ------------------------------------------------------------------ síntese
+
+func _bake() -> void:
+	var t0 := Time.get_ticks_msec()
+	var b := {}
+	b["vento"] = [Synth.to_wav(Synth.wind(10.0, 11), true)]
+	b["rio"] = [Synth.to_wav(Synth.river(6.0, 12), true)]
+	b["cachoeira"] = [Synth.to_wav(Synth.waterfall(5.0, 13), true)]
+	b["chuva"] = [Synth.to_wav(Synth.rain(5.0, 14), true)]
+	b["mar"] = [Synth.to_wav(Synth.sea(14.0, 15), true)]
+	b["grilos"] = [Synth.to_wav(Synth.crickets(3.0, 16), true)]
+	for s in SURFACES:
+		var v := []
+		for k in 4:
+			v.append(Synth.to_wav(Synth.step(s, 100 + k * 7 + s.length())))
+		b["passo_" + s] = v
+	b["poca"] = _variants(func(k): return Synth.puddle(500 + k), 4)
+	b["passo_lama"] = _variants(func(k): return Synth.mud(510 + k), 4)
+	b["armadura"] = _variants(func(k): return Synth.armor(200 + k), 4)
+	b["aco"] = _variants(func(k): return Synth.clang(false, 300 + k), 3)
+	b["aco_perfeito"] = _variants(func(k): return Synth.clang(true, 310 + k), 2)
+	b["carne"] = _variants(func(k): return Synth.flesh(320 + k), 3)
+	b["corte"] = _variants(func(k): return Synth.swoosh(false, 330 + k), 3)
+	b["corte_pesado"] = _variants(func(k): return Synth.swoosh(true, 340 + k), 2)
+	b["aviso"] = _variants(func(k): return Synth.telegraph(350 + k), 1)
+	b["sacar"] = _variants(func(k): return Synth.draw_blade(false, 360 + k), 1)
+	b["guardar"] = _variants(func(k): return Synth.draw_blade(true, 370 + k), 1)
+	b["queda"] = _variants(func(k): return Synth.body_fall(380 + k), 2)
+	b["trovao"] = _variants(func(k): return Synth.thunder(true, 390 + k), 2)
+	b["trovao_longe"] = _variants(func(k): return Synth.thunder(false, 395 + k), 2)
+	b["passaro"] = _variants(func(k): return Synth.bird(400 + k), 4)
+	_on_baked.call_deferred(b, Time.get_ticks_msec() - t0)
+
+func _variants(fn: Callable, n: int) -> Array:
+	var v := []
+	for k in n:
+		v.append(Synth.to_wav(fn.call(k)))
+	return v
+
+func _on_baked(b: Dictionary, ms: int) -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	bank = b
+	bake_ms = ms
+	for nm in LOOPS:
+		var p := AudioStreamPlayer.new()
+		p.bus = &"Ambiente"
+		p.stream = bank[nm][0]
+		p.volume_db = -80.0
+		add_child(p)
+		p.play(_rng.randf() * 2.0)
+		_loops[nm] = p
+	ready_ok = true
+	baked.emit()
+
+# ------------------------------------------------------------------ fontes da cena
+
+## Área de água (rio, lagoa) no plano xz.
+func add_area(owner: Node, kind: String, r: Rect2) -> void:
+	_sources.append([owner, kind, r, 0.0])
+
+## Fonte pontual (cachoeira) com raio de alcance pleno.
+func add_point(owner: Node, kind: String, at: Vector3, radius: float) -> void:
+	_sources.append([owner, kind, at, radius])
+
+func listener() -> Node3D:
+	return get_tree().get_first_node_in_group("jogador") as Node3D
+
+# ------------------------------------------------------------------ mistura
+
+func _process(delta: float) -> void:
+	if not ready_ok:
+		return
+	var L := listener()
+	var lp := L.global_position if L else Vector3.ZERO
+	for nm in LOOPS:
+		_target[nm] = -80.0
+	# vento: força do vento onde Aren está; sem cena, uma brisa
+	var wn := get_tree().get_first_node_in_group("vento")
+	var wmag := 0.35
+	if wn and L:
+		wmag = (wn.wind_at(lp) as Vector2).length()
+	_target["vento"] = LOOPS["vento"] + linear_to_db(clampf(0.25 + wmag * 0.9, 0.05, 1.6))
+	_loops["vento"].pitch_scale = lerpf(_loops["vento"].pitch_scale, clampf(0.85 + wmag * 0.35, 0.85, 1.3), delta * 0.8)
+	# água: a fonte mais próxima de cada tipo
+	_sources = _sources.filter(func(s): return is_instance_valid(s[0]) and s[0].is_inside_tree())
+	if L:
+		for s in _sources:
+			var d := 0.0
+			if s[2] is Rect2:
+				var r: Rect2 = s[2]
+				var q := Vector2(clampf(lp.x, r.position.x, r.end.x), clampf(lp.z, r.position.y, r.end.y))
+				d = q.distance_to(Vector2(lp.x, lp.z))
+			else:
+				d = maxf((s[2] as Vector3).distance_to(lp) - s[3], 0.0)
+			var k: String = s[1]
+			var db: float = LOOPS[k] - 20.0 * log(maxf(d, REF_DIST) / REF_DIST) / log(10.0) * 0.9
+			_target[k] = maxf(_target[k], db)
+	# chuva e grilos
+	var wx := get_tree().get_first_node_in_group("clima")
+	var rain: float = wx.rain if wx else 0.0
+	if rain > 0.01:
+		_target["chuva"] = LOOPS["chuva"] + linear_to_db(rain)
+	var sky := get_tree().get_first_node_in_group("tempo")
+	if sky and sky.is_night() and rain < 0.3:
+		_target["grilos"] = LOOPS["grilos"] + linear_to_db(1.0 - rain * 3.0)
+	# pássaros de dia, sem chuva, de vez em quando
+	if sky and L and not sky.is_night() and sky.daylight() > 0.5 and rain < 0.15:
+		_bird_t -= delta
+		if _bird_t <= 0.0:
+			_bird_t = _rng.randf_range(6.0, 16.0)
+			var a := _rng.randf() * TAU
+			play("passaro", lp + Vector3(cos(a), 2.0, sin(a)) * _rng.randf_range(6.0, 16.0), 0.0, 0.15)
+	var duck := -6.0 if _dialogue else 0.0
+	for nm in LOOPS:
+		var p: AudioStreamPlayer = _loops[nm]
+		var tgt: float = _target[nm] + duck
+		p.volume_db = move_toward(p.volume_db, tgt, delta * (40.0 if tgt > p.volume_db else 25.0))
+
+# ------------------------------------------------------------------ efeitos
+
+## Toca um efeito. at = INF: sem posição (perto). Devolve o volume usado (ou -INF se cortado).
+func play(nm: String, at := Vector3.INF, db := 0.0, pitch_var := 0.06) -> float:
+	if not ready_ok or not bank.has(nm):
+		return -INF
+	var vol: float = FX_DB.get(nm, -10.0) + db
+	if at != Vector3.INF:
+		var L := listener()
+		if L:
+			var d := L.global_position.distance_to(at)
+			if d > MAX_DIST:
+				return -INF
+			vol -= 20.0 * log(maxf(d, REF_DIST) / REF_DIST) / log(10.0)
+	var arr: Array = bank[nm]
+	var p := _pool[_next]
+	_next = (_next + 1) % POOL
+	p.stream = arr[_rng.randi() % arr.size()]
+	p.volume_db = vol
+	p.pitch_scale = 1.0 + _rng.randf_range(-pitch_var, pitch_var)
+	p.play()
+	counts[nm] = counts.get(nm, 0) + 1
+	return vol
+
+## Um passo em `at`. run 0..1; armadura: argolas e placas junto.
+## Na chuva o chão muda: grama e terra viram lama, pedra e madeira respingam;
+## pisar numa poça é um "plash" (mais alto correndo).
+func step(at: Vector3, run: float, armor: bool, gain_db := 0.0) -> void:
+	var surf := surface_at(at)
+	var db := gain_db + lerpf(0.0, 4.0, run)
+	if in_puddle(at):
+		play("poca", at, db + lerpf(-2.0, 3.0, run), 0.12)
+		if armor:
+			play("armadura", at, db - 2.0, 0.08)
+		return
+	var wx := get_tree().get_first_node_in_group("clima")
+	var wet: float = wx.wetness if wx else 0.0
+	if wet > 0.35 and (surf == "grama" or surf == "terra"):
+		play("passo_lama", at, db, 0.1)
+		if run > 0.5:
+			play("passo_agua", at, db - 6.0, 0.12)
+	else:
+		play("passo_" + surf, at, db, 0.1)
+		if wet > 0.35 and surf != "agua":
+			play("passo_agua", at, db - 9.0 + run * 3.0, 0.12)
+	if armor:
+		play("armadura", at, db + (2.0 if run > 0.5 else 0.0), 0.08)
+
+## Um ponto está dentro de uma poça visível (grupo "poca", meta "raio")?
+func in_puddle(at: Vector3) -> bool:
+	for p in get_tree().get_nodes_in_group("poca"):
+		var n := p as Node3D
+		if n == null or not n.visible:
+			continue
+		var l := n.global_transform.affine_inverse() * at
+		var r: float = n.get_meta("raio", 0.8)
+		if Vector2(l.x, l.z).length() < r and absf(at.y - n.global_position.y) < 0.6:
+			return true
+	return false
+
+## Superfície sob um ponto: a cena responde (surface_at), senão grama.
+func surface_at(at: Vector3) -> String:
+	var sc := get_tree().current_scene
+	if sc and sc.has_method("surface_at"):
+		return sc.surface_at(at)
+	return "grama"
+
+## Trovão: chega depois do clarão (343 m/s).
+func thunder(at: Vector3) -> void:
+	var L := listener()
+	var d := L.global_position.distance_to(at) if L else 8.0
+	await get_tree().create_timer(minf(d / 343.0 + 0.15, 2.0)).timeout
+	var nm := "trovao" if d < 12.0 else "trovao_longe"
+	if ready_ok:
+		var p := _pool[_next]
+		_next = (_next + 1) % POOL
+		p.stream = bank[nm][_rng.randi() % bank[nm].size()]
+		p.volume_db = FX_DB[nm]
+		p.pitch_scale = _rng.randf_range(0.9, 1.05)
+		p.play()
+		counts[nm] = counts.get(nm, 0) + 1
+
+# ------------------------------------------------------------------ silêncio
+
+## O mundo inteiro some em `t` segundos (antes do título).
+func silence(t := 1.5) -> void:
+	_silenced = true
+	_fade_world(-80.0, t)
+
+func unsilence(t := 2.0) -> void:
+	_silenced = false
+	_fade_world(0.0, t)
+
+func is_silent() -> bool:
+	return _silenced
+
+func world_db() -> float:
+	return AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Mundo"))
+
+func _fade_world(db: float, t: float) -> void:
+	if _tween:
+		_tween.kill()
+	var i := AudioServer.get_bus_index("Mundo")
+	if t <= 0.0:
+		AudioServer.set_bus_volume_db(i, db)
+		return
+	_tween = create_tween()
+	_tween.tween_method(func(v): AudioServer.set_bus_volume_db(i, v), AudioServer.get_bus_volume_db(i), db, t)
+
+# ------------------------------------------------------------------ teste
+
+## Medidas de cada som: duração, RMS e "brilho" (cruzamentos por zero/s).
+func stats() -> Dictionary:
+	var out := {}
+	for nm in bank:
+		var w: AudioStreamWAV = bank[nm][0]
+		var n := w.data.size() / 2
+		var s2 := 0.0
+		var zc := 0
+		var prev := 0
+		for i in n:
+			var v := w.data.decode_s16(i * 2)
+			s2 += float(v) * v
+			if (v >= 0) != (prev >= 0):
+				zc += 1
+			prev = v
+		# emenda do laço comparada ao passo médio entre amostras vizinhas (1 = invisível)
+		var loop_jump := 0.0
+		if w.loop_mode == AudioStreamWAV.LOOP_FORWARD:
+			var dsum := 0.0
+			for i in range(1, n):
+				dsum += absf(w.data.decode_s16(i * 2) - w.data.decode_s16((i - 1) * 2))
+			var seam := absf(w.data.decode_s16((n - 1) * 2) - w.data.decode_s16(0))
+			loop_jump = seam / maxf(dsum / (n - 1), 1.0)
+		out[nm] = {"seg": float(n) / Synth.SR, "rms": sqrt(s2 / n) / 32768.0, "zc": zc / (float(n) / Synth.SR), "laco": loop_jump}
+	return out
+
+func loop_db(nm: String) -> float:
+	return _loops[nm].volume_db if _loops.has(nm) else -80.0
+
+func target_db(nm: String) -> float:
+	return _target.get(nm, -80.0)
+
+func dump(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	for nm in bank:
+		for k in bank[nm].size():
+			(bank[nm][k] as AudioStreamWAV).save_to_wav("%s/%s_%d.wav" % [dir, nm, k])

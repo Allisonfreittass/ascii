@@ -118,6 +118,8 @@ func _ready() -> void:
 	Inventory.item_added.connect(_on_item_added)
 	Events.place_discovered.connect(_on_place)
 	Events.interaction_prompt.connect(_on_prompt)
+	Events.player_damaged.connect(func(_a): _calm_t = 0.0)
+	Inventory.item_added.connect(func(_i, _c): _calm_t = 0.0)
 	_refresh()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -215,8 +217,44 @@ func _build_clock() -> void:
 	_clock = _label("", FS, TEXTO)
 	pc.add_child(_clock)
 
+# ---------- HUD cinematográfica: andando à toa, a moldura some
+## Segundos andando livre (sem combate, conversa, menu, aviso ou ferimento)
+## até a HUD sumir; parado por STOP_SHOW segundos, ela volta.
+const CALM_HIDE := 4.0
+const STOP_SHOW := 1.6
+var _calm_t := 0.0
+var _stop_t := 0.0
+var _chrome_a := 1.0
+
+func _update_cinematic(delta: float) -> void:
+	var pl := get_tree().get_first_node_in_group("jogador") as CharacterBody3D
+	if pl == null:
+		return
+	var moving := Vector2(pl.velocity.x, pl.velocity.z).length() > 0.3
+	var busy: bool = Telemetry.in_combat or InkBridge.active or (_win != null and _win.visible) \
+		or (_prompt != null and _prompt.visible) or vida < 0.6 or pl.get("estado") != 0 or get_tree().paused
+	if busy:
+		_calm_t = 0.0
+	elif moving:
+		_stop_t = 0.0
+		_calm_t += delta
+	else:
+		_stop_t += delta
+		if _stop_t > STOP_SHOW:
+			_calm_t = 0.0
+	var target := 0.0 if _calm_t > CALM_HIDE else 1.0
+	_chrome_a = move_toward(_chrome_a, target, delta * (1.25 if target < _chrome_a else 3.0))
+	for n in [_clock.get_parent() if _clock else null, _objective.get_parent() if _objective else null,
+			_root.get_node_or_null("BarraInferior"), _root.get_node_or_null("Atalhos")]:
+		if n:
+			(n as CanvasItem).modulate.a = _chrome_a
+
+func cinematic_hidden() -> bool:
+	return _chrome_a < 0.05
+
 func _process(delta: float) -> void:
 	_update_combat(delta)
+	_update_cinematic(delta)
 	var sky := get_tree().get_first_node_in_group("tempo")
 	var wn := get_tree().get_first_node_in_group("clima")
 	if sky == null:

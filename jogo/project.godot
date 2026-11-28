@@ -24,6 +24,8 @@ SaveSystem="*res://core/save_system.gd"
 Profile="*res://core/profile.gd"
 InkBridge="*res://narrative/ink_bridge.gd"
 Cartography="*res://core/cartography.gd"
+Sound="*res://audio/sound.gd"
+Playtest="*res://core/playtest.gd"
 
 [display]
 

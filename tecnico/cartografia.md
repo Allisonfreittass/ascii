@@ -92,3 +92,7 @@ A área "onde o mapa terminava no mar" é uma entrada especial, `mar_vazio`, com
 - **Tom:** as opções seguem o padrão de Aren: militar ("Travessia perdida. Sem valor tático."), neutro ("Destruída. Contornar.") ou pessoal ("Caiu. Atravessamos aqui, uma vez.").
 
 **Teste:** `godot --path jogo -- --shot=/tmp/m.png --carto-test` confere os critérios do §7 na cena real (12 regras) e salva capturas da tela do mapa.
+
+## 9. Mapa ilustrado (M8)
+
+A tela do mapa deixou de ser uma grade de caracteres e virou um mapa desenhado em pergaminho (`jogo/ui/map_view/map_canvas.gd`), a partir da mesma grade da `Cartography`. As regras de §1 e §3 continuam: o desconhecido é papel vazio, o relatado é pontilhado com o nome entre colchetes e a fonte, o conhecido é desenho a tinta (árvores, água com linhas de costa, estrada, muralha com a cidade, ponte, ruínas, abrigo, capela) e o mapa antigo fica por baixo em sépia apagada, com o nome antigo sob o atual. O lugar escolhido na lista ganha um círculo vermelho; Aren é um X vermelho. Captura: `--map`.

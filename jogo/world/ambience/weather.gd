@@ -135,6 +135,7 @@ func strike(at := Vector3.INF) -> void:
 	target.y = 0.0
 	_flash_t = 0.0
 	_spawn_bolt(target)
+	Sound.thunder(target)
 	if grass and grass.has_method("burn"):
 		if grass.burn(target, _rng.randf_range(1.3, 2.0)):
 			_spawn_fire(target)

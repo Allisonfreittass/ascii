@@ -1,7 +1,7 @@
 ## Tela do mapa (M), tecnico/cartografia.md §1 e §3.
-## Uma grade de caracteres, como papel quadriculado. O mapa antigo (de Aren e
-## Mara) aparece por baixo, em traço apagado cor de sépia; o atual por cima,
-## em traço firme. Níveis:
+## Desde o M8, um mapa ilustrado em pergaminho (map_canvas.gd), desenhado da
+## mesma grade da Cartography. O mapa antigo (de Aren e Mara) aparece por
+## baixo, em traço apagado cor de sépia; o atual por cima, a tinta. Níveis:
 ##   desconhecida → papel vazio (nada de névoa nem "?": o vazio é honesto);
 ##   relatada     → pontilhado ". . ." e nome entre colchetes com a fonte;
 ##   conhecida    → traço contínuo com o glifo do tipo.
@@ -11,12 +11,6 @@
 ## Abre pausando o jogo, como o inventário.
 extends CanvasLayer
 
-const GLIFO := {&"estrada": "=", &"ruina": "#", &"abrigo": "^", &"agua": "~", &"combate": "x", &"passagem": ":",
-	&"povoado": "n", &"ponte": "H", &"muralha": "+", &"mata": "t", &"campo": ",", &"ponto": "*"}
-const COR := {&"estrada": Color(0.92, 0.85, 0.68), &"ruina": Color(0.8, 0.74, 0.66), &"abrigo": Color(1.0, 0.68, 0.38),
-	&"agua": Color(0.52, 0.76, 0.98), &"combate": Color(0.95, 0.5, 0.45), &"passagem": Color(0.9, 0.85, 0.6),
-	&"povoado": Color(0.9, 0.8, 0.6), &"ponte": Color(0.88, 0.88, 0.9), &"muralha": Color(0.7, 0.72, 0.78),
-	&"mata": Color(0.5, 0.82, 0.58), &"campo": Color(0.42, 0.6, 0.42), &"ponto": Color(0.95, 0.9, 0.7)}
 const SEPIA := Color(0.5, 0.4, 0.29)
 const PAPEL := Color(0.04, 0.035, 0.03, 0.97)
 const LINHA := Color(0.78, 0.8, 0.84, 0.55)
@@ -26,7 +20,7 @@ const NOME_FONTE := {"npc:soldado": "disse o soldado"}
 
 var mono: SystemFont
 var _panel: PanelContainer
-var _grid: RichTextLabel
+var _canvas: Control
 var _side: RichTextLabel
 var _title: Label
 var _sel := 0
@@ -35,6 +29,7 @@ var _pending_open := false
 func _ready() -> void:
 	layer = 12
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("mapa_view")
 	mono = SystemFont.new()
 	mono.font_names = PackedStringArray(["Menlo", "SF Mono", "DejaVu Sans Mono", "Consolas", "monospace"])
 	var root := Control.new()
@@ -65,11 +60,12 @@ func _ready() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 22)
 	v.add_child(h)
-	_grid = _rich(13)
-	_grid.custom_minimum_size = Vector2(830, 720)
-	h.add_child(_grid)
+	_canvas = Control.new()
+	_canvas.set_script(load("res://ui/map_view/map_canvas.gd"))
+	_canvas.custom_minimum_size = Vector2(1000, 760)
+	h.add_child(_canvas)
 	_side = _rich(12)
-	_side.custom_minimum_size = Vector2(440, 740)
+	_side.custom_minimum_size = Vector2(420, 760)
 	h.add_child(_side)
 	v.add_child(_label("↑↓ — lugar  ·  M / Tab / Esc — fechar", 11, FRACO))
 	Cartography.changed.connect(func(): if _panel.visible: _draw())
@@ -166,98 +162,16 @@ func _draw() -> void:
 	var listed := _listed()
 	_sel = posmod(_sel, maxi(listed.size(), 1))
 	var sel_e: MapEntry = listed[_sel] if not listed.is_empty() else null
-	# camadas: char e cor por célula
-	var ch := []
-	var col := []
-	for y in C.rows:
-		ch.append([])
-		col.append([])
-		for x in C.cols:
-			ch[y].append(" ")
-			col[y].append(Color(0, 0, 0, 0))
-	var put := func(c: Vector2, g: String, k: Color) -> void:
-		var x := int(c.x)
-		var y := int(c.y)
-		if x >= 0 and y >= 0 and x < C.cols and y < C.rows:
-			ch[y][x] = g
-			col[y][x] = k
-	# 1) mapa antigo: tudo o que existia no ano 2, em sépia
-	for id in C.entries:
-		var e: MapEntry = C.entries[id]
-		if not e.no_mapa_antigo:
-			continue
-		var tipo: StringName = e.antigo_tipo if e.antigo_tipo != &"" else e.tipo
-		var cells: PackedVector2Array = e.antigo_celulas if not e.antigo_celulas.is_empty() else e.celulas
-		for c in cells:
-			put.call(c, GLIFO.get(tipo, "*"), SEPIA)
-	# 2) atual, por cima
-	for id in C.entries:
-		var e: MapEntry = C.entries[id]
-		if e.conhecimento == MapEntry.Nivel.CONHECIDA:
-			for c in e.celulas:
-				put.call(c, GLIFO.get(e.tipo, "*"), COR.get(e.tipo, TEXTO))
-		elif e.conhecimento == MapEntry.Nivel.RELATADA:
-			for i in e.celulas.size():
-				if i % 2 == 0:
-					put.call(e.celulas[i], ".", Color(0.8, 0.78, 0.66))
-	# 3) nomes
-	var write := func(at: Vector2, text: String, k: Color) -> void:
-		for i in text.length():
-			put.call(at + Vector2(i, 0), text[i], k)
-	for id in C.entries:
-		var e: MapEntry = C.entries[id]
-		if e.rotulo.x < 0:
-			continue
-		var hl: bool = e == sel_e
-		if e.conhecimento == MapEntry.Nivel.CONHECIDA:
-			write.call(e.rotulo, e.nome, Color(1.0, 0.9, 0.55) if hl else TEXTO)
-		elif e.conhecimento == MapEntry.Nivel.RELATADA:
-			write.call(e.rotulo, "[%s — %s]" % [e.nome, NOME_FONTE.get(String(e.fonte), String(e.fonte))], Color(1.0, 0.9, 0.55) if hl else Color(0.8, 0.78, 0.66))
-		if e.no_mapa_antigo and (e.conhecimento < MapEntry.Nivel.CONHECIDA or (e.antigo_nome != "" and e.antigo_nome != e.nome)):
-			var old_name: String = e.antigo_nome if e.antigo_nome != "" else e.nome
-			write.call(e.rotulo + Vector2(0, 1), old_name, SEPIA.lightened(0.15))
-	# 4) Aren
-	var p := get_tree().get_first_node_in_group("jogador") as Node3D
-	if p:
-		var c := C.to_cell(p.global_position)
-		put.call(Vector2(c), "@", Color(1.0, 0.45, 0.35))
-	# para bbcode: agrupa trechos da mesma cor
-	var lines := PackedStringArray()
-	for y in C.rows:
-		var s := ""
-		var run := ""
-		var run_col := Color(0, 0, 0, 0)
-		for x in C.cols:
-			var k: Color = col[y][x]
-			var g: String = ch[y][x]
-			if g == "[":
-				g = "[lb]"
-			elif g == "]":
-				g = "[rb]"
-			if k != run_col:
-				s += _flush(run, run_col)
-				run = ""
-				run_col = k
-			run += g
-		s += _flush(run, run_col)
-		lines.append(s)
-	_grid.text = "\n".join(lines)
+	_canvas.render(sel_e)
 	_draw_side(sel_e)
-
-func _flush(run: String, k: Color) -> String:
-	if run == "":
-		return ""
-	if k.a <= 0.0:
-		return run
-	return "[color=#%s]%s[/color]" % [k.to_html(false), run]
 
 func _draw_side(sel_e: MapEntry) -> void:
 	var C := Cartography
 	var t := ""
 	t += "[color=#8c93a3]%s[/color]\n" % _spaced("Legenda")
-	t += "[color=#%s]= estrada  # ruína  ^ abrigo  ~ água  H ponte[/color]\n" % TEXTO.to_html(false)
-	t += "[color=#%s]t mata  , campo  + muralha  : passagem[/color]\n" % TEXTO.to_html(false)
-	t += "[color=#%s]. . .  relatado[/color]    [color=#%s]sépia: mapa antigo[/color]    [color=#ff7359]@[/color] Aren\n\n" % [Color(0.8, 0.78, 0.66).to_html(false), SEPIA.lightened(0.15).to_html(false)]
+	t += "[color=#%s]a tinta: o que Aren conhece hoje[/color]\n" % TEXTO.to_html(false)
+	t += "[color=#%s]sépia apagada: o mapa antigo, ano 2[/color]\n" % SEPIA.lightened(0.3).to_html(false)
+	t += "[color=#%s]· · ·  relatado (ainda não visto)[/color]    [color=#ff7359]X[/color] Aren\n\n" % Color(0.8, 0.78, 0.66).to_html(false)
 	t += "[color=#8c93a3]%s[/color]  [color=#%s]%s[/color]\n" % [_spaced("Diferenças"), SEPIA.lightened(0.2).to_html(false), C.antigo_titulo]
 	var diffs := C.differences()
 	if diffs.is_empty():

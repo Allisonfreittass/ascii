@@ -9,7 +9,7 @@ const PATH := "user://perfil.json"
 const FINAL_FELIZ := "IV"
 
 var finais: Array[String] = []
-var config := {"tela_cheia": false, "vsync": true, "texto": 1.0}
+var config := {"tela_cheia": false, "vsync": true, "texto": 1.0, "volume": 0.8}
 
 func _ready() -> void:
 	if FileAccess.file_exists(PATH):
@@ -38,3 +38,6 @@ func happy_ending_reached() -> bool:
 func apply_config() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if config.tela_cheia else DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if config.vsync else DisplayServer.VSYNC_DISABLED)
+	var snd := get_node_or_null("/root/Sound")
+	if snd:
+		snd.apply_volume()

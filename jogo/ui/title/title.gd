@@ -41,8 +41,11 @@ func _ready() -> void:
 	if "--titulo-final" in args:
 		happy = true
 	_rng.seed = 5
+	# o silêncio antes do título: nada soa até o nome aparecer; depois, o vento
+	Sound.silence(0.0)
 	_backdrop()
 	_menu()
+	get_tree().create_timer(2.2).timeout.connect(func(): Sound.unsilence(4.0))
 	if "--scene=titulo" in args:
 		_shot(args)
 
@@ -460,7 +463,7 @@ func _cfg_items() -> Array:
 		if is_equal_approx(float(t[0]), float(c.texto)):
 			vel = t[1]
 	return [["Tela cheia", "sim" if c.tela_cheia else "não"], ["VSync", "ligado" if c.vsync else "desligado"],
-		["Velocidade do texto", vel], ["Voltar", ""]]
+		["Velocidade do texto", vel], ["Volume", "%d%%" % roundi(float(c.get("volume", 0.8)) * 100)], ["Voltar", ""]]
 
 func _draw_config() -> void:
 	for ch in _cfg_box.get_children():
@@ -492,6 +495,8 @@ func _change_config(dir: int) -> void:
 					idx = i
 			c.texto = TEXTO_VEL[posmod(idx + dir, TEXTO_VEL.size())][0]
 		3:
+			c.volume = clampf(snappedf(float(c.get("volume", 0.8)) + 0.1 * (dir if dir != 0 else 1), 0.1), 0.0, 1.0)
+		4:
 			_cfg.visible = false
 			return
 	Profile.apply_config()
@@ -509,10 +514,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _cfg.visible:
 		match k:
 			KEY_UP, KEY_W:
-				_cfg_sel = posmod(_cfg_sel - 1, 4)
+				_cfg_sel = posmod(_cfg_sel - 1, _cfg_items().size())
 				_draw_config()
 			KEY_DOWN, KEY_S:
-				_cfg_sel = posmod(_cfg_sel + 1, 4)
+				_cfg_sel = posmod(_cfg_sel + 1, _cfg_items().size())
 				_draw_config()
 			KEY_LEFT, KEY_A:
 				_change_config(-1)

@@ -12,6 +12,7 @@ const WATER_SHADER := preload("res://world/props/water.gdshader")
 const WATERFALL_SHADER := preload("res://world/props/waterfall.gdshader")
 const FOLIAGE_SHADER := preload("res://world/props/foliage.gdshader")
 const Chest := preload("res://world/props/chest.gd")
+const LowPoly := preload("res://world/props/lowpoly.gd")
 const RegionArea := preload("res://world/props/region_area.gd")
 const Gate := preload("res://world/props/gate.gd")
 const Hud := preload("res://ui/hud/hud.gd")
@@ -21,6 +22,27 @@ const Weather := preload("res://world/ambience/weather.gd")
 
 var _env: Environment
 var _moon: DirectionalLight3D
+
+## Superfície sob um ponto, para o som dos passos (Sound.surface_at).
+func surface_at(p: Vector3) -> String:
+	var q := Vector2(p.x, p.z)
+	if absf(p.x) <= 2.4 and p.z >= -9.0 and p.z <= 10.9:
+		return "pedra"                                  # ponte e rampa
+	if ARENA.grow(0.2).has_point(q):
+		return "pedra"
+	if POND.has_point(q):
+		return "madeira" if absf(p.z - POND.get_center().y) < 0.8 and p.y > -0.3 else "agua"
+	if absf(p.z) < 7.0 or LAKE.has_point(q):
+		return "agua" if p.y < 0.5 else "pedra"         # vau e pedras do rio
+	if Rect2(CHAPEL.x - 2.5, CHAPEL.z - 2.5, 5, 5).has_point(q):
+		return "pedra"
+	if Rect2(-8, 9, 4, 3).has_point(q):
+		return "madeira"                                # abrigo
+	if absf(p.x) < 1.6 and p.z > 9.6:
+		return "terra"                                  # estrada de Veyr
+	if p.z < -7.0:
+		return "pedra" if p.z > -9.6 else "terra"       # cais da margem norte
+	return "grama"
 
 ## Lagoa na margem sul (desvio opcional com píer e baú).
 const POND := Rect2(14, 15, 10, 8)
@@ -33,6 +55,11 @@ const LAKE := Rect2(-33, -13, 10, 6)      # x, z, largura, profundidade
 const WATER_Y := -0.6
 
 var rng := RandomNumberGenerator.new()
+## Rocha natural: _box faz rochedos, não alvenaria (penhasco, ilhota).
+var _natural := false
+var _lp_seed := 0
+## --greybox: as caixas de antes (comparar com a arte do M8).
+var _greybox := "--greybox" in OS.get_cmdline_user_args()
 
 func _ready() -> void:
 	rng.seed = 7
@@ -58,6 +85,10 @@ func _ready() -> void:
 	_chapel(world)
 	_banner_variants(world)
 	_regions(world)
+	# som (M8): o rio inteiro e a queda d'água; o mundo volta do silêncio do título
+	Sound.add_area(self, "rio", Rect2(-40, -7, 80, 14))
+	Sound.add_point(self, "cachoeira", Vector3(LAKE.get_center().x, 1.0, LAKE.position.y + 1.0), 4.0)
+	Sound.unsilence(2.5)
 	var aren := _aren(world)
 	_enemies(world)
 	_soldier(world)
@@ -109,28 +140,74 @@ func _mat(c: Color, rough := 0.9, emit := 0.0) -> StandardMaterial3D:
 		m.emission_energy_multiplier = emit
 	return m
 
+## Caixa do greybox. Desde o M8, pedra vira alvenaria em fiadas (ou rochedo,
+## com _natural) e madeira fina vira tábuas (world/props/lowpoly.gd); a
+## colisão continua por _static.
 func _box(parent: Node, pos: Vector3, size: Vector3, c: Color, mid: int, rot_y := 0.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	bm.material = _mat(c)
-	mi.mesh = bm
+	mi.mesh = _lowpoly_mesh(size, c, mid)
+	if mi.mesh == null:
+		var bm := BoxMesh.new()
+		bm.size = size
+		bm.material = _mat(c)
+		mi.mesh = bm
 	mi.position = pos
 	mi.rotation.y = rot_y
 	mi.set_meta("ascii_material", mid)
 	parent.add_child(mi)
 	return mi
 
+func _lowpoly_mesh(size: Vector3, c: Color, mid: int) -> ArrayMesh:
+	_lp_seed += 1
+	if _greybox:
+		return null
+	var stone := mid == M.PEDRA or mid == M.PEDRA_MACICA
+	if stone and _natural:
+		return LowPoly.crag(size, c, _lp_seed)
+	if stone and size.y >= 0.4 and size.x * size.z <= 150.0 and maxf(size.x, size.z) >= 0.3:
+		return LowPoly.masonry(size, c, _lp_seed)
+	if mid == M.MADEIRA and size.y >= 0.05 and size.y <= 0.2 and maxf(size.x, size.z) >= 0.9 and minf(size.x, size.z) >= 0.2:
+		return LowPoly.planks(size, c, _lp_seed)
+	return null
+
+## Telhado de duas águas (cumeeira ao longo de z, como o PrismMesh de antes).
 func _prism(parent: Node, pos: Vector3, size: Vector3, c: Color, mid: int) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var pm := PrismMesh.new()
-	pm.size = size
-	pm.material = _mat(c)
-	mi.mesh = pm
+	_lp_seed += 1
+	mi.mesh = LowPoly.gable_roof(Vector3(size.z, size.y, size.x), c, _lp_seed)
+	mi.rotation.y = PI * 0.5
 	mi.position = pos
 	mi.set_meta("ascii_material", mid)
 	parent.add_child(mi)
 	return mi
+
+## Telhado em pirâmide (torres e flecha da catedral).
+func _pyramid(parent: Node, pos: Vector3, size: Vector3, c: Color, mid: int) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	_lp_seed += 1
+	mi.mesh = LowPoly.pyramid_roof(size, c, _lp_seed)
+	mi.position = pos
+	mi.set_meta("ascii_material", mid)
+	parent.add_child(mi)
+	return mi
+
+## Ameias sobre um muro: `top` é o centro do topo; along_x diz a direção.
+func _merlons(parent: Node, top: Vector3, length: float, thick: float, c: Color, along_x := true) -> void:
+	var mi := MeshInstance3D.new()
+	_lp_seed += 1
+	mi.mesh = LowPoly.merlons(length, thick, c, _lp_seed)
+	mi.position = top
+	mi.rotation.y = 0.0 if along_x else PI * 0.5
+	mi.set_meta("ascii_material", M.PEDRA_MACICA)
+	parent.add_child(mi)
+
+## Ameias nas quatro bordas de uma torre quadrada.
+func _tower_merlons(parent: Node, top: Vector3, side: float, c: Color) -> void:
+	var t := 0.4
+	_merlons(parent, top + Vector3(0, 0, side * 0.5 - t * 0.5), side, t, c)
+	_merlons(parent, top + Vector3(0, 0, -side * 0.5 + t * 0.5), side, t, c)
+	_merlons(parent, top + Vector3(side * 0.5 - t * 0.5, 0, 0), side - t * 2.0, t, c, false)
+	_merlons(parent, top + Vector3(-side * 0.5 + t * 0.5, 0, 0), side - t * 2.0, t, c, false)
 
 func _static(parent: Node, pos: Vector3, size: Vector3) -> void:
 	var body := StaticBody3D.new()
@@ -233,11 +310,13 @@ func _waterfall(w: Node3D) -> void:
 	var face_z := LAKE.position.y         # a face do penhasco fica na borda norte do lago
 	var top := 6.5
 	var rock := Color(0.24, 0.25, 0.28)
+	_natural = true
 	_box(w, Vector3(cx, top * 0.5, face_z - 2.5), Vector3(LAKE.size.x, top, 5), rock, M.PEDRA_MACICA)
 	_static(w, Vector3(cx, top * 0.5, face_z - 2.5), Vector3(LAKE.size.x, top, 5))
 	# saliências na face, para a queda não ser um retângulo liso
 	for sx in [-3.6, -2.4, 2.5, 3.7]:
 		_box(w, Vector3(cx + sx, rng.randf_range(1.5, 4.5), face_z + 0.35), Vector3(1.4, rng.randf_range(2.0, 4.0), 0.9), rock.darkened(0.1), M.PEDRA_MACICA)
+	_natural = false
 	# córrego no alto do penhasco
 	var stream := _water(w, Rect2(cx - 2.2, face_z - 5, 4.4, 5), Vector2(0.0, 1.4))
 	stream.position.y = top + 0.02
@@ -336,13 +415,8 @@ func _bridge(w: Node3D) -> void:
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var pil := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.38
-			cm.bottom_radius = 0.45
-			cm.height = hs[k]
-			cm.radial_segments = 10
-			cm.material = _mat(stone.darkened(0.05))
-			pil.mesh = cm
+			_lp_seed += 1
+			pil.mesh = LowPoly.drums(0.44, hs[k], stone.darkened(0.05), _lp_seed)
 			pil.position = Vector3(sx * 4.3, DECK_Y + hs[k] * 0.5, sz * 2.9)
 			pil.rotation.z = (k - 1.5) * 0.04
 			pil.set_meta("ascii_material", M.PEDRA)
@@ -386,6 +460,12 @@ func _city(w: Node3D) -> void:
 	_box(w, Vector3(-11, 2.5, -10), Vector3(18, 5, 1.5), wall, M.PEDRA_MACICA)
 	_box(w, Vector3(11, 2.5, -10), Vector3(18, 5, 1.5), wall, M.PEDRA_MACICA)
 	_box(w, Vector3(0, 4.5, -10), Vector3(4, 1, 1.5), wall, M.PEDRA_MACICA)
+	_merlons(w, Vector3(-11, 5.1, -10.45), 18, 0.5, wall)
+	_merlons(w, Vector3(11, 5.1, -10.45), 18, 0.5, wall)
+	# torreões dos dois lados do portão
+	for sx in [-2.9, 2.9]:
+		_box(w, Vector3(sx, 3.2, -10), Vector3(2.0, 6.4, 2.2), wall.darkened(0.05), M.PEDRA_MACICA)
+		_tower_merlons(w, Vector3(sx, 6.45, -10), 2.0, wall.darkened(0.05))
 	_box(w, Vector3(0, 2.0, -10.6), Vector3(4, 4, 0.2), Color(0.01, 0.01, 0.02), M.CEU)
 	# a cidade está fechada neste capítulo: muralha e portão têm colisão
 	_static(w, Vector3(0, 2.5, -10), Vector3(40, 5, 1.5))
@@ -397,15 +477,23 @@ func _city(w: Node3D) -> void:
 		var h := rng.randf_range(3.5, 7.0)
 		var z := -14.0 - rng.randf_range(0, 6)
 		_box(w, Vector3(x, h * 0.5, z), Vector3(3.2, h, 3.2), Color(0.24, 0.25, 0.28), M.PEDRA_MACICA)
-		_prism(w, Vector3(x, h + 0.9, z), Vector3(3.6, 1.8, 3.4), Color(0.2, 0.2, 0.23), M.PEDRA_MACICA)
+		_prism(w, Vector3(x, h + 0.9, z), Vector3(3.2, 1.8, 3.2), Color(0.2, 0.2, 0.23), M.PEDRA_MACICA)
+		# janelas escuras (sem luz: a regra da luz guarda o âmbar para as habitadas)
+		for wy in range(int(h / 2.2)):
+			_box(w, Vector3(x + rng.randf_range(-0.7, 0.7), 1.6 + wy * 2.0, z + 1.62), Vector3(0.45, 0.7, 0.08), Color(0.02, 0.02, 0.03), M.SOMBRA)
+		if rng.randf() < 0.5:
+			_box(w, Vector3(x + 0.9, h + 1.5, z - 0.4), Vector3(0.5, 1.4, 0.5), Color(0.22, 0.22, 0.25), M.PEDRA_MACICA)
 	# catedral partida
 	_box(w, Vector3(-3, 7, -26), Vector3(9, 14, 8), Color(0.36, 0.38, 0.43), M.PEDRA_MACICA)
 	_box(w, Vector3(-8.5, 10, -26), Vector3(3, 20, 3), Color(0.36, 0.38, 0.43), M.PEDRA_MACICA)
 	_box(w, Vector3(2.5, 12, -26), Vector3(3, 24, 3), Color(0.36, 0.38, 0.43), M.PEDRA_MACICA)
-	_prism(w, Vector3(2.5, 27, -26), Vector3(3.2, 6, 3.2), Color(0.33, 0.35, 0.4), M.PEDRA_MACICA)
+	_pyramid(w, Vector3(2.5, 27, -26), Vector3(3.2, 6, 3.2), Color(0.33, 0.35, 0.4), M.PEDRA_MACICA)
+	_tower_merlons(w, Vector3(-8.5, 20.05, -26), 3.0, Color(0.36, 0.38, 0.43))
+	# rosácea apagada na fachada
+	_box(w, Vector3(-3, 9.5, -21.9), Vector3(2.2, 2.2, 0.1), Color(0.03, 0.03, 0.04), M.SOMBRA)
 	# torre com a luz habitada
 	_box(w, Vector3(14, 6, -18), Vector3(2.6, 12, 2.6), Color(0.26, 0.27, 0.3), M.PEDRA_MACICA)
-	_prism(w, Vector3(14, 13.2, -18), Vector3(3, 2.4, 3), Color(0.22, 0.22, 0.25), M.PEDRA_MACICA)
+	_pyramid(w, Vector3(14, 13.2, -18), Vector3(3, 2.4, 3), Color(0.22, 0.22, 0.25), M.PEDRA_MACICA)
 	# luz habitada de dono desconhecido: não aparece no reflexo
 	var beacon := Node3D.new()
 	beacon.set_script(LightBeacon)
@@ -414,7 +502,7 @@ func _city(w: Node3D) -> void:
 	# torre de vigia baixa na margem: a luz fica a ~3,6 m da água, então ela e o
 	# lugar onde estaria o reflexo cabem na mesma tela (a ausência é visível)
 	_box(w, Vector3(5.5, 3.0, -8.4), Vector3(1.8, 6.0, 1.8), Color(0.28, 0.29, 0.32), M.PEDRA_MACICA)
-	_prism(w, Vector3(5.5, 6.8, -8.4), Vector3(2.2, 1.6, 2.2), Color(0.22, 0.22, 0.25), M.PEDRA_MACICA)
+	_pyramid(w, Vector3(5.5, 6.8, -8.4), Vector3(2.2, 1.6, 2.2), Color(0.22, 0.22, 0.25), M.PEDRA_MACICA)
 	beacon.position = Vector3(5.5, 3.0, -7.35)
 	w.add_child(beacon)
 	# luz conhecida (lanterna na ponte): aparece no reflexo
@@ -600,6 +688,7 @@ func _puddles(w: Node3D) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.set_meta("ascii_material", 22)
 		mi.add_to_group("poca")
+		mi.set_meta("raio", cm.top_radius)
 		mi.visible = false
 		w.add_child(mi)
 
@@ -611,13 +700,8 @@ func _rocks(w: Node3D) -> void:
 	]
 	for p in spots:
 		var mi := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = rng.randf_range(0.5, 0.9)
-		sm.height = sm.radius * 1.2
-		sm.radial_segments = 8
-		sm.rings = 4
-		sm.material = _mat(Color(0.3, 0.31, 0.34))
-		mi.mesh = sm
+		_lp_seed += 1
+		mi.mesh = LowPoly.rock(rng.randf_range(0.55, 0.95), Color(0.3, 0.31, 0.34), _lp_seed)
 		mi.position = p
 		mi.rotation.y = rng.randf() * TAU
 		mi.scale = Vector3(1.0, 0.8, rng.randf_range(0.7, 1.2))
@@ -994,7 +1078,9 @@ const MILL_X := 21.0
 func _mill_ruins(w: Node3D) -> void:
 	var stone := Color(0.4, 0.41, 0.44)
 	var isle := Vector3(MILL_X, -0.3, 0.6)
+	_natural = true
 	_box(w, isle, Vector3(4.6, 0.6, 4.2), Color(0.22, 0.22, 0.2), M.PEDRA)
+	_natural = false
 	_static(w, isle + Vector3(0, -0.2, 0), Vector3(4.6, 1.0, 4.2))
 	# muretas invisíveis em volta da ilhota (não cair no rio)
 	for r in [Rect2(MILL_X - 2.45, -1.6, 0.2, 4.4), Rect2(MILL_X + 2.25, -1.6, 0.2, 4.4), Rect2(MILL_X - 2.3, -1.6, 4.6, 0.2), Rect2(MILL_X - 2.3, 2.65, 4.6, 0.2)]:
@@ -1506,8 +1592,48 @@ func _shot_harness() -> void:
 			await _world_test(aren, path, a2.substr(13))
 	if "--carto-test" in args:
 		await _carto_test(aren, path)
+	if "--map" in args:
+		# mapa ilustrado aberto, com tudo do Cap. 1 conhecido e o vau relatado
+		Cartography.aberto_uma_vez = true
+		for id in Cartography.entries:
+			if id != &"vau_moinho" and id != &"pier":
+				Cartography.map_add(id, 2)
+		Cartography.map_add(&"vau_moinho", 1)
+		get_tree().get_first_node_in_group("mapa_view").open()
+		for i in 12:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_mapa.png"))
 	if "--swing-test" in args:
 		await _swing_test(aren)
+	if "--audio-test" in args:
+		await _audio_test(aren)
+	if "--playtest-test" in args:
+		await _playtest_test(aren)
+	if "--hud-test" in args:
+		var hud := find_child("HUD", true, false)
+		aren.revive(Vector3(0, 1.2, 30.0))
+		aren.scripted = true
+		aren.scripted_dir = Vector2(0, -1)
+		await get_tree().create_timer(6.5).timeout
+		var hid: bool = hud.cinematic_hidden()
+		aren.scripted_dir = Vector2.ZERO
+		await get_tree().create_timer(2.6).timeout
+		var back: bool = not hud.cinematic_hidden()
+		aren.scripted_dir = Vector2(0, 1)
+		await get_tree().create_timer(6.0).timeout
+		var hid2: bool = hud.cinematic_hidden()
+		Events.player_damaged.emit(5.0)
+		await get_tree().create_timer(0.6).timeout
+		var dmg: bool = not hud.cinematic_hidden()
+		aren.scripted_dir = Vector2.ZERO
+		aren.scripted = false
+		print("HUD %s  some andando à toa (%s), volta ao parar (%s), volta com dano (%s)" % ["OK    " if hid and back and hid2 and dmg else "FALHA ", hid and hid2, back, dmg])
+	for a3 in args:
+		if a3.begins_with("--audio-dump="):
+			if not Sound.ready_ok:
+				await Sound.baked
+			Sound.dump(a3.substr(13))
+			print("SOM gravado em ", a3.substr(13))
 	if "--combat-test" in args:
 		await _combat_test()
 	if "--flicker" in args:
@@ -1766,6 +1892,154 @@ func _swing_test(aren: Node3D) -> void:
 	t2 = b2 * Vector3(0, -1, 0)
 	print("DEFESA  frente %+.2f lado %+.2f cima %+.2f" % [-t2.z, t2.x, t2.y])
 	aren.scripted_block = false
+
+## Som (M8, --audio-test): síntese, laços sem emenda, mistura pelo lugar,
+## passos por superfície, aço, trovão e o silêncio antes do título.
+func _audio_test(aren: Node3D) -> void:
+	var ok := 0
+	var bad := 0
+	var check := func(name: String, cond: bool, info := "") -> void:
+		print("SOM %s  %s  %s" % ["OK    " if cond else "FALHA ", name, info])
+	var res := []
+	if not Sound.ready_ok:
+		await Sound.baked
+	res.append(["síntese em segundo plano", Sound.bake_ms < 8000, "%d ms, %d sons" % [Sound.bake_ms, Sound.bank.size()]])
+	var st := Sound.stats()
+	var jumps := []
+	for nm in Sound.LOOPS:
+		jumps.append("%s %.1f×" % [nm, st[nm].laco])
+	var seamless := true
+	for nm in Sound.LOOPS:
+		seamless = seamless and st[nm].laco < 4.0
+	res.append(["laços sem emenda", seamless, ", ".join(jumps)])
+	res.append(["chuva mais aguda que o vento", st["chuva"].zc > st["vento"].zc * 3.0, "%d × %d cruzamentos/s" % [st["chuva"].zc, st["vento"].zc]])
+	res.append(["pedra mais seca que grama", st["passo_pedra"].seg <= st["passo_grama"].seg and st["aco_perfeito"].seg > st["aco"].seg, ""])
+	# superfícies
+	var surf := {Vector3(0, 0.3, 4): "pedra", Vector3(0, 0, 20): "terra", Vector3(-10, 0, 22): "grama",
+		Vector3(16, 0, POND.get_center().y): "madeira", Vector3(21, -0.3, 4): "agua", CHAPEL + Vector3(0, 0, 1): "pedra"}
+	var wrong := []
+	for p in surf:
+		if Sound.surface_at(p) != surf[p]:
+			wrong.append("%s → %s (esperado %s)" % [p, Sound.surface_at(p), surf[p]])
+	res.append(["superfície dos passos", wrong.is_empty(), ", ".join(wrong)])
+	# mistura pelo lugar: rio perto × longe, cachoeira
+	aren.revive(Vector3(-10, 1.2, 8.0))
+	await get_tree().create_timer(2.5).timeout
+	var near_rio := Sound.loop_db("rio")
+	aren.revive(Vector3(-10, 1.2, 32.0))
+	await get_tree().create_timer(2.5).timeout
+	var far_rio := Sound.loop_db("rio")
+	res.append(["o rio some longe da margem", near_rio - far_rio > 12.0, "%.1f dB na margem, %.1f dB a 25 m" % [near_rio, far_rio]])
+	aren.revive(Vector3(LAKE.end.x + 2.0, 1.2, LAKE.get_center().y))
+	await get_tree().create_timer(2.5).timeout
+	res.append(["cachoeira alta perto dela", Sound.loop_db("cachoeira") > -12.0, "%.1f dB em %s" % [Sound.loop_db("cachoeira"), aren.global_position.snapped(Vector3.ONE * 0.1)]])
+	# passos: andar e correr pela estrada (terra) e pela ponte (pedra)
+	Sound.counts.clear()
+	aren.revive(Vector3(0, 1.2, 24.0))
+	aren.scripted = true
+	aren.scripted_dir = Vector2(0, -1)
+	await get_tree().create_timer(3.0).timeout
+	var walk_terra: int = Sound.counts.get("passo_terra", 0)
+	aren.scripted_run = true
+	await get_tree().create_timer(3.4).timeout
+	aren.scripted_dir = Vector2.ZERO
+	aren.scripted_run = false
+	aren.scripted = false
+	var pedra: int = Sound.counts.get("passo_pedra", 0)
+	res.append(["passos na terra e na pedra", walk_terra >= 4 and pedra >= 2, "terra %d, pedra %d, armadura %d" % [Sound.counts.get("passo_terra", 0), pedra, Sound.counts.get("armadura", 0)]])
+	res.append(["armadura de Aren soa a cada passo", Sound.counts.get("armadura", 0) >= walk_terra, ""])
+	# chuva: poças aparecem; pisar numa é "plash", a terra vira lama
+	var wx0 := get_tree().get_first_node_in_group("clima")
+	wx0.wetness = 1.0
+	await get_tree().process_frame
+	var poca: Node3D = get_tree().get_nodes_in_group("poca")[0]
+	Sound.counts.clear()
+	aren.revive(poca.global_position + Vector3(0, 0.88 + 0.3, 2.5))
+	aren.scripted = true
+	aren.scripted_dir = Vector2(0, -1)
+	await get_tree().create_timer(2.2).timeout
+	aren.scripted_dir = Vector2.ZERO
+	aren.scripted = false
+	res.append(["poça faz plash, terra molhada vira lama", Sound.counts.get("poca", 0) >= 1 and Sound.counts.get("passo_lama", 0) >= 1, str(Sound.counts)])
+	wx0.wetness = 0.0
+	# aço: golpe e defesa
+	Sound.counts.clear()
+	aren.revive(Vector3(0, 1.2, 12.0))
+	aren.model.put_sword(true)
+	aren._drawn = true
+	await get_tree().create_timer(0.3).timeout
+	aren.attack(&"aren_pesado")
+	await get_tree().create_timer(1.2).timeout
+	res.append(["golpe corta o ar", Sound.counts.get("corte_pesado", 0) == 1, str(Sound.counts)])
+	# trovão depois do clarão
+	var wx := get_tree().get_first_node_in_group("clima")
+	Sound.counts.clear()
+	wx.strike(aren.global_position + Vector3(6, 0, 0))
+	await get_tree().create_timer(0.8).timeout
+	res.append(["trovão chega depois do raio", Sound.counts.get("trovao", 0) == 1, ""])
+	wx.set_estado(3)
+	await get_tree().create_timer(4.0).timeout
+	res.append(["chuva sobe com a tempestade", Sound.target_db("chuva") > -20.0, "%.1f dB (rain %.2f)" % [Sound.target_db("chuva"), wx.rain]])
+	wx.set_estado(0)
+	# silêncio
+	Sound.silence(0.5)
+	await get_tree().create_timer(0.8).timeout
+	var quiet := Sound.world_db()
+	Sound.unsilence(0.5)
+	await get_tree().create_timer(0.8).timeout
+	res.append(["silêncio cala o mundo e volta", quiet <= -70.0 and Sound.world_db() > -1.0, "%.0f dB → %.0f dB" % [quiet, Sound.world_db()]])
+	for r in res:
+		check.call(r[0], r[1], r[2])
+		if r[1]:
+			ok += 1
+		else:
+			bad += 1
+	print("SOM resultado: %d ok, %d falhas" % [ok, bad])
+
+## Registro do teste da fatia (--playtest-test): mapa, janela de Garran, luz
+## na tela, registro da capela e o arquivo gravado.
+func _playtest_test(aren: Node3D) -> void:
+	var res := []
+	Playtest.path = "user://teste/sessao_teste_automatico.json"
+	# mapa: abrir e fechar
+	var mv := get_tree().get_first_node_in_group("mapa_view")
+	Cartography.aberto_uma_vez = true
+	mv.open()
+	await get_tree().create_timer(1.0, true).timeout
+	mv.close()
+	await get_tree().process_frame
+	res.append(["mapa aberto e cronometrado", Playtest.data.mapa.aberturas == 1 and Playtest.data.mapa.segundos > 0.8, "%d, %.1f s" % [Playtest.data.mapa.aberturas, Playtest.data.mapa.segundos]])
+	# luz da torre na tela, perto da margem norte
+	aren.revive(Vector3(0.0, DECK_Y + 1.2, -6.0))
+	await get_tree().create_timer(1.0).timeout
+	var lit0: float = Playtest.data.luz.segundos_na_tela
+	await get_tree().create_timer(2.0).timeout
+	res.append(["luz da torre contada na tela", Playtest.data.luz.segundos_na_tela - lit0 > 1.8, "%.1f s na tela, %.1f s perto" % [Playtest.data.luz.segundos_na_tela, Playtest.data.luz.segundos_perto]])
+	# janela de Garran: abaixado e um golpe dentro dela
+	var g := find_child("Garran", true, false)
+	var brain := g.get_node("Cerebro")
+	brain.set_process(false)
+	brain.set_physics_process(false)
+	g.vulnerable_crouch(2.5)
+	brain.state = "abaixado"
+	await get_tree().create_timer(0.3).timeout
+	g.hit_received.emit("acertou", null)
+	brain.state = "espera"
+	await get_tree().create_timer(0.3).timeout
+	res.append(["janela de Garran punida", Playtest.data.garran.janelas == 1 and Playtest.data.garran.janelas_punidas == 1, str(Playtest.data.garran)])
+	# capela
+	NarrativeState.set_flag("cap1.oren_registro", "nome")
+	res.append(["registro da capela", Playtest.data.capela.registro == "nome", ""])
+	Playtest.save()
+	var d = JSON.parse_string(FileAccess.get_file_as_string(Playtest.path))
+	res.append(["sessão gravada em arquivo", d is Dictionary and d.capela.registro == "nome" and d.linha_do_tempo.size() >= 4, ProjectSettings.globalize_path(Playtest.path)])
+	var ok := 0
+	for r in res:
+		print("TESTE %s  %s  %s" % ["OK    " if r[1] else "FALHA ", r[0], r[2]])
+		ok += 1 if r[1] else 0
+	print("TESTE resultado: %d ok, %d falhas" % [ok, res.size() - ok])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Playtest.path))
+	Playtest.enabled = false
 
 ## Teste de combate na cena real (--combat-test). Imprime OK/FALHA por regra
 ## de tecnico/combate.md.
