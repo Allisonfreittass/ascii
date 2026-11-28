@@ -156,6 +156,9 @@ func _on_died(_atk: AttackData) -> void:
 	focus.queue_free()
 	if player:
 		player.set_cutscene(false)
+	# escolha posterior (roteiro §13): o destino do estandarte muda a ponte
+	if InkBridge.run("cap1_estandarte"):
+		await Events.dialogue_ended
 	Events.boss_resolved.emit("garran", outcome)
 
 ## Execução (último golpe foi pesado: "morreu"): Aren se aproxima, ergue a

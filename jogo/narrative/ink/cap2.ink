@@ -3,7 +3,6 @@
 // da noite em que Oren ficou para trás. Técnicas: .claude/skills/roteiro-escolhas.
 // Ecos: cap2_elian volta no Cap. 6, Cena 4 (a confissão a Mara).
 
-VAR cap1_oren_registro = ""
 VAR cap2_elian = ""
 VAR cap2_elian_gesto = ""
 

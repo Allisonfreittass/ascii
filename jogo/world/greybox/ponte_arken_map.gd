@@ -85,6 +85,12 @@ func entries() -> Array[MapEntry]:
 	velha.tom = &"mara"
 	ruinas.anotacoes.append(velha)
 	L.append(ruinas)
+	var capela := _e(&"capela", "Capela de Veyr", &"ponto", rect(Rect2(7.5, 26.5, 5, 5)), cell(13, 27), true)
+	var mara := MapNote.new()
+	mara.texto = "Capela. Sino bonito."
+	mara.tom = &"mara"
+	capela.anotacoes.append(mara)
+	L.append(capela)
 	# passagem só relatada (o soldado ferido conta)
 	L.append(_e(&"vau_moinho", "Vau do Moinho", &"passagem", line(Vector2(21, 7.4), Vector2(21, 1.5)), cell(22.5, 5), false))
 	return L

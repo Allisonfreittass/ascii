@@ -114,6 +114,15 @@ Exemplo da Ponte de Arken:
 | `enterrado` | Túmulo de pedra ao pé do mastro |
 | `nomes_guardados` | Estandarte sem as tiras de nomes |
 
+### Implementação (M7)
+
+- `jogo/world/props/world_variant.gd` (`WorldVariant`): `condition` é uma expressão sobre flags (`cap1.estandarte` vira `cap1_estandarte`; flag ausente vale `null`). Reavalia ao entrar e a cada `Events.flag_changed`; escondido também desliga as colisões.
+- Ponte de Arken: depois de Garran, o mastro original sai e fica uma das quatro versões (`levado`: mastro vazio, corda solta; `deixado`: estandarte rasgado no mastro; `enterrado`: túmulo de pedras com cruz de madeira; `nomes_guardados`: estandarte sem as tiras). A escolha é feita no Ink (`cap1_estandarte`), logo depois da cena final de Garran.
+- Capela de Veyr: nomes nas paredes, o flashback de Oren (cor de sépia na tela, sem controle) e o livro de registros. O que Aren escreve aparece no livro sempre que ele se aproxima (texto no mundo, `world_label.gd`), é lido por Elian no Cap. 2 e volta no epílogo.
+- O soldado ferido ignorado aparece caído na volta pela estrada (depois de Garran).
+- Luz habitada: na capela, um bilhete diz que Tomas, da torre, ainda acende a luz; ler o bilhete torna o dono conhecido e a luz passa a aparecer no reflexo do rio.
+- Teste: `--world-test=A` e `--world-test=B` jogam as duas partidas opostas e salvam capturas da ponte, da capela e da estrada.
+
 ## 6. Save
 
 - Um arquivo JSON por slot, com versão de esquema.
@@ -125,3 +134,7 @@ Exemplo da Ponte de Arken:
 - 3/4 de cima, ortográfica ou com perspectiva estreita (FOV ≤ 30°). A perspectiva estreita dá profundidade sem distorcer a grade de caracteres.
 - A posição da câmera se move em passos do tamanho de uma célula (ver `render-ascii.md` §6).
 - Enquadramentos de cena (prólogo, farol) usam câmeras fixas com transição de corte, não de movimento, para não fazer a grade "nadar".
+
+## 8. Mundo contínuo (decisão de 2026-11-28)
+
+O jogo acontece num mundo só, sem bordas e sem telas de load, carregado em chunks em segundo plano. Detalhes e consequências em `producao/backlog.md`. A fatia vertical ainda usa uma cena por região; a migração é da produção.

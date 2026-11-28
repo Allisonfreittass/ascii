@@ -72,6 +72,8 @@ func next() -> Dictionary:
 				Inventory.add(t.substr(5))
 			elif t.begins_with("cena:"):
 				Events.story_event.emit("cena", t.substr(5))
+			elif t.begins_with("efeito:"):
+				Events.story_event.emit("efeito", t.substr(7))
 		if r.text == "" and r.speaker == "":
 			return next()  # linha só de efeito
 	elif r.type == "end":
@@ -111,6 +113,9 @@ func map_note(id: String, texto: String, tom: String) -> void:
 
 func tom_atual() -> String:
 	return String(Cartography.tom_atual())
+
+func luz_conhecida(id: String) -> void:
+	Events.light_owner_known.emit(id)
 
 func tem_item(id: String) -> bool:
 	return Inventory.has(id)

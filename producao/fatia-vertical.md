@@ -78,6 +78,8 @@ Em ordem. Cada marco só começa quando o anterior cumpre o critério de pronto.
 
 ### M7 — Mundo que muda
 
+> **Feito (2026-11-28):** ver `tecnico/arquitetura.md` §5 (Implementação). Duas partidas opostas (`--world-test=A|B`) deixam a ponte, a capela e a estrada diferentes.
+
 - `WorldVariant` na Ponte de Arken com os 4 destinos do estandarte.
 - Registro da capela persistindo (visível ao voltar).
 - O corpo do soldado aparecendo se ele foi ignorado.

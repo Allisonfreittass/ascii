@@ -93,6 +93,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--interact`, `--inventory`, `--resolve`: abre o baú ao alcance, abre o inventário, resolve Garran.
 - `--hour=13`, `--weather=tempestade`, `--strike`: hora, clima e um raio perto de Aren. Nas capturas o relógio fica parado e o clima não troca sozinho; `--timelapse` deixa correr.
 - `--scene=prologo` / `--scene=titulo`: abre o prólogo ou o título; `--story=N` joga o prólogo inteiro escolhendo a opção N; `--save-test` + `--continue-test` testam o save em dois processos; `--narrative-test` roda as garantias dos finais.
+- `--world-test=A` / `--world-test=B`: duas partidas com escolhas opostas (capela, soldado, estandarte) e capturas da ponte, da capela e da estrada.
 - `--carto-test`: cartografia na cena real (12 regras), com capturas `_mapa1.png` e `_mapa2.png`.
 - `--climb`: testa subir na ponte pela lateral e pela rampa.
 - `--combat-test`: 11 regras de combate na cena real (`tecnico/combate.md` §7).

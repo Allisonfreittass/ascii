@@ -30,6 +30,20 @@ const ITEMS := {
 		"descricao": "Ela deu para ele não errar o caminho de volta. A agulha ainda treme antes de achar o norte.",
 		"icone": ["  ___  ", " / N \\ ", "|  *  |", " \\___/ "],
 	},
+	"estandarte_garran": {
+		"nome": "Estandarte de Garran",
+		"glifo": "F",
+		"tipo": Tipo.HISTORIA,
+		"descricao": "Rasgado, com os nomes ainda costurados. Ninguém mais vai defender a ponte.",
+		"icone": [" |~~~~ ", " |~~~~ ", " |~    ", " |     "],
+	},
+	"nomes_costurados": {
+		"nome": "Nomes costurados",
+		"glifo": "%",
+		"tipo": Tipo.HISTORIA,
+		"descricao": "Tiras de pano do estandarte de Garran. Mais nomes do que pareciam.",
+		"icone": [" ===== ", " ===== ", " ===== "],
+	},
 	"carta_sem_destinatario": {
 		"glifo": "?",
 		"nome": "Carta sem destinatário",

@@ -55,6 +55,8 @@ func _ready() -> void:
 	_rest_area(world)
 	_chests(world)
 	_mill_ruins(world)
+	_chapel(world)
+	_banner_variants(world)
 	_regions(world)
 	var aren := _aren(world)
 	_enemies(world)
@@ -1073,6 +1075,157 @@ func _soldier(w: Node3D) -> void:
 	talk.reach = 1.6
 	s.add_child(talk)
 
+# ---------- M7: mundo que muda (arquitetura.md §5)
+const WorldLabel := preload("res://world/props/world_label.gd")
+const CHAPEL := Vector3(10.0, 0, 29.0)
+
+func _variant(w: Node3D, nm: String, cond: String, at := Vector3.ZERO) -> Node3D:
+	var v := Node3D.new()
+	v.set_script(WorldVariant)
+	v.name = nm
+	v.condition = cond
+	v.position = at
+	w.add_child(v)
+	return v
+
+## Os quatro destinos do estandarte (arquitetura.md §5; roteiro §13). Depois de
+## Garran, o mastro original some (ele pode ter sido arrancado na fase 2) e fica
+## uma destas versões no centro da arena.
+func _banner_variants(w: Node3D) -> void:
+	var wood := Color(0.35, 0.27, 0.2)
+	var cloth := Color(0.45, 0.16, 0.14)
+	var at := Vector3(0, DECK_Y, 0)
+	var mast := func(v: Node3D) -> void:
+		_box(v, Vector3(0, 2.1, 0), Vector3(0.2, 4.2, 0.2), wood, M.MADEIRA)
+		_box(v, Vector3(0, 4.0, 0), Vector3(1.3, 0.1, 0.1), wood, M.MADEIRA)
+		_static(v, Vector3(0, 1.0, 0), Vector3(0.3, 2.0, 0.3))
+	# levado: mastro vazio, corda solta
+	var a := _variant(w, "Estandarte_levado", 'cap1_estandarte == "levado"', at)
+	mast.call(a)
+	var rope := _box(a, Vector3(0.45, 3.3, 0.0), Vector3(0.03, 1.4, 0.03), Color(0.6, 0.55, 0.4), M.MADEIRA)
+	rope.rotation.z = 0.25
+	# deixado: estandarte no mastro, rasgado
+	var b := _variant(w, "Estandarte_deixado", 'cap1_estandarte == "deixado"', at)
+	mast.call(b)
+	for k in 3:
+		var strip := _box(b, Vector3(-0.38 + k * 0.38, 3.15 - k * 0.12, 0.02), Vector3(0.32, 1.5 - k * 0.35, 0.05), cloth, M.ESTANDARTE)
+		strip.rotation.z = (k - 1) * 0.08
+	# enterrado: túmulo de pedra ao pé do mastro, sem estandarte
+	var c := _variant(w, "Estandarte_enterrado", 'cap1_estandarte == "enterrado"', at)
+	mast.call(c)
+	for k in 9:
+		var st := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.32
+		sm.height = 0.36
+		sm.material = _mat(Color(0.42, 0.43, 0.46))
+		st.mesh = sm
+		st.position = Vector3(1.0 + (k % 3) * 0.5, 0.15 + (0.2 if k % 3 == 1 else 0.0), 0.8 - (k / 3) * 0.7)
+		st.set_meta("ascii_material", M.PEDRA)
+		c.add_child(st)
+	_static(c, Vector3(1.5, 0.3, 0.1), Vector3(1.8, 0.6, 2.2))
+	# cruz de madeira na cabeceira do túmulo
+	_box(c, Vector3(1.5, 0.9, -0.75), Vector3(0.1, 1.2, 0.1), wood, M.MADEIRA)
+	_box(c, Vector3(1.5, 1.2, -0.75), Vector3(0.6, 0.1, 0.1), wood, M.MADEIRA)
+	# nomes guardados: estandarte de volta no mastro, sem as tiras
+	var d := _variant(w, "Estandarte_nomes", 'cap1_estandarte == "nomes_guardados"', at)
+	mast.call(d)
+	_box(d, Vector3(0, 3.55, 0.02), Vector3(1.15, 0.8, 0.05), cloth, M.ESTANDARTE)
+	# qualquer destino: o mastro original sai de cena
+	Events.flag_changed.connect(func(k, _v):
+		if k == "cap1.estandarte":
+			_hide_original_banner())
+
+func _hide_original_banner() -> void:
+	if NarrativeState.get_flag("cap1.estandarte", "") == "":
+		return
+	var m := find_child("Mastro", true, false)
+	if m:
+		m.visible = false
+		var col := m.get_node_or_null("Colisao")
+		if col:
+			(col.get_child(0) as CollisionShape3D).disabled = true
+	for n in get_tree().current_scene.find_children("Estandarte", "", true, false):
+		if n.get_parent() != m:
+			n.visible = false
+
+## A capela (roteiro, Cap. 1, Cena 3): nomes nas paredes, o flashback de Oren e
+## o livro de registros. O que Aren escreve fica no livro (texto no mundo) e é
+## lido por Elian no Cap. 2 e no epílogo.
+func _chapel(w: Node3D) -> void:
+	var wall := Color(0.36, 0.34, 0.33)
+	var c := CHAPEL
+	_box(w, c + Vector3(0, 1.6, -2.4), Vector3(5.0, 3.2, 0.35), wall, M.PEDRA)
+	_box(w, c + Vector3(-2.4, 1.3, 0), Vector3(0.35, 2.6, 4.8), wall, M.PEDRA)
+	_box(w, c + Vector3(2.4, 0.9, -0.8), Vector3(0.35, 1.8, 3.2), wall.darkened(0.1), M.PEDRA)
+	_box(w, c + Vector3(-1.5, 0.6, 2.4), Vector3(2.0, 1.2, 0.35), wall.darkened(0.1), M.PEDRA)
+	for sp in [[Vector3(0, 1.6, -2.4), Vector3(5.0, 3.2, 0.35)], [Vector3(-2.4, 1.3, 0), Vector3(0.35, 2.6, 4.8)],
+			[Vector3(2.4, 0.9, -0.8), Vector3(0.35, 1.8, 3.2)], [Vector3(-1.5, 0.6, 2.4), Vector3(2.0, 1.2, 0.35)]]:
+		_static(w, c + sp[0], sp[1])
+	# o sino caído e um banco
+	var bell := MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.top_radius = 0.25
+	bm.bottom_radius = 0.45
+	bm.height = 0.6
+	bm.material = _mat(Color(0.5, 0.42, 0.28), 0.5)
+	bell.mesh = bm
+	bell.position = c + Vector3(1.4, 0.25, 1.4)
+	bell.rotation.z = 1.4
+	bell.set_meta("ascii_material", M.METAL)
+	w.add_child(bell)
+	_box(w, c + Vector3(-0.8, 0.25, 0.6), Vector3(1.6, 0.12, 0.4), Color(0.3, 0.22, 0.14), M.MADEIRA)
+	# o púlpito com o livro
+	_box(w, c + Vector3(0, 0.55, -1.7), Vector3(0.6, 1.1, 0.4), Color(0.28, 0.2, 0.13), M.MADEIRA)
+	var book := _box(w, c + Vector3(0, 1.14, -1.7), Vector3(0.5, 0.06, 0.36), Color(0.75, 0.7, 0.58), M.INTERATIVO)
+	book.rotation.x = -0.25
+	book.name = "LivroDeRegistros"
+	var it := Node3D.new()
+	it.set_script(Interactable)
+	it.name = "Capela"
+	it.knot = "cap1_capela"
+	it.prompt = "ler o livro"
+	it.reach = 1.4
+	it.position = c + Vector3(0, 1.0, -1.2)
+	w.add_child(it)
+	# o que está escrito no livro aparece quando Aren se aproxima (persiste)
+	var lbl := Node3D.new()
+	lbl.set_script(WorldLabel)
+	lbl.name = "TextoDoLivro"
+	lbl.position = c + Vector3(0, 1.6, -1.7)
+	lbl.radius = 3.0
+	lbl.text_fn = func() -> String:
+		match str(NarrativeState.get_flag("cap1.oren_registro", "")):
+			"justificativa":
+				return "OREN, DA COMPANHIA DE VARN. FICOU NA ESTRADA.\nNinguém podia voltar por ele."
+			"nome":
+				return "OREN, DA COMPANHIA DE VARN. FICOU NA ESTRADA.\nOREN"
+			"nada":
+				return "(o livro está fechado)"
+		return ""
+	w.add_child(lbl)
+	var mp := Node3D.new()
+	mp.set_script(MapPoint)
+	mp.name = "RegistroCapela"
+	mp.entry_id = &"capela"
+	mp.knot = "cap1_registro_capela"
+	mp.position = c + Vector3(0, 1.0, 3.2)
+	w.add_child(mp)
+
+## O corpo do soldado (roteiro, Cap. 1, Cena 1): se Aren o ignorou, na volta
+## pela estrada (depois de Garran) ele está caído onde estava.
+func _soldier_fate() -> void:
+	var s := find_child("SoldadoFerido", true, false)
+	if s == null:
+		return
+	var dead := WorldVariant.test('cap1_soldado == "ignorou" and cap1_garran_fim != null')
+	if dead and s.get("_fall") == 0.0:
+		s.set_cutscene(false)
+		s.fall_down()
+		var talk := s.get_node_or_null("Falar")
+		if talk:
+			talk.enabled = false
+
 # ---------- save (SaveSystem): estado da cena e chegada ao capítulo
 func save_scene_state() -> Dictionary:
 	var aren := find_child("Aren", true, false) as Node3D
@@ -1093,6 +1246,9 @@ func _start_state() -> void:
 	for ch in get_tree().get_nodes_in_group("bau"):
 		if NarrativeState.get_flag("bau." + ch.item_id, false):
 			ch.open(true)
+	_hide_original_banner()
+	_soldier_fate()
+	Events.flag_changed.connect(func(_k, _v): _soldier_fate())
 	# Garran já resolvido: some da ponte e a grade fica aberta
 	if NarrativeState.get_flag("cap1.garran_fim", null) != null:
 		var g := find_child("Garran", true, false)
@@ -1147,7 +1303,7 @@ func _on_actor_died(actor: Node) -> void:
 # -- --shot=arquivo.png [--raw] [--vision] [--walk] [--pos=x,z] [--known]
 #    [--dither] [--palette=N] [--bench] [--flicker] [--debug] [--walk-left] [--run] [--hide=No1,No2]
 #    [--interact] [--inventory] [--resolve] [--brake] [--reverse] [--climb]
-#    [--combat-test] [--boss] [--boss-hp=F] [--finisher] [--block-test] [--kill-test] [--dodge-test] [--carto-test] [--swing=leve|pesado|leve_3]
+#    [--combat-test] [--boss] [--boss-hp=F] [--finisher] [--block-test] [--kill-test] [--dodge-test] [--carto-test] [--world-test=A|B] [--swing=leve|pesado|leve_3]
 #    [--hour=H] [--weather=limpo|nublado|chuva|tempestade] [--strike] [--timelapse]
 func _key(code: Key) -> void:
 	var ev := InputEventKey.new()
@@ -1345,6 +1501,9 @@ func _shot_harness() -> void:
 	# indicado (s antes do fim da antecipação). Mede quantos golpes ainda acertam.
 	if "--dodge-test" in args:
 		await _dodge_test(aren)
+	for a2 in args:
+		if a2.begins_with("--world-test="):
+			await _world_test(aren, path, a2.substr(13))
 	if "--carto-test" in args:
 		await _carto_test(aren, path)
 	if "--combat-test" in args:
@@ -1436,6 +1595,48 @@ func _dodge_test(aren: Node3D) -> void:
 				aren.hit_received.disconnect(conn)
 				print("ESQUIVA %-18s antes %.2fs %-9s → %s" % [id, lead, "rolando" if roll else "passo", "ACERTOU" if hit[0] else "desviou"])
 	gb.set_physics_process(true)
+
+## Teste do M7: uma partida A e uma B com escolhas opostas. Imprime o que cada
+## lugar mostra e salva capturas da ponte, da capela e da estrada.
+func _world_test(aren: Node3D, path: String, which: String) -> void:
+	var hud := find_child("HUD", true, false)
+	var db := hud.get_node("Dialogo")
+	var A := which == "A"
+	# a capela de verdade: lê o livro (flashback, bilhete da torre, registro)
+	aren.global_position = CHAPEL + Vector3(0, 1.2, -0.9)
+	await get_tree().create_timer(0.4).timeout
+	InkBridge.run("cap1_capela")
+	await get_tree().create_timer(0.3).timeout
+	for i in 12:
+		if db._cur.get("type", "") == "choices":
+			break
+		db._advance()
+	db._pick(1 if A else 0)  # A: só o nome; B: a justificativa
+	db.auto_play(0)
+	var luz := find_child("LuzTorre", true, false)
+	print("MUNDO %s luz da torre conhecida depois da capela: %s" % [which, luz.known])
+	# soldado: A ajuda, B ignora
+	InkBridge.run("cap1_soldado")
+	db.auto_play(0 if A else 3)
+	# Garran resolvido e o destino do estandarte
+	NarrativeState.set_flag("cap1.garran_fim", "sucumbiu" if A else "morreu")
+	var g := find_child("Garran", true, false)
+	if g:
+		g.queue_free()
+	InkBridge.run("cap1_estandarte")
+	db.auto_play(2 if A else 0)  # A: enterrar; B: levar
+	await get_tree().create_timer(0.5).timeout
+	var vis := []
+	for v in get_tree().get_nodes_in_group("variante_mundo"):
+		if v.visible:
+			vis.append(v.name)
+	var s := find_child("SoldadoFerido", true, false)
+	print("MUNDO %s estandarte=%s registro=%s soldado=%s" % [which, NarrativeState.get_flag("cap1.estandarte"), NarrativeState.get_flag("cap1.oren_registro"), NarrativeState.get_flag("cap1.soldado")])
+	print("MUNDO %s variantes visíveis: %s · soldado caído: %s · livro: %s" % [which, vis, s._fall > 0.0, str(find_child("TextoDoLivro", true, false).text_fn.call()).replace("\n", " / ")])
+	for spot in [["ponte", Vector3(-3.6, 1.5, 3.0)], ["capela", CHAPEL + Vector3(-1.4, 1.2, 0.8)], ["estrada", Vector3(3.0, 1.2, 16.2)]]:
+		aren.global_position = spot[1]
+		await get_tree().create_timer(1.2).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_%s_%s.png" % [which, spot[0]]))
 
 ## Teste da cartografia na cena real (cartografia.md §7).
 func _carto_test(aren: Node3D, path: String) -> void:

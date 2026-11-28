@@ -20,7 +20,7 @@ const ROOMS := {
 	"campo": {
 		"title": "Campos de Veyr",
 		"rect": Rect2(-14, 12.6, 28, 24.4),
-		"exits": [{"to": "bosque"}, {"to": "lagoa"}, {"to": "abrigo"}, {"to": "ruinas_moinho", "needs": "mapa:vau_moinho"}],
+		"exits": [{"to": "bosque"}, {"to": "lagoa"}, {"to": "abrigo"}, {"to": "capela"}, {"to": "ruinas_moinho", "needs": "mapa:vau_moinho"}],
 		# o soldado ferido relata o vau (cartografia: passagem só abre no mapa)
 		"grants": ["mapa:vau_moinho"],
 	},
@@ -35,6 +35,12 @@ const ROOMS := {
 		"rect": Rect2(12, 13, 14, 12),
 		"exits": [{"to": "campo"}],
 		"grants": ["carta_sem_destinatario"],
+	},
+	"capela": {
+		"title": "Capela de Veyr",
+		"rect": Rect2(7.6, 26.6, 4.8, 4.8),
+		"exits": [{"to": "campo"}],
+		"grants": [],
 	},
 	"ruinas_moinho": {
 		"title": "Ruínas da Ponte do Moinho",
@@ -74,6 +80,7 @@ const BEATS := [
 	{"room": "campo", "type": "teach", "intensity": 0.2},
 	{"room": "bosque", "type": "explore", "intensity": 0.3},
 	{"room": "lagoa", "type": "explore", "intensity": 0.25},
+	{"room": "capela", "type": "memory", "intensity": 0.5},
 	{"room": "abrigo", "type": "rest", "intensity": 0.05},
 	{"room": "arena", "type": "climax", "intensity": 1.0},
 	{"room": "margem_norte", "type": "release", "intensity": 0.3},

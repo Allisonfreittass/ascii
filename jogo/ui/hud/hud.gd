@@ -81,6 +81,7 @@ var _tween_toast: Tween
 var _tween_title: Tween
 
 func _ready() -> void:
+	add_to_group("hud")
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mono = SystemFont.new()
@@ -800,6 +801,7 @@ func _build_combat() -> void:
 		bar.name = "FaixaCima" if top else "FaixaBaixo"
 		_root.add_child(bar)
 	Events.cinematic.connect(_on_cinematic)
+	Events.story_event.connect(_on_story_event)
 
 	var tp := PanelContainer.new()
 	tp.add_theme_stylebox_override("panel", _frame(BG, LINHA, 10))
@@ -1003,3 +1005,23 @@ func _fill_narrative() -> void:
 	lines.append("dominante agora  %s" % N.tendencia_dominante())
 	lines.append("final calculado  %s" % N.compute_ending())
 	_narr.text = "\n".join(lines)
+
+# ---------- textos do mundo e flashback
+func add_world_label(l: Label) -> void:
+	_enemy_layer.add_child(l)
+
+var _flash_tint: ColorRect
+
+func _on_story_event(kind: String, value: String) -> void:
+	if kind != "efeito":
+		return
+	if _flash_tint == null:
+		_flash_tint = ColorRect.new()
+		_flash_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_flash_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_flash_tint.color = Color(0.55, 0.3, 0.15, 0.0)
+		_root.add_child(_flash_tint)
+		_root.move_child(_flash_tint, 0)
+	var tw := create_tween()
+	# flashback: a cena fica cor de sépia queimada enquanto dura a lembrança
+	tw.tween_property(_flash_tint, "color:a", 0.42 if value == "flashback" else 0.0, 0.8)
