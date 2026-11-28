@@ -1,0 +1,80 @@
+# O Último Mapa — projeto Godot
+
+Marco atual: **M1 (filtro ASCII sobre greybox)**, em andamento. Ver `../producao/fatia-vertical.md`.
+
+## Abrir
+
+1. Instale o **Godot 4.7** (edição padrão; a edição .NET só será necessária no M3, por causa do Ink).
+2. No Godot, *Importar* → selecione `jogo/project.godot`.
+3. F5 roda a cena `world/greybox/ponte_arken.tscn`.
+
+## Controles (provisórios)
+
+| Tecla | Ação |
+|---|---|
+| W A S D | andar |
+| F9 | alterna ASCII / imagem 3D crua (depuração) |
+| V | alterna o modo de visão "terminal verde", com transição em glitch |
+| B | modo de comparação: pontilhado Bayer 4×4 em vez de glifos |
+| P | troca a paleta da região (Ponte de Arken noite ↔ Campos de Veyr dia nublado) |
+| L | depuração: torna conhecido o dono da luz da torre (ela passa a aparecer no reflexo) |
+| F3 | mostra fps e região |
+
+## Como o filtro funciona
+
+- `render/ascii/ascii_view.gd`: cria as `SubViewport`s (cor, ID de material, reflexo planar e estado da histerese) e desenha o resultado em caracteres.
+- `render/ascii/materials.tres`: **um modo de desenho por material** (`grade`, `passagem`, `vazio`), tamanho de célula, rampa, exposição, cor, halo e brilho, mais as paletas por região. É aqui que se ajusta o visual.
+- `render/ascii/ascii_state.gdshader`: roda uma vez por célula: cor média, nível da rampa com histerese, aresta.
+- `render/ascii/ascii_screen.gdshader`: monta a tela (glifos, grama em passagem, halo e brilho dos personagens, luzes habitadas e reflexo delas, paleta, visão verde, dithering).
+- `render/ascii/ascii_common.gdshaderinc`: código comum aos dois shaders.
+- `render/ascii/id_pass.gdshader`: material dos "gêmeos" na camada 20, que escrevem o ID de material e a profundidade.
+- `world/props/grass_field.gd` + `grass.gdshader`: grama em traços finos com ponto na ponta (MultiMesh em blocos de 8 m com distância de corte).
+- `world/props/light_beacon.gd`: luz habitada; `core/events.gd`: autoload `Events`.
+- O material de cada malha vem do metadado `ascii_material` no nó (ou no ancestral mais próximo). Os IDs estão em `tecnico/render-ascii.md` §4. Nós com `ascii_no_twin` não ganham gêmeo de ID.
+
+### Parâmetros principais
+
+| Onde | Parâmetro | Padrão | Efeito |
+|---|---|---|---|
+| `AsciiView` | `color_scale` | 1.0 | resolução da cena; abaixo de 1 a grama engrossa |
+| `AsciiView` | `id_scale` | 0.5 | resolução do passe de ID em relação à cena |
+| `AsciiView` | `refl_scale` / `refl_every` | 0.25 / 2 | resolução e frequência do reflexo |
+| `AsciiView` | `msaa` | 2× | suaviza os traços da grama |
+| `AsciiView` | `halo_radius` | 1.6 m | área em volta dos personagens onde halo e brilho são testados |
+| `CameraRig` | `size` / `pitch_deg` | 8 m / 42° | altura visível (Aren ≈ 1/4 da tela) e inclinação 3/4 |
+| `GrassField` | `density` / `cut_distance` | 26 por m² / 42 m | quantidade de lâminas e corte |
+| shader da tela | `halo_px`, `glow_px`, `glow_strength`, `small_ink`, `edge_min` | 5, 14, 0.22, 2.6, 0.3 | halo, brilho, tinta das células pequenas, contorno na sombra |
+
+## Regenerar o atlas de glifos
+
+```
+python3 tools/build_atlas.py caminho/para/fonte.ttf
+```
+
+Gera `glyph_atlas.png`, `ramp_lut.png` e `glyphs.json` em `render/ascii/`. Hoje usa DejaVu Sans Mono. As rampas usadas no jogo são as de `materials.tres` (reordenadas pela tinta medida no atlas); a `ramp_lut.png` gerada aqui não é mais lida. Os glifos de uma rampa precisam existir no atlas.
+
+## Captura automática (para testes)
+
+```
+godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z] [--known] [--dither] [--palette=N] [--debug]
+```
+
+- `--pos=x,z`: coloca Aren num ponto (ex.: `--pos=0,-5` mostra muralha e portão; `--pos=1.5,-3.5` mostra a luz da torre e o lugar do reflexo).
+- `--known`: torna conhecido o dono da luz da torre.
+- `--debug`: salva também os buffers de ID, estado e reflexo, e imprime as células das luzes.
+- `--flicker` (com ou sem `--walk`): conta células que mudam entre quadros, descontado o passo da câmera.
+- `--bench`: tempo de quadro por ablação (rode com `--disable-vsync --max-fps 0`).
+
+## Desempenho: como medir e o que fazer se não bater 60 fps
+
+```
+godot --path jogo --disable-vsync --max-fps 0 --resolution 1920x1080 -- --shot=/tmp/b.png --bench
+```
+
+Imprime o tempo de quadro completo e quanto cai ao desligar filtro, reflexo, passe de ID e grama. No M1 em 1080p: 10,2 ms por quadro (~98 fps), filtro ~1,2 ms. Se não bater 60 fps (16,7 ms), na ordem: `refl_every = 3`, `id_scale = 0.25`, `msaa = MSAA_DISABLED`, `color_scale = 0.75`, menos `density` na grama. Detalhes em `tecnico/render-ascii.md` §10.
+
+## Falta no M1
+
+- Plano de corte do reflexo para geometria abaixo da água (hoje evitado no próprio greybox).
+- Paleta de Veyr só testada na cena da ponte (a região não tem cena).
+- Aren ainda é feito de primitivas; a carta na mão esquerda é pequena demais para ler a esta distância.

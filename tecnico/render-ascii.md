@@ -1,0 +1,192 @@
+# Renderização ASCII
+
+## 1. Objetivo
+
+Transformar a cena 3D em caracteres com profundidade, escala e materialidade, sem parecer um terminal. Referências: os vídeos do MMORPG ASCII (grama em traços, água em pontos brilhantes, células de tamanho variável) e a arte da cena "A volta" no canvas de design.
+
+## 2. Pipeline por quadro
+
+> **Implementação atual (M1):** em vez de `CompositorEffect`, o filtro é um shader `canvas_item` sobre `SubViewport`s, em `jogo/render/ascii/`. É mais simples, funciona em qualquer renderizador e cabe no orçamento (§10). Migrar para `CompositorEffect` só se o custo dos SubViewports pesar.
+>
+> | Viewport | Resolução | O que faz |
+> |---|---|---|
+> | cor | 1× a tela (`color_scale`), MSAA 2× | cena 3D normal; a grama em traços finos precisa da resolução cheia |
+> | ID | ½ da cor (`id_scale`) | gêmeos na camada 20: material (R) e profundidade linear (G) |
+> | reflexo | ¼ da cor (`refl_scale`), a cada 2 quadros (`refl_every`) | câmera espelhada no plano da água, sem névoa (§7) |
+> | estado | 1 pixel por célula base | histerese e todo o trabalho por célula (§5, §6) |
+>
+> O `ascii_screen.gdshader` lê o estado e só calcula por pixel o que depende do pixel: o material do pixel, o glifo, a paleta e, perto dos personagens, o halo e o brilho.
+
+
+```
+Cena 3D ──► [1] cor + profundidade + normais   (render normal do Godot)
+        ──► [2] ID de material                 (SubViewport, ver §4)
+        ──► [3] reflexo planar da água         (SubViewport com cull mask, ver §7)
+                         │
+                         ▼
+               [4] Filtro ASCII (compute)
+                   por célula:
+                   a. luminância média        → índice na rampa do material
+                   b. bordas (profundidade/normal) → / \ | _ -
+                   c. ID de material          → rampa, tamanho de célula, cor
+                   d. histerese temporal      → evita piscar
+                   e. máscara de proteção     → anel vazio das luzes
+                         │
+                         ▼
+               [5] Camada nítida (CanvasLayer)
+                   UI, avisos de ataque, luzes habitadas, texto do mapa
+```
+
+## 3. A grade
+
+- **Célula base:** 8 × 14 px em 1080p (≈ 240 × 77 células). O tamanho é parâmetro global; a proporção vem da fonte.
+- **Células por material:** cada material escolhe 0,5×, 1× ou 2× a célula base (`cell_size` em `materials.tres`). Personagens usam 0,5× (4 × 7 px), pedra maciça (muralha, casas, torres) usa 2×. O tamanho é decidido pelo material **do pixel**: a borda de um objeto corta o glifo do vizinho, o que se lê como contorno. Glifos de célula 0,5× têm a tinta multiplicada (`small_ink`), porque o atlas reduzido perde contraste.
+- **Fonte:** monoespaçada com bom contraste de tinta entre glifos (JetBrains Mono ou IBM Plex Mono). Licença OFL.
+
+## 4. Buffer de ID de material
+
+O Godot não expõe um G-buffer customizado. Para a fatia vertical:
+
+- Cada `MeshInstance3D` relevante recebe, ao carregar a região, um "gêmeo" na camada visual 20, com a mesma malha e um material `unshaded` que escreve só a cor do ID (`instance uniform int material_id`).
+- Uma `SubViewport` com câmera espelhada renderiza apenas a camada 20, a 1/4 da resolução da tela (mesma proporção), amostrada no centro de cada célula. O custo é o dobro de draw calls, aceitável na fatia.
+- O script `render/ascii/id_pass.gd` cria e destrói os gêmeos automaticamente; ninguém os mantém à mão.
+
+**Depois da fatia:** avaliar trocar os gêmeos por uma única passada (stencil, se a versão do Godot em uso suportar, ou um módulo de motor), caso o número de draw calls pese.
+
+### Materiais
+
+A tabela vive em `jogo/render/ascii/materials.tres` (um `AsciiMaterialDef` por ID), não no shader. Mudar rampa, exposição, cor ou modo de um material não exige mexer em código. As rampas são reordenadas no início do jogo pela tinta medida de cada glifo no atlas (técnica da biblioteca `ascii-magic-art`, ver §12).
+
+| ID | Material | Modo | Célula | Rampa (menos → mais tinta) | Notas |
+|---|---|---|---|---|---|
+| 0 | céu / vazio | vazio | — | — | portão aberto, lâmpadas das luzes habitadas |
+| 1 | névoa | grade | 1 | ` .'`:;` | |
+| 2 | pedra | grade | 1 | ` .-:+=*` | ponte, chão da margem; sem `# % @` para não competir |
+| 3 | madeira | grade | 1 | ` .-:+=x` | |
+| 4 | água | grade | 1 | ` .-~=` | reflexiva (§7) |
+| 5 | vegetação rasteira | **passagem** | — | — | grama em traços e o chão quase preto embaixo |
+| 6 | personagem | grade | **0,5** | ` .:-=+oO0@` | valor mínimo 0,5; halo; brilho branco-azulado |
+| 7 | tecido do manto | grade | 0,5 | ` .:;%&` | halo; brilho |
+| 8 | metal | grade | 0,5 | ` .:!\|I#` | valor mínimo 0,65; brilho azul (espada) |
+| 9 | sombra falsa | vazio | — | — | disco sob Aren |
+| 10 | folhagem (copas) | grade | 1 | ` .,':;` | |
+| 11 | pedra maciça | grade | **2** | ` .:-+=*#%@` | muralha, casas, torres |
+| 12 | estandarte | grade | 1 | ` .:;%&` | tecido no mundo, sem halo |
+
+**Modos de desenho:**
+
+- `grade`: glifos na grade, com o tamanho de célula do material.
+- `passagem`: o pixel da cena passa direto, só com a paleta da região. A grama é geometria de verdade (traço de ~1 px + ponto de ~3 px na ponta, montados em espaço de vista em `world/props/grass.gdshader`), não caracteres; o contraste vem do chão quase preto.
+- `vazio`: não desenha nada (fundo).
+
+**Exposição por material:** cada material tem pontos de preto e branco, uma curva (`gamma`) e um valor mínimo depois da curva. É o que separa os planos: o personagem nunca cai abaixo de 0,5, a pedra maciça na sombra (lua atrás da cidade) tem o branco em 0,14 para não sumir, a pedra da ponte tem o branco em 0,3. Uma normalização automática pelo quadro inteiro (como a `ascii-magic-art` faz) foi descartada porque faz a imagem inteira mudar quando algo claro entra na tela, e isso conta como piscar.
+
+**Personagem legível:** células de 0,5×, valor mínimo, cor puxada para o branco, halo escuro de ~5 px (tudo que não é personagem vira fundo perto dele) e brilho somado num raio de ~14 px, com a cor de `glow` de cada material. O halo e o brilho só são testados dentro de retângulos de tela em volta dos nós do grupo `ascii_halo` (`halo_boxes`). A sombra falsa é um disco preto (ID 9), e a grama se recolhe num raio de ~0,9 m em volta de Aren (`ascii_clear_center`, uniform global). O personagem não projeta sombra real.
+
+## 5. Escolha do glifo
+
+Para cada célula:
+
+1. `lum` = luminância média da célula no passe de cor, com curva de contraste por região (exposição definida no `WorldEnvironment`).
+2. Se houver quebra de profundidade (segunda derivada, para planos inclinados não virarem aresta) ou troca de material entre células vizinhas → glifo direcional pela orientação da borda: `|`, `_`, `/`, `\`. O contorno aparece **mesmo na sombra** (valor mínimo `edge_min`): com a lua atrás da cidade, a muralha e o portão só se leem pela silhueta.
+3. Senão → `rampa[material][lum × tamanho_rampa]`.
+4. **Cor:** média da cor da célula (só com as amostras do próprio material), puxada para a cor do material e depois para a **paleta da região** (`palette_strength`). A densidade do glifo carrega a luz; a cor só tinge.
+
+**Paleta por região:** cada região é um `Gradient` (luminância → cor) em `materials.tres`, assado numa LUT com uma linha por região. O fundo da tela é a cor da paleta em 0. Hoje há duas: *Ponte de Arken (noite)*, azulada, e *Campos de Veyr (dia nublado)*, ocre, ainda sem cena (tecla P alterna).
+
+**Onde é calculado:** cor média, nível da rampa e aresta das células 1× e 2× são calculados **uma vez por célula** no passe de estado (`ascii_state.gdshader`) e guardados numa textura RGBA16F (R = material×16 + nível + aresta/8, GBA = cor). O filtro só lê essa textura. Fazer isso por pixel custava ~2,8 ms em 1080p; por célula, ~1,1 ms.
+
+## 6. Estabilidade temporal
+
+ASCII em movimento pisca. Três medidas, todas implementadas:
+
+1. **Câmera em passos de célula.** A posição da câmera no plano da tela é arredondada para múltiplos de uma célula (`CameraRig.cell_coord`). O tamanho da célula em metros vem da altura visível (`size`) e da altura da tela em pixels, para o passo bater exatamente com 8 × 14 px. Os personagens se movem livremente; o fundo anda em passos.
+2. **Histerese.** O passe de estado guarda o nível da rampa de cada célula. O nível só muda se o valor novo sair da faixa atual por mais que `margin` (0,04). O estado anterior é lido deslocado pelo passo da câmera daquele quadro, então a histerese acompanha o mundo e não a tela. O estado anterior vem de uma cópia (`copy_vp`, filha da viewport de estado e por isso desenhada antes dela): atraso fixo de um quadro.
+3. **Ruído preso ao mundo.** A variação de glifo por célula usa `célula da tela + cam_cell`, que é fixa no mundo porque a câmera anda em células inteiras.
+
+**Medição** (`--flicker`): compara quadros consecutivos célula a célula, descontado o passo da câmera e fora de Aren. Resultado: média 0,0 célula por quadro parado e 0,1 andando, pior caso 2 de ~8160.
+
+## 7. Reflexo controlável
+
+A água usa reflexo planar: uma `SubViewport` com a câmera espelhada no plano da água. A `cull_mask` dessa câmera decide o que aparece refletido. É o mesmo mecanismo para três regras do roteiro:
+
+| Camada visual | Visível acima da água | Refletida | Uso |
+|---|---|---|---|
+| 1 `mundo` | sim | sim | padrão |
+| 2 `luz_desconhecida` | sim | **não** | luz habitada cujo dono Aren não conhece |
+| 3 `so_reflexo` | **não** | sim | ilusões do Santo da Retirada; a figura refletida sem ninguém em cima |
+| 4 `sem_reflexo` | sim | **não** | a figura do Chefe 4 |
+
+Quando `Events.light_owner_known(id)` dispara, a luz passa da camada 2 para a 1.
+
+**Implementação:** `refl_vp` renderiza com a câmera espelhada (posição, frente e "para cima" refletidos no plano `water_height`). A imagem resultante tem a mesma linha e a coluna invertida em relação à tela, então o filtro a amostra em `(1 − u, v)` e soma à cor dos materiais `reflective`. Dois cuidados:
+
+- A câmera espelhada fica abaixo da água; com a névoa de altura ela só via névoa. Ela usa uma cópia do `Environment` sem névoa.
+- Tudo o que está abaixo do plano da água aparece no reflexo (não há plano de corte oblíquo). As margens e os pilares do greybox começam na linha d'água por isso. Na arte final: nada de geometria abaixo da água perto do rio, ou um plano de corte no shader dos materiais.
+
+A luz habitada também tem um caractere refletido: o filtro projeta a lâmpada pela câmera do reflexo e desenha a estrela com anel vazio só se a célula for de material reflexivo **e** o dono for conhecido. A luz de teste fica numa torre de vigia baixa na margem (≈3,6 m acima da água), para a luz e o lugar do reflexo caberem na mesma tela; com a câmera de 8 m, uma luz a 11 m de altura tinha o reflexo ~110 linhas abaixo, fora da tela, e a ausência não podia ser notada. Tecla L (depuração) torna o dono conhecido.
+
+## 8. Luzes habitadas (a regra da luz)
+
+`world/props/light_beacon.tscn`:
+
+- Tem uma `OmniLight3D` fraca e âmbar (ilumina o entorno na cena 3D) e um `id` de dono.
+- Não é desenhada pelo filtro. A camada nítida projeta a posição dela na tela, arredonda para a célula e desenha **um** caractere âmbar.
+- Envia ao filtro a célula ocupada. O filtro zera o anel de 8 células em volta (máscara de proteção), garantindo o espaço vazio em qualquer fundo.
+- Respeita oclusão: se a profundidade da cena na célula for menor que a da luz, não desenha.
+- Implementação: `world/props/light_beacon.gd` (grupo `luz_habitada`; `owner_id`, `known`). A lâmpada é uma esfera na camada 2 ou 1; a `OmniLight3D` tem energia baixa (0,45) para não deixar a parede mais clara que Aren.
+
+## 9. Camada nítida
+
+`CanvasLayer` acima do filtro, alinhada à grade, para o que precisa ser lido com precisão:
+
+- avisos de ataque dos chefes (glifo pisca na célula de origem do golpe durante a antecipação);
+- barra de vida e estamina em caracteres;
+- diálogo, mapa e menus;
+- luzes habitadas.
+
+Nada de combate é comunicado só pelo filtro.
+
+## 10. Orçamento
+
+- Filtro completo ≤ 1,5 ms em GPU integrada de notebook, em 1080p.
+- Se passar: reduzir a resolução do passe de ID primeiro, depois o tamanho de células grandes.
+
+**Medido (MacBook Air M1, 1080p, sem vsync, `--bench`):**
+
+| Parte | Custo |
+|---|---|
+| Quadro completo | 10,2 ms (~98 fps) |
+| Filtro (estado + tela) | ~1,2 ms |
+| Reflexo (¼, a cada 2 quadros) | ~0,8 ms |
+| Grama (57 902 lâminas em blocos de 8 m) | ~0,5 ms |
+| Passe de ID (½) | ~0,35 ms |
+
+Em 720p o quadro completo leva 5,5 ms. Antes da otimização, em 1080p: filtro 2,8 ms, reflexo 2,3 ms (½ resolução, todo quadro), ID 1,3 ms (1×), quadro 13,9 ms.
+
+**Como medir:** o Godot não preenche o tempo de GPU por viewport no Metal (`viewport_get_measured_render_time_gpu` volta 0), então o custo de cada parte sai por ablação. `--bench` mede o tempo de quadro com tudo ligado e depois desligando uma parte por vez. Rode sem vsync, senão o tempo trava em 16,7 ms:
+
+```
+godot --path jogo --disable-vsync --max-fps 0 --resolution 1920x1080 -- --shot=/tmp/b.png --bench
+```
+
+No jogo, F3 mostra fps e região. Para detalhe de GPU no Mac, use o depurador de Metal do Xcode/Instruments (RenderDoc não suporta Metal).
+
+**Se não bater 60 fps**, na ordem: `refl_every = 3` ou `refl_scale = 0.125`; `id_scale = 0.25`; `msaa = MSAA_DISABLED`; `color_scale = 0.75` (a grama fica mais grossa); menos `density` ou menor `cut_distance` na grama.
+
+## 11. Critério de pronto (fatia vertical)
+
+- A cena da ponte em greybox é legível só pelas silhuetas: dá para apontar ponte, portão, água e Aren num print sem cor.
+- Andando por 30 s, nenhum glifo de fundo pisca parado.
+- A luz da torre não aparece no reflexo; uma luz conhecida aparece (`--pos=1.5,-3.5`, com e sem `--known`).
+- 60 fps estáveis na máquina de desenvolvimento.
+
+## 12. Técnicas portadas da `ascii-magic-art`
+
+A biblioteca (JavaScript, MIT) não roda no Godot e não tem entrada de imagem; as ideias foram portadas:
+
+- **Rampas ordenadas por tinta medida.** `ascii_view.gd` mede a cobertura de cada glifo no próprio `glyph_atlas.png` e reordena as rampas de `materials.tres` por ela. Trocar a fonte do atlas não desorganiza as rampas.
+- **Curva e "lift".** `gamma` e `min_value` por material vêm da curva de densidade e do `lift()` da biblioteca, que impede glifos coloridos de sumirem no escuro.
+- **Camada de cor separada.** A densidade do glifo carrega a luz; a cor vem da cena, do material e da paleta, à parte.
+- **Dithering Bayer 4×4** no modo de comparação (tecla B), em blocos de 3 px presos ao mundo.
+- **Não portado:** a normalização pelo intervalo do quadro (ver §4, causa pisca).

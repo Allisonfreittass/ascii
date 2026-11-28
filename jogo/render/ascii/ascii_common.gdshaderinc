@@ -1,0 +1,92 @@
+// Código comum ao filtro (ascii_screen) e ao passe de histerese (ascii_state).
+// Ver tecnico/render-ascii.md.
+
+uniform sampler2D world_tex : filter_linear, repeat_disable;
+uniform sampler2D id_tex : filter_nearest, repeat_disable;
+uniform sampler2D refl_tex : filter_linear, repeat_disable;
+uniform float refl_strength = 0.45;
+
+uniform vec2 screen_px = vec2(1280.0, 720.0);
+uniform vec2 cell_px = vec2(8.0, 14.0);
+
+// Um vec4 por ID de material (ver materials.tres / ascii_view.gd):
+// mat_ms   = (modo 0 grade|1 passagem|2 vazio, escala da célula, arestas, halo)
+// mat_expo = (preto, branco, gamma, valor mínimo)
+// mat_tint = (cor do material, força)
+// mat_col  = (ganho, força da paleta, reflexivo, -)
+// mat_glow = (cor do brilho, -)
+uniform vec4 mat_ms[16];
+uniform vec4 mat_expo[16];
+uniform vec4 mat_tint[16];
+uniform vec4 mat_col[16];
+uniform vec4 mat_glow[16];
+
+const int MODE_GRADE = 0;
+const int MODE_PASSAGEM = 1;
+const int MODE_VAZIO = 2;
+const float LEVELS = 16.0;
+
+int mat_at(vec2 uv) { return clamp(int(round(texture(id_tex, uv).r * 255.0 / 16.0)), 0, 15); }
+float depth_at(vec2 uv) { return texture(id_tex, uv).g; }
+float lum(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+// Cor da cena num ponto; materiais reflexivos somam o reflexo planar.
+// A câmera do reflexo é espelhada no plano da água: mesma linha, coluna invertida.
+vec3 scene_color(vec2 uv, int m) {
+	vec3 c = texture(world_tex, uv).rgb;
+	if (mat_col[m].z > 0.5) {
+		c += texture(refl_tex, vec2(1.0 - uv.x, uv.y)).rgb * refl_strength;
+	}
+	return c;
+}
+
+// Cor média da célula, só com as amostras do próprio material:
+// a borda de um objeto não "vaza" a cor do vizinho para dentro da célula.
+vec3 cell_color(vec2 cuv, vec2 cell_uv, int m) {
+	vec2 o = cell_uv * 0.25;
+	vec3 acc = vec3(0.0);
+	float n = 0.0;
+	vec2 offs[5] = { vec2(0.0), vec2(-o.x, -o.y), vec2(o.x, -o.y), vec2(-o.x, o.y), vec2(o.x, o.y) };
+	for (int i = 0; i < 5; i++) {
+		vec2 uv = cuv + offs[i];
+		if (mat_at(uv) == m) {
+			acc += scene_color(uv, m);
+			n += 1.0;
+		}
+	}
+	return n > 0.0 ? acc / n : scene_color(cuv, m);
+}
+
+// Exposição por material: pontos de preto/branco, curva e valor mínimo
+// (a curva e o "lift" vêm da técnica da ascii-magic-art).
+float expose(vec3 c, int m) {
+	vec4 e = mat_expo[m];
+	float v = clamp((lum(c) - e.x) / max(e.y - e.x, 1e-4), 0.0, 1.0);
+	v = pow(v, max(e.z, 1e-3));
+	return e.w + (1.0 - e.w) * v;
+}
+
+uniform float edge_depth = 0.012;
+
+// Aresta da célula: 0 nenhuma, 1 |, 2 _, 3 \, 4 /. Quebra de profundidade pela
+// segunda derivada (plano inclinado não vira aresta) ou troca de material.
+int edge_code(vec2 cuv, vec2 cell_uv, int m) {
+	if (mat_ms[m].z < 0.5) return 0;
+	float dC = depth_at(cuv);
+	float dR = depth_at(cuv + vec2(cell_uv.x, 0.0)), dL = depth_at(cuv - vec2(cell_uv.x, 0.0));
+	float dU = depth_at(cuv - vec2(0.0, cell_uv.y)), dD = depth_at(cuv + vec2(0.0, cell_uv.y));
+	float lap = abs(dR + dL - 2.0 * dC) + abs(dU + dD - 2.0 * dC);
+	bool mat_edge = mat_at(cuv + vec2(cell_uv.x, 0.0)) != m || mat_at(cuv + vec2(0.0, cell_uv.y)) != m;
+	if (!(lap > edge_depth || mat_edge)) return 0;
+	float ang = mod(degrees(atan(dD - dU, dR - dL)) + 180.0, 180.0);
+	if (ang < 22.5 || ang > 157.5) return 1;
+	if (ang > 67.5 && ang < 112.5) return 2;
+	return ang < 67.5 ? 3 : 4;
+}
+
+// Estado por célula (ascii_state): R = material*16 + nível + aresta/8, GBA = cor média.
+// Inteiros e múltiplos de 1/8 são exatos em float16 até 2048.
+int state_mat(vec4 s) { return int(floor(s.r / 16.0)); }
+float state_level(vec4 s) { return floor(s.r - floor(s.r / 16.0) * 16.0); }
+int state_edge(vec4 s) { return int(round(fract(s.r) * 8.0)); }
