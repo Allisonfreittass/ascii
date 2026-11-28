@@ -81,9 +81,11 @@ A tabela vive em `jogo/render/ascii/materials.tres` (um `AsciiMaterialDef` por I
 | 19 | inimigo em antecipação | grade | 0,5 | ` :=+#%@` | silhueta clara durante a antecipação do golpe (combate.md §2) |
 | 20 | chefe | grade | 0,5 | ` .:=+x#%@` | Garran |
 | 21 | folhagem clara | grade | 1 | ` .,:;+*%` | pontas das copas (a 10 vira o miolo escuro): profundidade |
+| 23 | NPC (Mara) | grade | 0,5 | ` .:-=+oO0@` | tom de pele quente |
+| 24 | roupa comum | grade | 0,5 | ` .:-=+oO0@` | Aren no prólogo: quase sem tingir, as cores reais da roupa aparecem |
 | 22 | poça | grade | 1 | ` .-~=` | reflexiva, plano em 0 (o filtro desloca o reflexo planar do rio pela diferença de altura) |
 
-**Codificação:** até 24 IDs. O passe de ID escreve `id / 32` (a viewport é float16), e o estado por célula guarda `material*80 + nível*5 + aresta`, que é exato em float16 até 2048.
+**Codificação:** até 25 IDs (0–24). O passe de ID escreve `id / 32` (a viewport é float16), e o estado por célula guarda `material*80 + nível*5 + aresta`, que é exato em float16 até 2048.
 
 **Raio-x:** os personagens (materiais com halo) ganham um segundo gêmeo na camada 19, renderizado sem mais nada (`xray_vp`). Onde o pixel visível não é personagem, mas o raio-x é, o filtro desenha a silhueta apagada, com contorno claro (`xray_strength`). Halo, brilho e raio-x são testados só dentro de até 8 retângulos de tela em volta dos nós do grupo `ascii_halo` (o jogador primeiro, depois o que está na tela).
 

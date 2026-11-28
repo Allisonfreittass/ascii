@@ -112,7 +112,7 @@ void fragment() {
 
 	// raio-x: personagem coberto (árvore, estandarte, muralha) aparece apagado
 	// por cima do que o cobre, com o contorno claro
-	int mx = clamp(int(round(texture(xray_tex, uv).r * 32.0)), 0, 23);
+	int mx = clamp(int(round(texture(xray_tex, uv).r * 32.0)), 0, 24);
 	bool xray = !is_char && near_char && mat_ms[mx].w > 0.5 && mode != MODE_VAZIO;
 
 	vec3 outc = background;
@@ -128,7 +128,7 @@ void fragment() {
 		bool rim = false;
 		vec2 nb[4] = { vec2(o.x, 0.0), vec2(-o.x, 0.0), vec2(0.0, o.y), vec2(0.0, -o.y) };
 		for (int k = 0; k < 4; k++)
-			rim = rim || mat_ms[clamp(int(round(texture(xray_tex, cuv + nb[k]).r * 32.0)), 0, 23)].w < 0.5;
+			rim = rim || mat_ms[clamp(int(round(texture(xray_tex, cuv + nb[k]).r * 32.0)), 0, 24)].w < 0.5;
 		v = rim ? 0.9 : 0.45;
 		int idx = int(round(texelFetch(ramp_lut, ivec2(int(v * LEVELS), mx), 0).r * 255.0));
 		a = clamp(glyph(idx, fract(px / cs)) * small_ink, 0.0, 1.0);

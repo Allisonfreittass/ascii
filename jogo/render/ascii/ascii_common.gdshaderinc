@@ -21,18 +21,18 @@ uniform vec2 cell_px = vec2(8.0, 14.0);
 // mat_tint = (cor do material, força)
 // mat_col  = (ganho, força da paleta, reflexivo, -)
 // mat_glow = (cor do brilho, -)
-uniform vec4 mat_ms[24];
-uniform vec4 mat_expo[24];
-uniform vec4 mat_tint[24];
-uniform vec4 mat_col[24];
-uniform vec4 mat_glow[24];
+uniform vec4 mat_ms[25];
+uniform vec4 mat_expo[25];
+uniform vec4 mat_tint[25];
+uniform vec4 mat_col[25];
+uniform vec4 mat_glow[25];
 
 const int MODE_GRADE = 0;
 const int MODE_PASSAGEM = 1;
 const int MODE_VAZIO = 2;
 const float LEVELS = 16.0;
 
-int mat_at(vec2 uv) { return clamp(int(round(texture(id_tex, uv).r * 32.0)), 0, 23); }
+int mat_at(vec2 uv) { return clamp(int(round(texture(id_tex, uv).r * 32.0)), 0, 24); }
 float depth_at(vec2 uv) { return texture(id_tex, uv).g; }
 float lum(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }

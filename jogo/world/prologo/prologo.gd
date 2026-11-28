@@ -21,7 +21,7 @@ const FOLIAGE_SHADER := preload("res://world/props/foliage.gdshader")
 const PONTE := "res://world/greybox/ponte_arken.tscn"
 
 enum M { CEU, NEVOA, PEDRA, MADEIRA, AGUA, VEGETACAO, PERSONAGEM, TECIDO, METAL, SOMBRA, FOLHAGEM, PEDRA_MACICA,
-	ESTANDARTE, CACHOEIRA, INSIGNIA, ARMADURA, INTERATIVO, BRASA, INIMIGO, ALERTA, CHEFE, FOLHAGEM_CLARA, POCA, NPC }
+	ESTANDARTE, CACHOEIRA, INSIGNIA, ARMADURA, INTERATIVO, BRASA, INIMIGO, ALERTA, CHEFE, FOLHAGEM_CLARA, POCA, NPC, CIVIL }
 
 const AREN_START := Vector3(0, 1.2, 13)
 const MARA_HILL := Vector3(-3.0, 1.2, -3.0)
@@ -55,7 +55,7 @@ func _ready() -> void:
 	_terrain(world)
 	_props(world)
 	aren = _person(world, "Aren", AREN_START, {
-		"elmo": "nenhum", "capa": false, "cruz": false, "carta": false, "escudo_costas": false, "ombreiras": false,
+		"material": M.CIVIL, "elmo": "nenhum", "capa": false, "cruz": false, "carta": false, "escudo_costas": false, "ombreiras": false,
 		"cores": {"WHITE": Color(0.5, 0.42, 0.3), "MAIL": Color(0.46, 0.4, 0.33), "PLATE": Color(0.3, 0.23, 0.16), "LEATHER": Color(0.24, 0.17, 0.11)},
 	}, true)
 	aren.rotation.y = PI
@@ -446,6 +446,12 @@ func _harness() -> void:
 		if a.begins_with("--story="):
 			pick = int(a.substr(8))
 	await get_tree().create_timer(0.8 if "--prologo-escolha" in args else 1.6).timeout
+	if "--inventory" in args:
+		hud.toggle_inventory()
+		await get_tree().create_timer(0.8, true).timeout
+		get_viewport().get_texture().get_image().save_png(path)
+		get_tree().quit()
+		return
 	if "--prologo-cena2" in args:
 		_enter_cena2(false)
 		await get_tree().create_timer(1.0).timeout

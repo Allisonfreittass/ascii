@@ -237,7 +237,7 @@ func _build_items_bar() -> void:
 	var wl := _label(" o-==|=========> ", 12, Color(0.75, 0.86, 1.0))
 	wbox.add_child(wl)
 	wv.add_child(wbox)
-	wv.add_child(_label(ItemDB.EQUIP[0].nome, 10, FRACO))
+	wv.add_child(_label(ItemDB.equip_list(NarrativeState.capitulo)[0].nome, 10, FRACO))
 	h.add_child(wv)
 	# item rápido (Q): bandagens / pão
 	var qv := VBoxContainer.new()
@@ -446,7 +446,7 @@ var _sel_item := ""
 
 func _tab_names() -> Array:
 	var t := []
-	for e in ItemDB.EQUIP:
+	for e in ItemDB.equip_list(NarrativeState.capitulo):
 		t.append(e.slot)
 	t.append("Itens")
 	t.append("Registros")
@@ -491,7 +491,7 @@ func _build_window() -> void:
 	# chips de material
 	var cv := VBoxContainer.new()
 	cv.add_theme_constant_override("separation", 6)
-	cv.add_child(_label("Material da armadura", FS_PEQ, FRACO))
+	cv.add_child(_label("Material", FS_PEQ, FRACO))
 	_chips = HFlowContainer.new()
 	_chips.add_theme_constant_override("h_separation", 6)
 	_chips.add_theme_constant_override("v_separation", 6)
@@ -589,7 +589,7 @@ func _fill_window() -> void:
 	for c in _chips.get_children():
 		c.queue_free()
 	var seen := {}
-	for e in ItemDB.EQUIP:
+	for e in ItemDB.equip_list(NarrativeState.capitulo):
 		if seen.has(e.material):
 			continue
 		seen[e.material] = true
@@ -610,7 +610,7 @@ func _fill_window() -> void:
 	elif tab_name == "Registros":
 		_detail_records()
 	else:
-		_detail_equip(ItemDB.EQUIP[_tab])
+		_detail_equip(ItemDB.equip_list(NarrativeState.capitulo)[_tab])
 
 func _detail_equip(e: Dictionary) -> void:
 	_detail.add_child(_label(_spaced(e.slot), FS_PEQ, FRACO))
@@ -633,7 +633,7 @@ func _detail_stats() -> void:
 		lines.append("vida        %3d / %d" % [roundi(c.vida), roundi(c.vida_max)])
 		lines.append("estamina    %3d / %d" % [roundi(maxf(c.estamina, 0.0)), roundi(c.max_estamina())])
 		lines.append("equilíbrio  %3d" % roundi(c.equilibrio_max))
-	lines.append("defesa      %3d" % ItemDB.defesa_total())
+	lines.append("defesa      %3d" % ItemDB.defesa_total(NarrativeState.capitulo))
 	lines.append("dano        +%d%%" % roundi(Inventory.bonus("dano") * 100))
 	lines.append("estamina    +%d%%" % roundi(Inventory.bonus("estamina") * 100))
 	_detail.add_child(_label("\n".join(lines), FS_PEQ, FRACO))

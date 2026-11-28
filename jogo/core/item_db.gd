@@ -103,9 +103,29 @@ const EQUIP := [
 		"icone": [" _____ ", "|  +  |", "| -+- |", " \\ + / ", "  \\_/  "]},
 ]
 
-static func defesa_total() -> int:
+## Antes da cruzada (prólogo): Aren ainda é só cartógrafo.
+const EQUIP_PROLOGO := [
+	{"slot": "Corpo", "nome": "Gibão de viagem", "glifo": "+", "material": "&o, Lã", "defesa": 0,
+		"descricao": "Lã marrom, cotovelos remendados. Roupa de quem anda muito e luta pouco.",
+		"icone": [" _____ ", "| ::: |", "| ::: |", " \\___/ "]},
+	{"slot": "Cinto", "nome": "Cinto com estojo", "glifo": "=", "material": "=-. Couro", "defesa": 0,
+		"descricao": "Um estojo de couro com carvão, régua e um compasso torto.",
+		"icone": ["[==o==]", "  |#|  "]},
+	{"slot": "Caderno", "nome": "Caderno de mapas", "glifo": "#", "material": "Oo. Papel", "defesa": 0,
+		"descricao": "As páginas do fim ainda estão em branco.",
+		"icone": [" ______ ", "|~ ~ ~ |", "|  ~ ~ |", "|______|"]},
+	{"slot": "Botas", "nome": "Botas gastas", "glifo": ">", "material": "=-. Couro", "defesa": 0,
+		"descricao": "Couro fino. Conhecem toda estrada até o mar.",
+		"icone": ["  |  |  ", "(__)(__)"]},
+]
+
+## Equipamento conforme o momento da história.
+static func equip_list(capitulo: String) -> Array:
+	return EQUIP_PROLOGO if capitulo == "prologo" else EQUIP
+
+static func defesa_total(capitulo := "") -> int:
 	var t := 0
-	for e in EQUIP:
+	for e in equip_list(capitulo):
 		t += int(e.defesa)
 	return t
 

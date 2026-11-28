@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=32 format=3]
+[gd_resource type="Resource" load_steps=33 format=3]
 
 [ext_resource type="Script" path="res://render/ascii/ascii_material_set.gd" id="1_set"]
 [ext_resource type="Script" path="res://render/ascii/ascii_material_def.gd" id="2_def"]
@@ -316,6 +316,22 @@ palette_strength = 0.05
 halo = true
 glow = Color(0.5, 0.35, 0.2, 1)
 
+[sub_resource type="Resource" id="m24"]
+script = ExtResource("2_def")
+name = "personagem com roupa comum (prólogo): cores reais, pouco tingidas"
+cell_size = 0
+ramp = " .:-=+oO0@"
+black = 0.0
+white = 0.3
+gamma = 0.7
+min_value = 0.5
+tint = Color(0.62, 0.48, 0.34, 1)
+tint_strength = 0.12
+gain = 1.5
+palette_strength = 0.05
+halo = true
+glow = Color(0.35, 0.26, 0.18, 1)
+
 [sub_resource type="Gradient" id="pal_noite"]
 offsets = PackedFloat32Array(0, 0.25, 0.6, 1)
 colors = PackedColorArray(0.012, 0.016, 0.03, 1, 0.1, 0.17, 0.26, 1, 0.38, 0.52, 0.66, 1, 0.86, 0.92, 1, 1)
@@ -338,6 +354,6 @@ colors = PackedColorArray(0.015, 0.02, 0.025, 1, 0.12, 0.15, 0.18, 1, 0.38, 0.44
 
 [resource]
 script = ExtResource("1_set")
-materials = Array[Resource]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17"), SubResource("m18"), SubResource("m19"), SubResource("m20"), SubResource("m21"), SubResource("m22"), SubResource("m23")])
+materials = Array[Resource]([SubResource("m0"), SubResource("m1"), SubResource("m2"), SubResource("m3"), SubResource("m4"), SubResource("m5"), SubResource("m6"), SubResource("m7"), SubResource("m8"), SubResource("m9"), SubResource("m10"), SubResource("m11"), SubResource("m12"), SubResource("m13"), SubResource("m14"), SubResource("m15"), SubResource("m16"), SubResource("m17"), SubResource("m18"), SubResource("m19"), SubResource("m20"), SubResource("m21"), SubResource("m22"), SubResource("m23"), SubResource("m24")])
 palettes = Array[Gradient]([SubResource("pal_noite"), SubResource("pal_veyr"), SubResource("pal_dia"), SubResource("pal_crepusculo"), SubResource("pal_chuva")])
 palette_names = PackedStringArray("Ponte de Arken (noite)", "Campos de Veyr (dia nublado)", "Ponte de Arken (dia)", "Crepúsculo", "Chuva")

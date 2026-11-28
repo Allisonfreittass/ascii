@@ -138,4 +138,6 @@ godot --path jogo -- --scene=titulo --shot=/tmp/t.png [--titulo-final]
 
 As garantias de §6 passam: cada final é alcançável a partir de qualquer promessa; nenhuma escolha isolada leva ao Final III; o Final IV nunca acontece com Mara "com alguém".
 
+**Sobre o texto:** as falas de Mara e Aren no prólogo são o roteiro palavra por palavra; só as falas dos objetos da cena 1 são provisórias. Reescrever é editar `jogo/narrative/ink/prologo.ink`.
+
 **Ainda falta:** o `narrative/flags.md` gerado dos `VAR`; as falas dos objetos da cena 1 são provisórias (o roteiro só lista os objetos); os demais capítulos em Ink.
