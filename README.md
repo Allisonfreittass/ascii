@@ -7,6 +7,7 @@ RPG de exploração com combate difícil e estética de ASCII generativo. Um car
 ### Roteiro
 - [`roteiro/o-ultimo-mapa.md`](roteiro/o-ultimo-mapa.md): roteiro narrativo principal, v1.1.
 - [`roteiro/correcoes-v1.1.md`](roteiro/correcoes-v1.1.md): o que mudou desde a v1.0 e por quê.
+- [`roteiro/revisao-v1.2.md`](roteiro/revisao-v1.2.md): revisão completa, despedida reescrita e o que falta escrever.
 
 ### Técnico
 - [`tecnico/arquitetura.md`](tecnico/arquitetura.md): visão geral, motor, estrutura do projeto e fluxo de dados. **Comece por aqui.**

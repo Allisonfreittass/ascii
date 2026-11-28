@@ -24,6 +24,12 @@ var _visible_chars := 0.0
 var _sel := 0
 var _guard := 0.0
 var _player: Node
+# escolha com tempo: a opção "# silencio # tempo:N" é escolhida se o jogador
+# hesitar. A espera aparece como os toques da corneta, não como cronômetro.
+var _timer := -1.0
+var _timer_total := 0.0
+var _silent_index := -1
+var _horn: Label
 
 func _ready() -> void:
 	layer = 11
@@ -67,6 +73,8 @@ func _ready() -> void:
 	_choices = VBoxContainer.new()
 	_choices.add_theme_constant_override("separation", 6)
 	v.add_child(_choices)
+	_horn = _label("", 13, Color(0.85, 0.7, 0.45))
+	v.add_child(_horn)
 	_hint = _label("", 11, FRACO)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(_hint)
@@ -115,19 +123,49 @@ func _advance() -> void:
 			_speaker.text = _spaced("Aren")
 			_text.text = ""
 			_sel = 0
+			_timer = -1.0
+			_silent_index = -1
+			for c in _cur.choices:
+				var tempo := -1.0
+				var silent := false
+				for t in c.tags:
+					if t.begins_with("tempo:"):
+						tempo = float(t.substr(6))
+					if t == "silencio":
+						silent = true
+				if silent and tempo > 0.0:
+					_silent_index = c.index
+					_timer = tempo
+					_timer_total = tempo
 			_draw_choices()
-			_hint.text = "1–%d ou ↑↓ — escolher  ·  E — confirmar" % _cur.choices.size()
+			var nvis: int = _cur.choices.size() - (1 if _silent_index >= 0 else 0)
+			_hint.text = "1–%d ou ↑↓ — escolher  ·  E — confirmar" % nvis
 
 func _draw_choices() -> void:
 	for c in _choices.get_children():
 		c.queue_free()
 	for c in _cur.choices:
+		if c.index == _silent_index:
+			continue  # o silêncio não é uma linha: é não escolher a tempo
 		var on: bool = c.index == _sel
-		var l := _label("%s [%d]  %s" % [">" if on else " ", c.index + 1, c.text], 16, COR_LOCUTOR.AREN if on else FRACO)
+		var num: int = c.index + 1 - (1 if _silent_index >= 0 and c.index > _silent_index else 0)
+		var l := _label("%s [%d]  %s" % [">" if on else " ", num, c.text], 16, COR_LOCUTOR.AREN if on else FRACO)
 		_choices.add_child(l)
 
 func _process(delta: float) -> void:
 	_guard -= delta
+	if _panel.visible and _cur.get("type", "") == "choices" and _timer > 0.0:
+		_timer -= delta
+		var played := clampi(int((1.0 - _timer / _timer_total) * 3.0) + 1, 1, 3)
+		var marks := PackedStringArray()
+		for i in 3:
+			marks.append("~~~" if i < played else "   ")
+		_horn.text = "a corneta toca  " + "  ".join(marks)
+		if _timer <= 0.0:
+			_horn.text = ""
+			_pick(_silent_index)
+	elif _horn.text != "":
+		_horn.text = ""
 	if _panel.visible and _cur.get("type", "") == "line" and _text.visible_characters < _text.text.length():
 		_visible_chars += delta * CPS * float(Profile.config.get("texto", 1.0))
 		_text.visible_characters = int(_visible_chars)
@@ -149,15 +187,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		var n: int = _cur.choices.size()
 		if event is InputEventKey and event.pressed and not event.echo:
 			var k: int = event.physical_keycode
-			if k >= KEY_1 and k <= KEY_9 and k - KEY_1 < n:
-				_pick(k - KEY_1)
+			var visible_idx := []
+			for c in _cur.choices:
+				if c.index != _silent_index:
+					visible_idx.append(c.index)
+			if k >= KEY_1 and k <= KEY_9 and k - KEY_1 < visible_idx.size():
+				_pick(visible_idx[k - KEY_1])
 				get_viewport().set_input_as_handled()
 				return
-			if k == KEY_UP or k == KEY_W:
-				_sel = posmod(_sel - 1, n)
-				_draw_choices()
-			elif k == KEY_DOWN or k == KEY_S:
-				_sel = posmod(_sel + 1, n)
+			if k == KEY_UP or k == KEY_W or k == KEY_DOWN or k == KEY_S:
+				var step := -1 if (k == KEY_UP or k == KEY_W) else 1
+				_sel = posmod(_sel + step, n)
+				if _sel == _silent_index:
+					_sel = posmod(_sel + step, n)
 				_draw_choices()
 		if confirm:
 			_pick(_sel)

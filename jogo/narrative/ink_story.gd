@@ -43,6 +43,7 @@ var _ip := -1
 var _pending: Dictionary = {}
 var _current_knot := ""
 var _errors: Array[String] = []
+var _group_count := {}
 
 # ---------------------------------------------------------------- carga
 func load_files(paths: Array) -> void:
@@ -250,6 +251,10 @@ func _compile_block_cond(lines: Array, i: int, knot: String) -> int:
 func _compile_choices(lines: Array, i: int, knot: String) -> int:
 	var choices: Array = []
 	var group := _emit(["choices", choices, -1])
+	# vários grupos no mesmo nó precisam de ids diferentes (opções "*" somem
+	# depois de escolhidas pelo id)
+	var group_n: int = _group_count.get(knot, 0)
+	_group_count[knot] = group_n + 1
 	var ends: Array[int] = []
 	while i < lines.size():
 		var l: Line = lines[i]
@@ -281,7 +286,7 @@ func _compile_choices(lines: Array, i: int, knot: String) -> int:
 			shown = (text.substr(0, lb) + text.substr(lb + 1, rb - lb - 1)).strip_edges()
 			printed = (text.substr(0, lb) + text.substr(rb + 1)).strip_edges()
 		var c := {"text": shown, "tags": parts[1], "sticky": sticky, "cond": cond, "ip": _ops.size(),
-			"id": "%s.%d" % [knot, choices.size()], "line": l.num}
+			"id": "%s.%d" % [knot, choices.size()] if group_n == 0 else "%s.g%d.%d" % [knot, group_n, choices.size()], "line": l.num}
 		choices.append(c)
 		if printed != "":
 			_emit(["text", printed, parts[1]])

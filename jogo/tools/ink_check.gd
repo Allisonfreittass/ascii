@@ -38,19 +38,23 @@ func run(s: InkStory, picks: Array) -> Dictionary:
 	return {"lines": lines, "tags": tags, "chosen": chosen}
 
 func _init() -> void:
-	for pick in [0, 1, 2]:
+	for pick in [0, 1, 2, 3]:
 		var s := InkStory.new()
 		s.host = Host.new()
 		s.load_files(["res://narrative/ink/prologo.ink"])
 		check("sem erros de leitura", s.errors().is_empty(), str(s.errors()))
 		s.start("cena2_despedida")
-		var r := run(s, [pick])
-		var want: String = ["esperar", "viver", "escolher"][pick]
-		var tend: String = ["tend:imposicao=1", "tend:fuga=1", "tend:presenca=1"][pick]
+		var r := run(s, [pick, pick % 3])
+		var want: String = ["neves", "nao_espere", "medo", "silencio"][pick]
+		var tend: String = ["tend:imposicao=1", "tend:fuga=1", "tend:presenca=1", "tend:fuga=1"][pick]
 		check("escolha %d grava prologo_promessa=%s" % [pick, want], s.get_variable("prologo_promessa") == want, str(s.get_variable("prologo_promessa")))
-		check("escolha %d traz a tag %s" % [pick, tend], r.chosen.size() == 1 and (r.chosen[0].tags as Array).has(tend), str(r.chosen))
+		check("escolha %d traz a tag %s" % [pick, tend], r.chosen.size() == 2 and (r.chosen[0].tags as Array).has(tend), str(r.chosen.size()))
+		check("gesto %d gravado" % pick, s.get_variable("prologo_gesto") == ["mao", "bussola", "nada"][pick % 3])
 		check("escolha %d termina na partida" % pick, r.tags.has("cena:partida"), str(r.tags))
-		check("escolha %d imprime a fala de Aren" % pick, r.lines.size() >= 8, "%d linhas" % r.lines.size())
+		check("escolha %d tem a cena inteira" % pick, r.lines.size() >= 12, "%d linhas" % r.lines.size())
+		s.start("cap1_lembranca")
+		var eco := run(s, [])
+		check("eco da promessa %d no capítulo 1" % pick, eco.lines.size() >= 1, str(eco.lines))
 	var s2 := InkStory.new()
 	s2.load_files(["res://narrative/ink/prologo.ink"])
 	s2.start("cena1_mara")
@@ -60,7 +64,8 @@ func _init() -> void:
 	check("falas com locutor", r2.tags.has("fala:MARA") and r2.tags.has("fala:AREN"))
 	s2.start("cena1_mara")
 	var r3 := run(s2, [])
-	check("conversa de novo vai para 'depois'", r3.lines.size() == 1 and r3.lines[0].begins_with("O sol"), str(r3.lines))
+	check("conversa de novo vai para 'depois'", r3.lines.size() == 2 and r3.lines[0].begins_with("O sol"), str(r3.lines))
+	check("círculo do mapa lembrado", s2.get_variable("prologo_circulo") == true)
 	s2.start("cena1_arvore")
 	run(s2, [])
 	s2.start("cena1_arvore")

@@ -312,67 +312,123 @@ Mara aponta para uma área vazia.
 
 **MARA:** Pode. Se tiver honestidade suficiente para admitir que não conhece o lugar.
 
+Ela tira o carvão da mão dele.
+
+**MARA:** Eu faço assim quando não sei.
+
+No espaço vazio, ela traça uma linha curta que termina num pequeno círculo.
+
+**MARA:** Quer dizer: alguém esteve aqui e ainda não entendeu.
+
+O jogador escolhe (primeira escolha do jogo, sem peso de tendência; ensina a escolher):
+
+- **Deixar o círculo.** **AREN:** Vai ficar feio. **MARA:** Vai ficar verdadeiro.
+- **Apagar com o polegar.** O círculo vira uma mancha cinza. Mara ri, sem muita vontade. **MARA:** Um dia você vai deixar um.
+
 Ela devolve o mapa.
 
 O jogador recebe o primeiro objeto importante: **Mapa de Lúmen**.
 
+> O círculo é a marca de Mara. Ele volta no Cap. 3 (a árvore da casa antiga) e no Cap. 6 (o mapa novo dela, cheio de círculos).
+
 ## Cena 2 — A despedida
+
+> **Revisão v1.2.** A escolha original não tinha peso: as três respostas eram posturas com nome, nenhuma custava nada e nada no jogo voltava a elas. Agora a promessa da premissa ("antes das primeiras neves") é uma das opções, o silêncio é uma escolha com tempo, um gesto fecha a cena e cada resposta tem eco no Cap. 1 e no Cap. 6. Técnicas em `.claude/skills/roteiro-escolhas`.
 
 Alguns meses depois, o exército chega à cidade.
 
 Aren recebe ordens para integrar uma unidade de reconhecimento da cruzada.
 
-Na noite anterior à partida, Mara o encontra próximo ao portão.
+Na noite anterior à partida, Mara o encontra próximo ao portão. Ela está sentada na mureta, com a bússola dela no colo. Não olha para ele quando fala.
 
 **MARA:** Quanto tempo?
 
 **AREN:** Não sei.
 
+Ela gira a bússola. A agulha treme e volta para o norte.
+
 **MARA:** Antes das primeiras neves?
 
-Aren não responde imediatamente.
+Longe, no acampamento, a corneta toca a primeira vez. Ela chama os que partem ao amanhecer e vai tocar três vezes.
 
 **MARA:** Se a guerra durar mais do que você espera, o que eu devo fazer?
 
-O jogador escolhe uma resposta.
+O jogador escolhe enquanto a corneta toca. Se não escolher até o terceiro toque, Aren não responde.
 
-### Escolha A — "Espere por mim."
+### Escolha A — "Antes das primeiras neves. Eu prometo." (imposição 1)
 
-**AREN:** Espere por mim.
+**AREN:** Antes das primeiras neves. Eu prometo.
 
-Mara observa o rosto dele.
+Ela finalmente olha para ele.
 
-**MARA:** E se eu cansar?
+**MARA:** Você não gosta de prometer o que não pode medir.
 
-**AREN:** Você não vai.
+**AREN:** Dessa vez eu meço.
 
-Ela não responde.
+Mara quase sorri. Guarda a frase como quem guarda uma moeda que talvez não valha nada.
 
-### Escolha B — "Viva como quiser. Eu volto quando puder."
+**MARA:** Então eu vou contar os invernos.
 
-**AREN:** Viva como quiser. Eu volto quando puder.
+*Custo:* é a promessa da premissa, a que ele vai quebrar. Decide por ela quanto tempo esperar.
 
-**MARA:** Você fala como se isso fosse simples.
+### Escolha B — "Não espere por mim." (fuga 1)
 
-**AREN:** Não é.
+**AREN:** Não espere por mim.
 
-**MARA:** Então por que parece que está tentando tornar simples?
+A agulha da bússola para.
 
-Aren olha para o portão.
+**MARA:** Você está me dando liberdade ou está fugindo dela?
 
-### Escolha C — "Queria poder escolher isso com você."
+Aren não responde.
 
-**AREN:** Não sei. Queria poder escolher isso com você.
+**MARA:** Tudo bem. Eu entendi.
 
-Mara segura o mapa.
+Ela diz isso como quem não entendeu.
 
-**MARA:** Pelo menos isso é verdade.
+*Custo:* parece generosidade e é distância. Livra Aren de dever alguma coisa.
 
-Ela dobra o mapa cuidadosamente.
+### Escolha C — "Não sei. E isso me dá medo." (presença 1)
 
-**MARA:** Vou guardar.
+**AREN:** Não sei. E isso me dá medo.
+
+Mara fecha a bússola.
+
+**MARA:** É a primeira coisa que você me diz hoje que não parece um mapa.
+
+Ela encosta a cabeça no ombro dele. Os dois ficam quietos até a corneta tocar de novo.
+
+*Custo:* não dá a ela nenhuma certeza para segurar nos anos seguintes.
+
+### Escolha D — silêncio (fuga 1, só se o jogador não responder a tempo)
+
+A corneta toca a terceira vez. Aren não diz nada.
+
+Mara espera. Depois guarda a bússola no bolso, devagar, como quem guarda a resposta que não veio.
+
+**MARA:** Tudo bem. Também é uma resposta.
+
+*Custo:* o jogo não pune a hesitação; ela simplesmente vira a resposta de Aren, que é um homem evasivo.
+
+### O gesto
+
+Ela se levanta e estende a mão. Na palma, a bússola.
+
+**MARA:** Leva. Para não errar o caminho de volta.
+
+O jogador escolhe:
+
+- **Segurar a mão dela, não a bússola** (presença 1). **AREN:** Fica com ela. Eu volto pelo mapa. Mara aperta a mão dele uma vez e solta.
+- **Pegar a bússola.** Ainda está quente. Ela recolhe a mão antes que ele possa segurá-la. *(Aren leva a Bússola de Mara, item de história.)*
+- **Ir sem pegar nada** (fuga 1). **AREN:** Se eu levar, vou olhar para ela todo dia. **MARA:** Então olha. Ele já está de costas.
+
+Em todos os ramos, o **mapa fica com Aren** (o Cap. 6 depende disso; a v1.1 dava o mapa a Mara na Escolha C).
 
 A escolha não determina o final. Ela estabelece o tipo de promessa que Aren fez e o que terá de enfrentar quando retornar.
+
+### Ecos
+
+- **Cap. 1, chegada (ano 15):** uma linha de lembrança muda com a resposta. A: "Treze invernos. Treze neves. Ele contou todas." · B: "Ele disse a ela para não esperar. Nunca soube se ela obedeceu." · C: "Ele disse que tinha medo. Foi a última coisa verdadeira que disse a ela." · D: "Ele não respondeu. Treze anos depois, ainda procura a resposta." Se pegou a bússola: "No bolso, a bússola dela. A agulha ainda treme antes de achar o norte."
+- **Cap. 6, Cena 3 (A carta):** ver o eco da promessa escrito lá.
 
 ## Cena 3 — A partida
 
@@ -1388,6 +1444,14 @@ Mara reconhece a própria caligrafia.
 **MARA:** Eu não sabia o que você faria. Mas sabia o que eu precisava dizer.
 
 Mara devolve a carta.
+
+> **Eco do prólogo (v1.2).** Antes de perguntar pelo mapa, Mara lembra a noite do portão, com as palavras exatas:
+>
+> - A ("Eu prometo"): **MARA:** Você prometeu as primeiras neves. Eu contei. Parei no quinto inverno. Não porque cansei. Porque percebi que estava contando por você.
+> - B ("Não espere por mim"): **MARA:** Você me disse para não esperar. Eu esperei assim mesmo. Demorei anos para entender que você tinha razão, e que isso não era um presente.
+> - C ("Tenho medo"): **MARA:** Na noite do portão, você disse que tinha medo. Foi nisso que eu me segurei. Não na promessa. No medo. Era a única coisa sua que eu sabia que era verdade.
+> - D (silêncio): **MARA:** Você não respondeu, naquela noite. Durante muito tempo eu completei a frase por você. Cada ano de um jeito.
+> - Se Aren levou a bússola, ele a devolve aqui. Mara não a pega de volta: **MARA:** Ela já sabe o seu caminho. O meu, eu aprendi sem ela.
 
 **MARA:** Você ainda tem o mapa?
 

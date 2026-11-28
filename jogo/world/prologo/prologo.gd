@@ -464,8 +464,11 @@ func _harness() -> void:
 			if dbx._cur.get("type", "") == "choices":
 				break
 			dbx._advance()
-		await get_tree().create_timer(0.4).timeout
+		await get_tree().create_timer(6.0).timeout  # deixa a corneta tocar duas vezes
 		get_viewport().get_texture().get_image().save_png(path)
+		if "--wait-silence" in args:
+			await get_tree().create_timer(9.0).timeout
+			print("PROLOGO depois de esperar: promessa = %s" % NarrativeState.get_flag("prologo.promessa"))
 		get_tree().quit()
 		return
 	if pick >= 0:

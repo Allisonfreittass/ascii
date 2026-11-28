@@ -23,6 +23,13 @@ const ITEMS := {
 		"descricao": "Desenhado com Mara antes da partida. As estradas não são mais as mesmas.",
 		"icone": [" ________ ", "|~ /\\  ~ |", "| /  \\_x |", "|~~__/  ~|", " '------' "],
 	},
+	"bussola_mara": {
+		"nome": "A bússola de Mara",
+		"glifo": "*",
+		"tipo": Tipo.HISTORIA,
+		"descricao": "Ela deu para ele não errar o caminho de volta. A agulha ainda treme antes de achar o norte.",
+		"icone": ["  ___  ", " / N \\ ", "|  *  |", " \\___/ "],
+	},
 	"carta_sem_destinatario": {
 		"glifo": "?",
 		"nome": "Carta sem destinatário",

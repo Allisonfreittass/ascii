@@ -1022,8 +1022,13 @@ func _start_state() -> void:
 		if not Inventory.has("mapa_lumen"):
 			Inventory.add("mapa_lumen", 1, true)
 		await get_tree().create_timer(1.2).timeout
-		Events.subtitle.emit("", "Ano 15. A carta chegou quando ele já estava longe demais para responder.", 4.0)
+		Events.subtitle.emit("", "Ano 16. A carta chegou há um ano, quando ele já estava longe demais para responder.", 4.0)
 		Inventory.add("carta_mara")
+		if NarrativeState.get_flag("prologo.gesto", "") == "bussola":
+			Inventory.add("bussola_mara", 1, true)
+		# eco da promessa do prólogo (narrative/ink/prologo.ink, cap1_lembranca)
+		await get_tree().create_timer(4.6).timeout
+		InkBridge.run("cap1_lembranca")
 		SaveSystem.request_save("capítulo 1")
 	elif Inventory.order.is_empty():
 		# início direto na ponte (testes, editor): o que o roteiro diz que ele carrega
