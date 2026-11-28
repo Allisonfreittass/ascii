@@ -169,6 +169,29 @@ func _init() -> void:
 		check("Tovan %d grava %s" % [pick, porto[pick]], t.get_variable("cap3_porto") == porto[pick])
 		t.start("cap3_tovan")
 		check("Tovan %d tem eco na volta" % pick, run(t, []).lines.size() == 1)
+	# ---- Cap. 3, Cena 6: as cartas (segunda visita a Neris)
+	var p1 := InkStory.new()
+	p1.load_files(files3)
+	p1.start("cap3_neris")
+	run(p1, [0])
+	p1.start("cap3_neris")
+	var rp2 := run(p1, [])
+	check("pressionou: segunda visita sem cartas", p1.get_variable("cap3_cartas") == "" and rp2.lines.any(func(l): return l.contains("trancada")))
+	var gestos := ["devolveu", "guardou", "releu"]
+	for pick in 3:
+		var c3 := InkStory.new()
+		c3.load_files(files3)
+		c3.start("cap3_neris")
+		run(c3, [3])
+		c3.start("cap3_neris")
+		var rc := run(c3, [pick])
+		check("cartas %d: lê a última e grava %s" % [pick, gestos[pick]], c3.get_variable("cap3_cartas") == gestos[pick] and rc.lines.any(func(l): return l.contains("disposto a ficar")))
+		check("cartas %d: Neris indica Salmar" % pick, c3.get_variable("cap3_salmar") == true and rc.lines.any(func(l): return l.contains("Salmar")))
+		c3.start("cap3_neris")
+		check("cartas %d: terceira visita é curta" % pick, run(c3, []).lines.size() == 1)
+		c3.start("cap6_neris")
+		var e6 := run(c3, [])
+		check("cartas %d: eco no Cap. 6 coerente" % pick, e6.lines.any(func(l): return l.contains("levou uma")) == (pick == 1))
 	# ---- Cap. 6, Cena 5: as duas vidas de Mara e a insistência
 	for vida in ["sozinha", "com_alguem"]:
 		for first in 3:

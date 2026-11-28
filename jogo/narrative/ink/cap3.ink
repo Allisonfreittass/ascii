@@ -9,6 +9,7 @@ VAR cap3_neris_respeitou = false
 
 // ---------------------------------------------------------------- Cena 1
 == cap3_guarda ==
+{cap3_procura != "": A guarda risca mais uma linha na lista. Não é o nome dele. -> END}
 A guarda do portão confere uma lista. Para no nome dele e volta a olhar o rosto.
 Aren? # fala:GUARDA
 Sim. # fala:AREN
@@ -46,6 +47,7 @@ Ela abre caminho. Não deseja boa sorte.
 
 // ---------------------------------------------------------------- Cena 5
 == cap3_neris ==
+{cap3_neris != "": -> segunda_visita}
 A oficina está fechada. Uma mulher varre a serragem de um balcão vazio.
 Você é Aren? # fala:NERIS
 Sou. # fala:AREN
@@ -91,6 +93,62 @@ Não são minhas para entregar. # fala:NERIS
   Ela disse que você nunca aceitava um não sem desenhar um caminho em volta dele. # fala:NERIS
   Volte outro dia. # fala:NERIS
 - -> END
+= segunda_visita
+{cap3_neris == "pressionou": Neris está varrendo. Não levanta os olhos. A gaveta continua trancada. -> END}
+{cap3_neris == "perguntou": -> escolha}
+{cap3_cartas != "": Neris acena com a cabeça e continua o que estava fazendo. A gaveta está fechada. -> END}
+-> cap3_cartas
+
+// ---------------------------------------------------------------- Cena 6
+// As cartas que não chegaram (roteiro, Cap. 3, Cena 6). Só na segunda visita,
+// se Aren respeitou o "não" na primeira. Ler, sem levar. Neris indica Salmar.
+// Se ele pressionou, Salmar chega pelo caminho alternativo (Cap. 5).
+VAR cap3_cartas = ""
+VAR cap3_salmar = false
+
+== cap3_cartas ==
+Neris abre a gaveta sem dizer nada. Tira um maço amarrado com barbante e põe no balcão, entre os dois.
+Aqui. Sem levar. # fala:NERIS
+Ela volta para a bancada, de costas, como quem dá espaço.
+A primeira está datada do ano 5.
+"Hoje o vento virou para o norte e eu fui até o portão sem motivo. A estrada estava vazia. Voltei pelo caminho mais longo."
+A segunda, do ano 8. A letra é mais apertada.
+"Você escreve sobre rios e pontes. Eu queria uma linha sobre você. Uma. Eu leio as tuas cartas três vezes procurando, e só encontro o mapa."
+A terceira não tem data.
+"Não sei mais com quem eu falo quando escrevo. O homem das cartas manda distâncias e nomes de lugar. O que eu conhecia contava as pedras do caminho e errava as contas de propósito, para eu corrigir."
+A última está dobrada de outro jeito. O papel é mais novo.
+"Eu não precisava que ele vencesse a guerra. Precisava saber se, quando tudo desse errado, ele ainda saberia voltar para mim — não como herói, mas como alguém disposto a ficar."
+Aren fecha a carta.
+Ela ainda está viva? # fala:AREN
+Está. # fala:NERIS
+Você sabe onde? # fala:AREN
+Sei. # fala:NERIS
+Neris para o que está fazendo. Não se vira.
+Mas não vou decidir por ela se você deve encontrá-la. # fala:NERIS
+O maço continua no balcão. A última carta, aberta, em cima.
+* [Dobrar as cartas e devolver o maço.] # tend:presenca=2
+  ~ cap3_cartas = "devolveu"
+  Aren dobra cada carta no vinco que já tinham. Amarra o barbante do jeito que estava.
+  Neris recolhe o maço e guarda na gaveta. Desta vez não tranca.
+  A costa de Salmar. Tem um farol. # fala:NERIS
+  Foi o mais longe que ela conseguiu ir sem sair do mapa. # fala:NERIS
+* [Guardar a última no bolso.] # tend:imposicao=3
+  ~ cap3_cartas = "guardou"
+  Aren dobra a última carta e põe por dentro da armadura.
+  Neris vê. Leva um tempo para falar.
+  Eu disse sem levar. # fala:NERIS
+  Ela recolhe o resto do maço e tranca a gaveta.
+  Salmar. A costa. É o que você queria, não é? Um lugar. # fala:NERIS
+* [Ler a última de novo.] # tend:presenca=1
+  ~ cap3_cartas = "releu"
+  Aren lê de novo, devagar. Na segunda vez, a frase demora mais para acabar.
+  Neris espera. Quando ele devolve, ela guarda o maço inteiro.
+  Na costa de Salmar. Perto do farol. # fala:NERIS
+  Ela precisou de um lugar onde a luz voltasse sozinha toda noite. # fala:NERIS
+- Do lado de fora, alguém fecha uma janela.
+~ cap3_salmar = true
+~ map_note("oficina", "Salmar. A costa, perto do farol.", "neutro")
+-> END
 
 // Eco no Cap. 6: Neris escreveu para Mara depois da visita de Aren.
 == cap6_neris ==
@@ -98,6 +156,9 @@ Não são minhas para entregar. # fala:NERIS
 {cap3_neris == "pressionou": Mara não diz mais nada sobre isso.}
 {cap3_neris == "medo": A Neris me escreveu. Disse que você tinha medo de ler. Eu ri. Depois chorei. Nessa ordem.} # fala:MARA
 {cap3_neris == "aceitou": A Neris me escreveu. Disse que você aceitou não ler. Eu precisei ler a carta dela duas vezes.} # fala:MARA
+{cap3_cartas == "guardou": Ela também disse que você levou uma. A última.} # fala:MARA
+{cap3_cartas == "guardou": Mara estende a mão. Não pede. Espera.}
+{cap3_cartas == "devolveu": Ela disse que você amarrou o barbante do jeito que estava. Que ninguém faz isso.} # fala:MARA
 -> END
 
 // ---------------------------------------------------------------- Cena 2

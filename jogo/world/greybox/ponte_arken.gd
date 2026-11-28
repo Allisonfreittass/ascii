@@ -2201,7 +2201,7 @@ func _shot_harness() -> void:
 		res4.append(["anda pela rua até o arquivo sem cair", aren.global_position.x > 340.0 and lowest > 0.5, "x %.1f, menor y %.2f" % [aren.global_position.x, lowest]])
 		var found := []
 		for k in want:
-			if st3._npcs.has(k) and is_instance_valid(st3._npcs[k]) and st3._npcs[k].get_node("Falar").knot == want[k]:
+			if st3._npcs.has(k) and is_instance_valid(st3._npcs[k]) and st3._npcs[k].get_node("Falar").knot == want[k] and not st3._npcs[k].get_node("Falar").once:
 				found.append(k)
 		res4.append(["personagens das cenas com as conversas", found.size() == 4, str(found)])
 		res4.append(["arquivo e oficina entram no mapa", Cartography.level(&"arquivo") == 2 and Cartography.level(&"oficina") == 2, ""])

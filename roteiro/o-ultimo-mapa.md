@@ -1082,6 +1082,8 @@ Neris hesita.
 
 Ela entrega uma indicação geográfica: a costa de Salmar.
 
+> **Gesto (v1.3).** O maço fica no balcão, com a última carta aberta em cima. O jogador escolhe: **dobrar as cartas e devolver o maço** (presença 2; Neris guarda e, desta vez, não tranca a gaveta), **guardar a última no bolso** (imposição 3; "Eu disse sem levar.") ou **ler a última de novo** (presença 1). Eco no Cap. 6: se ele levou a carta, Mara sabe (Neris escreveu) e estende a mão, sem pedir. Texto jogável das três primeiras cartas e da cena em `jogo/narrative/ink/cap3.ink`.
+
 > **Caminho alternativo:** se o jogador pressionou Neris e não recebeu a segunda visita, a indicação de Salmar chega mais tarde, pelos mapas marítimos da Catedral de Halven (Cap. 5, Cena 2). A história nunca fica travada por uma escolha.
 
 ---

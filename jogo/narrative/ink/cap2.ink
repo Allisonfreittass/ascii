@@ -7,6 +7,7 @@ VAR cap2_elian = ""
 VAR cap2_elian_gesto = ""
 
 == cap2_elian ==
+{cap2_elian != "": Elian bate o pino da roda, duas vezes, como quem bate numa porta. Não levanta os olhos. -> END}
 Você sabe usar essas ferramentas? # fala:ELIAN
 Depende. # fala:AREN
 De quê? # fala:ELIAN

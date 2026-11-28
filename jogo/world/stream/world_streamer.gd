@@ -201,6 +201,9 @@ func _npc(root: Node3D, nm: String, pos: Vector3, rot: float, knot: String, prom
 	talk.knot = knot
 	talk.prompt = prompt
 	talk.reach = 1.8
+	# pode voltar a falar: o Ink tem o ramo da volta (e a Cena 6 do Cap. 3 é
+	# justamente a segunda visita a Neris)
+	talk.once = false
 	s.add_child(talk)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(s, 6)
