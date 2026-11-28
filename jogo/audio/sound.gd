@@ -30,6 +30,20 @@ const LOWS := [110.0, 146.67, 110.0, 132.0]
 const CHANTS := [[110.0, 123.75, 132.0, 123.75, 110.0], [146.67, 132.0, 146.67, 165.0, 146.67], [110.0, 132.0, 146.67, 132.0, 123.75, 110.0]]
 const MUSIC_DB := -24.0
 
+## Trilhas gravadas (feitas pelo usuário, em audio/). Se existirem, substituem a
+## música sintetizada: a ambientação toca em laço; ao entrar na arena de um
+## chefe, a faixa dele entra com transição e volta à ambientação quando o chefe
+## é resolvido ou Aren morre. ids = os de Events.boss_arena_entered.
+const TRACKS := {
+	"ambiente": "res://audio/ambinteacao.mp3",
+	"garran": "res://audio/boss1.mp3",            # Chefe 1, o Porta-Estandarte
+	"seris": "res://audio/boss2.mp3",             # Chefe 2, a Viúva do Cerco
+	"santo": "res://audio/boss3.mp3",             # Chefe 3, o Santo da Retirada
+	"homem_que_voltou": "res://audio/boss4.mp3",  # Chefe 4, o Homem que Voltou
+}
+const TRACK_DB := {"ambiente": -13.0, "chefe": -7.0}
+const TRACK_FADE := 3.0
+
 ## Volume base de cada efeito, em dB.
 const FX_DB := {"passo": -13.0, "armadura": -21.0, "aco": -4.0, "aco_perfeito": -3.0, "carne": -5.0,
 	"corte": -11.0, "corte_pesado": -9.0, "aviso": -5.0, "sacar": -15.0, "guardar": -15.0,
@@ -58,6 +72,12 @@ var start_silent := false
 ## Quantas vezes cada efeito tocou (testes).
 var counts := {}
 var _pads: Array[AudioStreamPlayer] = []
+var _tracks := {}                         # id -> AudioStream (carregadas)
+var _tplayers: Array[AudioStreamPlayer] = []
+var _tcur := 0
+var track_now := ""                       # faixa tocando (testes)
+var boss := ""                            # chefe cuja faixa deve tocar
+var _track_db := -80.0
 var _pad_cur := 0
 var _chord_i := 0
 var _chord_t := 0.0
@@ -86,6 +106,10 @@ func _ready() -> void:
 	Events.dialogue_started.connect(func(_k): _dialogue = true)
 	Events.dialogue_ended.connect(func(_k): _dialogue = false)
 	Events.telegraph.connect(func(src, at, _d): play("aviso", at))
+	_load_tracks()
+	Events.boss_arena_entered.connect(func(id): if _tracks.has(id): set_boss(id))
+	Events.boss_resolved.connect(func(id, _o): if id == boss: set_boss(""))
+	Events.actor_died.connect(func(a): if a and a.is_in_group("jogador"): set_boss(""))
 	# sem tela (ferramentas e testes headless) não há o que tocar
 	if DisplayServer.get_name() != "headless":
 		_task = WorkerThreadPool.add_task(_bake)
@@ -287,7 +311,59 @@ func sky_night() -> bool:
 ## Música: acordes lentos que se revezam, notas dedilhadas espaçadas e, de vez
 ## em quando, uma nota grave. Some no combate; mais rala à noite; respeita o
 ## silêncio (barramento Mundo) e o volume de música da configuração.
+func _load_tracks() -> void:
+	for id in TRACKS:
+		if ResourceLoader.exists(TRACKS[id]):
+			var st = load(TRACKS[id])
+			if st is AudioStream:
+				if "loop" in st:
+					st.loop = true
+				_tracks[id] = st
+	for i in 2:
+		var p := AudioStreamPlayer.new()
+		p.bus = &"Musica"
+		p.volume_db = -80.0
+		add_child(p)
+		_tplayers.append(p)
+
+## Troca a trilha para a do chefe `id` ("" = volta à ambientação).
+func set_boss(id: String) -> void:
+	boss = id
+
+func has_tracks() -> bool:
+	return _tracks.has("ambiente")
+
+## Trilhas gravadas: decide a faixa, faz a transição entre os dois tocadores e
+## o volume (a ambientação baixa em combate comum e um pouco à noite).
+func _tracks_music(delta: float, sky: Node) -> void:
+	var want := boss if boss != "" and _tracks.has(boss) else "ambiente"
+	if want != track_now:
+		track_now = want
+		_tcur = 1 - _tcur
+		var p := _tplayers[_tcur]
+		p.stream = _tracks[want]
+		p.volume_db = -60.0
+		p.play()
+	var base: float = TRACK_DB["chefe"] if want != "ambiente" else TRACK_DB["ambiente"]
+	if want == "ambiente":
+		if Telemetry.in_combat:
+			base -= 10.0
+		elif sky != null and sky.is_night():
+			base -= 3.0
+	var step := 60.0 / TRACK_FADE * delta
+	var cur := _tplayers[_tcur]
+	cur.volume_db = move_toward(cur.volume_db, base, step)
+	var old := _tplayers[1 - _tcur]
+	if old.playing:
+		old.volume_db = move_toward(old.volume_db, -60.0, step)
+		if old.volume_db <= -59.0:
+			old.stop()
+	_track_db = cur.volume_db
+
 func _music(delta: float, sky: Node) -> void:
+	if has_tracks():
+		_tracks_music(delta, sky)
+		return
 	var night: bool = sky != null and sky.is_night()
 	var target := MUSIC_DB - (4.0 if night else 0.0) + 2.5 * sin(Time.get_ticks_msec() * 0.00012)
 	if Telemetry.in_combat:

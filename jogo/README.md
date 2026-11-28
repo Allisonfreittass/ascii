@@ -123,7 +123,9 @@ Teste com pessoas: `producao/teste-m8.md`; números das sessões: `godot --headl
 
 ## Som (M8)
 
-Música (barramento Musica, volume próprio nas configurações), medieval: bordões de sanfona em quintas e oitavas (sem terças, como o organum), alaúde no modo dórico de lá, cantochão em quintas paralelas (vozes distantes) e um tambor de moldura longe, de dia. Some no combate. Ambiente: vento, rio, cachoeira, mar, chuva, trovão, grilos, pássaros, fogueira, folhas, sapos (noite), coruja e corvos.
+Trilhas gravadas (feitas pelo usuário, `audio/*.mp3`): `ambinteacao.mp3` toca em laço na exploração (baixa em combate comum e um pouco à noite); ao entrar na arena de um chefe, a faixa dele entra com transição de 3 s (`boss1` Garran, `boss2` Seris, `boss3` o Santo da Retirada, `boss4` o Homem que Voltou) e volta à ambientação quando o chefe é resolvido ou Aren morre. Ligação em `audio/sound.gd` (`TRACKS`). Sem os arquivos, toca a música sintetizada abaixo.
+
+Música sintetizada (reserva; barramento Musica, volume próprio nas configurações), medieval: bordões de sanfona em quintas e oitavas (sem terças, como o organum), alaúde no modo dórico de lá, cantochão em quintas paralelas (vozes distantes) e um tambor de moldura longe, de dia. Some no combate. Ambiente: vento, rio, cachoeira, mar, chuva, trovão, grilos, pássaros, fogueira, folhas, sapos (noite), coruja e corvos.
 
 Nada de arquivo de áudio: `audio/synth.gd` gera cada som ao abrir o jogo (≈1 s, numa thread) e `audio/sound.gd` (autoload `Sound`) mistura as camadas pelo lugar onde Aren está. A cena diz onde há água (`Sound.add_area` / `add_point`) e qual é o chão (`surface_at(pos)`: grama, terra, pedra, madeira, água). Na chuva, grama e terra viram lama e pisar numa poça é um respingo. Barramentos: Master (volume da configuração) ← Mundo (`Sound.silence()` / `unsilence()`) ← Ambiente (abaixa nas conversas) e Efeitos. O título começa em silêncio e o prólogo cala o mundo antes de "O ÚLTIMO MAPA".
 

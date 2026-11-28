@@ -2597,19 +2597,19 @@ func _audio_test(aren: Node3D) -> void:
 	var frogs_night := Sound.target_db("sapos")
 	skyn.hour = h0
 	res.append(["sapos na lagoa só à noite", frogs_day < -70.0 and frogs_night > -35.0, "dia %.0f dB, noite %.0f dB" % [frogs_day, frogs_night]])
-	# música: acordes revezando e notas dedilhadas
-	Sound.counts.erase("musica")
-	# a música sobe devagar a partir do silêncio; espera ela estar audível e
-	# agenda a próxima nota (o intervalo normal é sorteado entre 4 e 16 s)
-	for i in 40:
-		if Sound._music_db > -40.0:
-			break
-		await get_tree().create_timer(0.25).timeout
-	Sound._pluck_t = 0.5
-	await get_tree().create_timer(2.0).timeout
-	var st2 := Sound.stats()
-	res.append(["música toca (acordes e dedilhado)", Sound.counts.get("musica", 0) >= 1 and Sound._pads[Sound._pad_cur].playing and Sound.bank["acorde_la"][0].loop_mode == AudioStreamWAV.LOOP_FORWARD and Sound.bank.has("canto") and Sound.bank.has("tambor"),
-		"%d notas, acorde %s" % [Sound.counts.get("musica", 0), Sound.CHORD_ORDER[Sound._chord_i]]])
+	# música: trilhas gravadas (ambientação; faixa do chefe na arena, com volta)
+	# (o teste de passos acima já entra na arena e a faixa de Garran começa;
+	# volta à ambientação antes de conferir)
+	Sound.set_boss("")
+	await get_tree().create_timer(3.5).timeout
+	var amb_ok := Sound.has_tracks() and Sound.track_now == "ambiente" and Sound._tplayers[Sound._tcur].playing
+	Sound.set_boss("garran")
+	await get_tree().create_timer(3.5).timeout
+	var boss_ok := Sound.track_now == "garran" and Sound._tplayers[Sound._tcur].volume_db > -12.0 and not Sound._tplayers[1 - Sound._tcur].playing
+	Sound.set_boss("")
+	await get_tree().create_timer(3.5).timeout
+	var back_ok := Sound.track_now == "ambiente" and Sound._tplayers[Sound._tcur].playing
+	res.append(["trilhas: ambientação, chefe e volta", amb_ok and boss_ok and back_ok, "ambiente %s, chefe %s, volta %s (%d faixas)" % [amb_ok, boss_ok, back_ok, Sound._tracks.size()]])
 	# silêncio
 	Sound.silence(0.5)
 	await get_tree().create_timer(0.8).timeout
