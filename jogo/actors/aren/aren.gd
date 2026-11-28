@@ -732,6 +732,58 @@ func _tick_weapon(delta: float) -> void:
 		if _wpn_t >= DRAW_TIME:
 			_wpn_state = ""
 
+## Direção da lâmina (ponta) no espaço de Aren: x = direita, y = cima,
+## z = frente. Para cada golpe: preparação (fase 1), meio da janela ativa (1,5)
+## e impacto (2). Cortes varrem na horizontal passando pela frente; a estocada
+## aponta para a frente; o pesado sobe atrás da cabeça e desce na frente.
+## Medido com --swing-test (frente/lado/cima da ponta em cada fase).
+const LAMINA_GUARDA := Vector3(0.12, 0.6, 0.8)
+const LAMINA := {
+	&"corte": [Vector3(0.75, 0.35, -0.55), Vector3(0.15, 0.08, 1.0), Vector3(-0.85, 0.02, 0.5)],
+	&"corte_reverso": [Vector3(-0.8, 0.35, -0.45), Vector3(-0.1, 0.08, 1.0), Vector3(0.85, 0.02, 0.5)],
+	&"estocada": [Vector3(0.12, 0.12, 0.98), Vector3(0.04, 0.04, 1.0), Vector3(0.0, 0.0, 1.0)],
+	&"pesado": [Vector3(0.05, 0.75, -0.65), Vector3(0.02, 0.6, 0.8), Vector3(0.0, -0.45, 0.9)],
+	&"corte_largo": [Vector3(0.85, 0.3, -0.45), Vector3(0.1, 0.05, 1.0), Vector3(-0.9, 0.0, 0.4)],
+	&"investida": [Vector3(0.1, 0.4, 0.9), Vector3(0.05, 0.2, 1.0), Vector3(0.0, 0.1, 1.0)],
+	&"varredura": [Vector3(0.9, 0.1, -0.4), Vector3(0.0, 0.05, 1.0), Vector3(-0.9, 0.05, 0.4)],
+	&"chute": [Vector3(0.12, 0.6, 0.8), Vector3(0.12, 0.6, 0.8), Vector3(0.12, 0.6, 0.8)],
+}
+
+static func _slerp_dir(a: Vector3, b: Vector3, t: float) -> Vector3:
+	return Quaternion(a.normalized(), b.normalized()).slerp(Quaternion.IDENTITY, 1.0 - t) * a.normalized() if a.normalized().dot(b.normalized()) > -0.999 else a.lerp(b, t).normalized()
+
+## Direção da lâmina na fase atual do golpe (local de Aren).
+func _blade_dir() -> Vector3:
+	var k: Array = LAMINA.get(_anim_pose, [])
+	if k.is_empty():
+		return LAMINA_GUARDA
+	var p := atk_phase
+	if p < 1.0:
+		return _slerp_dir(LAMINA_GUARDA, k[0], Poses._ease(p))
+	if p < 1.5:
+		return _slerp_dir(k[0], k[1], (p - 1.0) / 0.5)
+	if p < 2.0:
+		return _slerp_dir(k[1], k[2], (p - 1.5) / 0.5)
+	if p < 2.3:
+		return (k[2] as Vector3).normalized()
+	return _slerp_dir(k[2], LAMINA_GUARDA, Poses._ease(clampf((p - 2.3) / 0.7, 0.0, 1.0)))
+
+## Orienta a espada para que a ponta (−Y do pivô) aponte para `dir` (local de
+## Aren), com a face larga voltada para cima/frente. Peso w.
+func _orient_sword(dir_local: Vector3, w: float) -> void:
+	if w <= 0.001 or not model.sword.is_inside_tree():
+		return
+	var b := global_transform.basis
+	var tip := (b * Vector3(dir_local.x, dir_local.y, -dir_local.z)).normalized()  # frente = −Z
+	var y_axis := -tip
+	var ref := b.y if absf(tip.dot(b.y)) < 0.95 else -b.z
+	var x_axis := ref.cross(y_axis).normalized()
+	var z_axis := x_axis.cross(y_axis).normalized()
+	var target := Basis(x_axis, y_axis, z_axis).orthonormalized()
+	var cur := model.sword.global_transform.basis.orthonormalized()
+	var q := cur.get_rotation_quaternion().slerp(target.get_rotation_quaternion(), clampf(w, 0.0, 1.0))
+	model.sword.global_transform = Transform3D(Basis(q), model.sword.global_transform.origin)
+
 ## Pose da mão alcançando o punho atrás do ombro (guardar e sacar).
 const POSE_BAINHA := {"sh_r_x": 165, "sh_r_z": 35, "el_r_x": 115, "torso_y": -12, "head_y": -10}
 ## Guarda de duas mãos: espada em diagonal à frente, ponta para cima.
@@ -786,6 +838,10 @@ func _apply_weapon_pose(delta: float) -> void:
 			model.sword.rotation.z = lerpf(model.sword.rotation.z, R.call(pd.get("sword_z", 0.0)), w)
 		model.torso.rotation.y += R.call(pd.get("torso_y", 0.0)) * w
 		model.root.position.y += float(pd.get("crouch", 0.0)) * w
+	# direção da lâmina: guarda (parado, andando) e golpes
+	if _drawn and _wpn_state == "" and model.sword.get_parent() == model.hand_mount:
+		var w_dir := maxf(_guard_w * (1.0 - _hold_w), _atk_w if estado == Estado.ATACANDO else 0.0)
+		_orient_sword(_blade_dir() if estado == Estado.ATACANDO else LAMINA_GUARDA, w_dir)
 	# defesa cruzada: a lâmina atravessa à frente do peito, na horizontal, com a
 	# ponta para a esquerda e um pouco para cima (orientação imposta no mundo)
 	if estado == Estado.DEFENDENDO and _drawn and _hold_w > 0.01:

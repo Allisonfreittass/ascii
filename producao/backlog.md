@@ -4,9 +4,10 @@ Pedidos registrados durante a fatia vertical que ficam para o polimento (M8) ou 
 
 | # | Pedido | Onde | Notas |
 |---|---|---|---|
-| 1 | **Ícones de itens normais**, não em arte ASCII. A carta, por exemplo, é difícil de ler. | HUD: aviso "OBTIDO", barra de itens, inventário | Revisa a decisão anterior (contêiner comum, itens em ASCII). Ícones desenhados (pixel art ou vetor pequeno) na camada nítida; o glifo em caixinha pode ficar só na barra rápida, se ainda ajudar. |
+| 1 | ~~**Ícones de itens normais**, não em arte ASCII.~~ **Feito.** | HUD: aviso "OBTIDO", barra de itens, inventário | `jogo/ui/hud/item_icon.gd` (`ItemIcon`): ícones vetoriais com contorno, um por item e um por peça de equipamento (`"eq:Elmo"`). Item novo no `ItemDB` precisa de um desenho ali (sem desenho: um círculo neutro). |
 | 2 | **Mundo contínuo, sem bordas e sem telas de load.** O jogo inteiro acontece num mundo só, carregado em chunks. | Arquitetura (`tecnico/arquitetura.md` §8) | Ver a decisão abaixo. Hoje cada região é uma cena com limites invisíveis e troca de cena (prólogo → ponte). |
-| 3 | **A espada some ao bloquear e atacar.** | Render/animação | Provável: a lâmina fica de lado para a câmera (2 cm de espessura) ou dentro da célula de 4 px de outro material na defesa cruzada e no golpe. Caminhos: lâmina mais larga no eixo da câmera, material próprio com contorno forte, ou rastro mais longo. |
+| 3 | ~~**A espada some ao bloquear e atacar.**~~ **Feito.** | Render/animação | Lâmina mais larga (7,5 × 3,5 cm), metal com valor mínimo 0,8 e contorno próprio no filtro (o metal contorna contra qualquer outro material, inclusive o corpo de Aren). |
+| 4 | ~~**O golpe parece ir para baixo.**~~ **Feito.** | Animação (`aren.gd`) | A direção da lâmina no mundo vem de chaves por golpe (`LAMINA`: preparo, meio, impacto), não de ângulos do pulso. Corte leve: de trás-direita para frente-esquerda na altura do peito; pesado: de cima-trás para a frente. Medir com `--swing-test`. |
 
 ## Decisão: mundo contínuo em chunks
 

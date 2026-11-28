@@ -184,7 +184,9 @@ func build(body: Node3D, aparencia := {}) -> void:
 		_sphere(sword, 0.022, Vector3(side * 0.175, -0.045, 0), STEEL, METAL)
 	_box(sword, Vector3(0.06, 0.04, 0.05), Vector3(0, -0.07, 0), STEEL, METAL)  # ricasso
 	var blade := MeshInstance3D.new()
-	blade.mesh = _blade_mesh(0.95, 0.06, 0.016)
+	# 7,5 cm de largura e 3,5 cm de espessura: mais grossa que o real para não
+	# sumir numa célula de 4 px quando fica de lado para a câmera
+	blade.mesh = _blade_mesh(0.98, 0.075, 0.035)
 	var bm := StandardMaterial3D.new()
 	bm.albedo_color = STEEL
 	bm.metallic = 0.6

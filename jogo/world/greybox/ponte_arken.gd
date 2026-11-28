@@ -1506,6 +1506,8 @@ func _shot_harness() -> void:
 			await _world_test(aren, path, a2.substr(13))
 	if "--carto-test" in args:
 		await _carto_test(aren, path)
+	if "--swing-test" in args:
+		await _swing_test(aren)
 	if "--combat-test" in args:
 		await _combat_test()
 	if "--flicker" in args:
@@ -1723,6 +1725,47 @@ func _ink_options(knot: String) -> Array:
 		if r.type == "end":
 			break
 	return []
+
+## Mede para onde a lâmina aponta (no espaço de Aren: frente, lado, cima) ao
+## longo de cada golpe: preparação, meio, impacto e fim.
+func _swing_test(aren: Node3D) -> void:
+	aren.model.put_sword(true)
+	aren._drawn = true
+	for id in [&"aren_leve", &"aren_leve_2", &"aren_leve_3", &"aren_pesado"]:
+		aren.revive(Vector3(0, 1.2, 10.5))
+		aren.rotation.y = 0.0
+		aren.model.put_sword(true)
+		aren._drawn = true
+		await get_tree().create_timer(0.4).timeout
+		aren.attack(id)
+		var atk: AttackData = aren.current
+		var line := "GOLPE %-12s" % id
+		for frac in [0.95, 1.5, 2.0, 2.6]:
+			# espera até a fase pedida
+			for i in 120:
+				if aren.atk_phase >= frac or aren.estado != aren.Estado.ATACANDO:
+					break
+				await get_tree().process_frame
+			var b: Basis = aren.global_transform.basis.inverse() * aren.model.sword.global_transform.basis
+			var tip: Vector3 = (b * Vector3(0, -1, 0)).normalized()
+			var hand: Vector3 = aren.global_transform.inverse() * aren.model.sword.global_position
+			line += "  f%.1f: frente %+.2f lado %+.2f cima %+.2f (mão y %+.2f)" % [frac, -tip.z, tip.x, tip.y, hand.y]
+		print(line)
+		await get_tree().create_timer(0.6).timeout
+	# guarda e defesa
+	aren.revive(Vector3(0, 1.2, 10.5))
+	aren.model.put_sword(true)
+	aren._drawn = true
+	await get_tree().create_timer(0.6).timeout
+	var b2: Basis = aren.global_transform.basis.inverse() * aren.model.sword.global_transform.basis
+	var t2: Vector3 = b2 * Vector3(0, -1, 0)
+	print("GUARDA  frente %+.2f lado %+.2f cima %+.2f" % [-t2.z, t2.x, t2.y])
+	aren.scripted_block = true
+	await get_tree().create_timer(0.6).timeout
+	b2 = aren.global_transform.basis.inverse() * aren.model.sword.global_transform.basis
+	t2 = b2 * Vector3(0, -1, 0)
+	print("DEFESA  frente %+.2f lado %+.2f cima %+.2f" % [-t2.z, t2.x, t2.y])
+	aren.scripted_block = false
 
 ## Teste de combate na cena real (--combat-test). Imprime OK/FALHA por regra
 ## de tecnico/combate.md.

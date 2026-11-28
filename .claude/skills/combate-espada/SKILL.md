@@ -40,6 +40,13 @@ Golpe sem antecipação visível = injusto; golpe sem impacto (hitstop, passo, f
 - **Mira do inimigo trava** nos últimos 40% da antecipação. Se o inimigo mira até o golpe sair, nenhuma esquiva para o lado funciona e o jogador sente que "acerta sempre".
 - **Janelas ativas longas são inesquiváveis:** a janela ativa não pode passar muito da invulnerabilidade da esquiva (investida de Garran: era 0,45 s com 5,5 m de corrida, agora 0,35 s e 4 m).
 
+## 3b. Direção da lâmina (não pelo pulso)
+
+- A pose dos braços sozinha não garante para onde a espada aponta: com o pulso girado o golpe "vai para baixo". Em `aren.gd`, `LAMINA` guarda, por golpe, a direção da ponta **no espaço do personagem** (x = lado, y = cima, z = frente) em três chaves: preparo (fase 1), meio (1,5) e impacto (2). `_blade_dir()` interpola com slerp e `_orient_sword()` gira a espada na mão. Lembre: a frente do Godot é −Z.
+- Corte leve atravessa na altura do peito (cima ≈ 0 no impacto); pesado vem de cima-trás e termina à frente, levemente abaixo.
+- Legibilidade em ASCII: a lâmina tem largura de verdade e o metal (material 8) contorna contra qualquer material vizinho.
+- Medir: `--swing-test` imprime frente/lado/cima por fase. Se "cima" for grande no impacto de um corte, ou "frente" negativa, está errado.
+
 ## 4. Movimentação com peso de armadura
 
 - Velocidade em **módulo e direção separados**: o giro é limitado (9 rad/s andando, 3 correndo) e curva fechada custa até 45% da velocidade.

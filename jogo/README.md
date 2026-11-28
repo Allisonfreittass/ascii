@@ -99,6 +99,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--combat-test`: 11 regras de combate na cena real (`tecnico/combate.md` §7).
 - `--boss`, `--boss-hp=0.69`, `--finisher`: luta com Garran sem a introdução, com vida ajustada, e o golpe final cinematográfico.
 - `--swing=leve|pesado|leve_3`: golpe e captura no impacto (`_golpe.png`, `_golpe_cru.png`).
+- `--swing-test`: imprime para onde a lâmina aponta (frente/lado/cima) em cada fase de cada golpe, na guarda e na defesa.
 - `--brake`, `--reverse` (com `--walk-left --run`): corre e solta, ou corre e inverte. Imprime tempo e distância e salva `_meio.png` e `_meio_cru.png` no meio da manobra.
 - No modo de captura, Aren ignora o teclado real e só usa a entrada simulada: a janela de teste rouba o foco, e o que você digitasse em outro app chegaria ao jogo.
 - `--bench`: tempo de quadro por ablação (rode com `--disable-vsync --max-fps 0`).

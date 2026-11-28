@@ -28,6 +28,7 @@ uniform vec4 mat_col[25];
 uniform vec4 mat_glow[25];
 
 const int MODE_GRADE = 0;
+const int MAT_METAL = 8;
 const int MODE_PASSAGEM = 1;
 const int MODE_VAZIO = 2;
 const float LEVELS = 16.0;
@@ -85,10 +86,15 @@ int edge_code(vec2 cuv, vec2 cell_uv, int m) {
 	// personagens: só o contorno da silhueta (vizinho que não é personagem).
 	// Arestas internas (placa x sobreveste) viravam ruído em células de 4 px.
 	if (mat_ms[m].w > 0.5) {
-		float r = mat_ms[mat_at(cuv + vec2(cell_uv.x, 0.0))].w < 0.5 ? 1.0 : 0.0;
-		float l = mat_ms[mat_at(cuv - vec2(cell_uv.x, 0.0))].w < 0.5 ? 1.0 : 0.0;
-		float d = mat_ms[mat_at(cuv + vec2(0.0, cell_uv.y))].w < 0.5 ? 1.0 : 0.0;
-		float u = mat_ms[mat_at(cuv - vec2(0.0, cell_uv.y))].w < 0.5 ? 1.0 : 0.0;
+		// a espada (metal) tem contorno contra qualquer outro material, inclusive
+		// o próprio corpo: senão some quando passa na frente dele (defesa, golpes)
+		bool own = m == MAT_METAL;
+		int nr = mat_at(cuv + vec2(cell_uv.x, 0.0)), nl = mat_at(cuv - vec2(cell_uv.x, 0.0));
+		int nd = mat_at(cuv + vec2(0.0, cell_uv.y)), nu = mat_at(cuv - vec2(0.0, cell_uv.y));
+		float r = (own ? nr != m : mat_ms[nr].w < 0.5) ? 1.0 : 0.0;
+		float l = (own ? nl != m : mat_ms[nl].w < 0.5) ? 1.0 : 0.0;
+		float d = (own ? nd != m : mat_ms[nd].w < 0.5) ? 1.0 : 0.0;
+		float u = (own ? nu != m : mat_ms[nu].w < 0.5) ? 1.0 : 0.0;
 		if (r + l + d + u < 0.5) return 0;
 		float gx = r - l, gy = d - u;
 		if (abs(gx) < 0.5 && abs(gy) < 0.5) return (r + l > d + u) ? 1 : 2;

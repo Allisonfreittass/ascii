@@ -45,7 +45,7 @@ var _bar: HBoxContainer
 var _vida_lbl: Label
 var _est_lbl: Label
 var _toast: PanelContainer
-var _toast_icon: Label
+var _toast_icon: ItemIcon
 var _toast_name: Label
 var _toast_desc: Label
 var _title: Label
@@ -176,6 +176,14 @@ func _glyph_box(g: String, color: Color, size := 30, active := false) -> PanelCo
 	p.add_child(l)
 	return p
 
+## Caixinha com o ícone desenhado do item (backlog #1).
+func _icon_box(id: String, color: Color, px := 30, active := false) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _frame(Color(0, 0, 0, 0.6), Color(color, 0.9) if active else LINHA, 2))
+	p.custom_minimum_size = Vector2(px, px)
+	p.add_child(ItemIcon.new().setup(id, px - 4))
+	return p
+
 func _sep() -> ColorRect:
 	var r := ColorRect.new()
 	r.color = LINHA
@@ -292,7 +300,7 @@ func _refresh() -> void:
 	for id in Inventory.order:
 		var it := ItemDB.get_item(id)
 		var col: Color = COR_TIPO.get(it.get("tipo"), TEXTO)
-		var box := _glyph_box(it.get("glifo", "?"), col, 28)
+		var box := _icon_box(id, col, 32)
 		box.tooltip_text = it.get("nome", id)
 		box.mouse_filter = Control.MOUSE_FILTER_PASS
 		_bar.add_child(box)
@@ -363,7 +371,7 @@ func _build_toast() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 18)
 	v.add_child(h)
-	_toast_icon = _label("", 15, TEXTO)
+	_toast_icon = ItemIcon.new().setup("", 72)
 	h.add_child(_toast_icon)
 	var t := VBoxContainer.new()
 	t.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -378,8 +386,7 @@ func _build_toast() -> void:
 func _on_item_added(id: String, count: int) -> void:
 	var it := ItemDB.get_item(id)
 	var col: Color = COR_TIPO.get(it.get("tipo"), TEXTO)
-	_toast_icon.text = "\n".join(it.get("icone", ["?"]))
-	_toast_icon.add_theme_color_override("font_color", col)
+	_toast_icon.setup(id, 72)
 	_toast_name.text = it.get("nome", id) + ("  x%d" % count if count > 1 else "")
 	_toast_name.add_theme_color_override("font_color", col)
 	_toast_desc.text = it.get("descricao", "")
@@ -584,7 +591,7 @@ func _fill_window() -> void:
 	for id in Inventory.order:
 		var it := ItemDB.get_item(id)
 		var col: Color = COR_TIPO.get(it.get("tipo"), TEXTO)
-		var box := _glyph_box(it.get("glifo", "?"), col, 34, id == _sel_item)
+		var box := _icon_box(id, col, 40, id == _sel_item)
 		box.tooltip_text = it.get("nome", id)
 		box.mouse_filter = Control.MOUSE_FILTER_STOP
 		box.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -620,7 +627,7 @@ func _fill_window() -> void:
 
 func _detail_equip(e: Dictionary) -> void:
 	_detail.add_child(_label(_spaced(e.slot), FS_PEQ, FRACO))
-	_detail.add_child(_label("\n".join(e.icone), 18, Color(0.82, 0.88, 0.98)))
+	_detail.add_child(ItemIcon.new().setup("eq:" + e.slot, 96))
 	_detail.add_child(_label(e.nome, 17, TEXTO))
 	var meta := _label("Material: %s   ·   Defesa: %d" % [e.material, e.defesa], FS_PEQ, Color(0.9, 0.7, 0.45))
 	_detail.add_child(meta)
@@ -653,7 +660,7 @@ func _detail_items() -> void:
 		_sel_item = Inventory.order[0]
 	var it := ItemDB.get_item(_sel_item)
 	var col: Color = COR_TIPO.get(it.get("tipo"), TEXTO)
-	_detail.add_child(_label("\n".join(it.get("icone", ["?"])), 20, col))
+	_detail.add_child(ItemIcon.new().setup(_sel_item, 96))
 	var n: int = Inventory.items.get(_sel_item, 0)
 	_detail.add_child(_label(it.get("nome", _sel_item) + ("   x%d" % n if n > 1 or it.get("tipo") == ItemDB.Tipo.SUPRIMENTO else ""), 17, col))
 	var meta: String = NOME_TIPO.get(it.get("tipo"), "")
