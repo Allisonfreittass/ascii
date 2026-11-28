@@ -72,6 +72,16 @@ O sol vai baixar logo. # fala:MARA
 == cena2_despedida ==
 Mara está sentada na mureta do portão, com a bússola dela no colo.
 Ela não olha para ele quando fala.
+O capitão perguntou por você hoje. Pelo nome. # fala:MARA
+Eles precisam de alguém que conheça a costa. # fala:AREN
+Eles precisam do mapa. # fala:MARA
+Ela olha a bolsa no ombro dele, onde está o caderno.
+O único que sabe por que a estrada termina no mar. # fala:MARA
+É o nosso mapa. # fala:AREN
+Eles não sabem disso. # fala:MARA
+Uma pausa. Mais baixo:
+Você podia ter dito que não era seu. # fala:MARA
+Aren não responde.
 Quanto tempo? # fala:MARA
 Não sei. # fala:AREN
 Ela gira a bússola. A agulha treme e volta para o norte.

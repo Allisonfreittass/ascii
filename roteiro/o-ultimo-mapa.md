@@ -9,7 +9,7 @@
 
 ## 1. Premissa oficial
 
-Durante uma cruzada que durou mais de uma década, Aren, um jovem cartógrafo que também servia como soldado, deixou sua cidade natal e a mulher que amava, Mara.
+Durante uma cruzada que durou mais de uma década, Aren, um jovem cartógrafo que também servia como soldado, deixou sua cidade natal e a mulher que amava, Mara. A cruzada não foi buscar um soldado: foi buscar o mapa da costa que os dois tinham desenhado juntos, e o homem que sabia lê-lo.
 
 Prometeu voltar antes que as primeiras neves cobrissem os campos.
 
@@ -49,7 +49,7 @@ A história segue cinco princípios:
 
 - **Ano 0:** Aren e Mara se conhecem.
 - **Ano 2:** começam a viver juntos e desenham o primeiro mapa da região costeira.
-- **Ano 3:** a cruzada chega ao reino. Meses depois, Aren parte como cartógrafo militar e soldado.
+- **Ano 3:** a cruzada chega ao reino e procura quem conheça a costa. O mapa que Aren e Mara desenharam no ano 2 é o mais exato da região, e um capitão o vê. Meses depois, Aren parte como cartógrafo militar e soldado de uma unidade de reconhecimento. Nunca fica claro, nem para ele, se foi levado ou se quis ir.
 - **Ano 4:** Aren recebe a primeira carta de Mara.
 - **Ano 7:** Aren deixa de responder regularmente.
 - **Ano 10:** em retirada, a cruzada ocupa Porto Velho e transforma os armazéns em posições militares. A unidade de Aren mapeia a região. Ele está a poucas horas de Lúmen e não vai até a cidade.
@@ -78,6 +78,8 @@ O jogo acontece no décimo sexto ano: treze anos depois da partida e dois anos d
 Aren não é cruel por natureza. É alguém que passou anos em um ambiente no qual hesitar significava morrer.
 
 Durante a cruzada, aprendeu a tratar decisões humanas como problemas logísticos.
+
+**Por que foi.** Exércitos em terra estranha dependem de quem sabe onde ficam as estradas, os vaus e as passagens. A cruzada chegou à costa sem isso, e o mapa de Aren e Mara era o melhor que havia. Aren podia ter dito que o mapa não era dele, ou que não sabia lê-lo. Não disse. Parte foi ordem; parte foi o orgulho de ver o próprio trabalho valer alguma coisa. O jogo nunca separa as duas (prólogo, Cena 2; Cap. 6, Cena 3).
 
 Se uma estrada estava bloqueada, procurava outra. Se um grupo atrasava a marcha, precisava decidir se seria abandonado. Se uma posição não podia ser mantida, era necessário recuar.
 
@@ -337,9 +339,31 @@ O jogador recebe o primeiro objeto importante: **Mapa de Lúmen**.
 
 Alguns meses depois, o exército chega à cidade.
 
-Aren recebe ordens para integrar uma unidade de reconhecimento da cruzada.
+Aren recebe ordens para integrar uma unidade de reconhecimento da cruzada. O capitão viu o mapa da costa que Aren e Mara desenharam e quer o homem que sabe lê-lo.
 
 Na noite anterior à partida, Mara o encontra próximo ao portão. Ela está sentada na mureta, com a bússola dela no colo. Não olha para ele quando fala.
+
+**MARA:** O capitão perguntou por você hoje. Pelo nome.
+
+**AREN:** Eles precisam de alguém que conheça a costa.
+
+**MARA:** Eles precisam do mapa.
+
+Ela olha a bolsa no ombro dele, onde está o caderno.
+
+**MARA:** O único que sabe por que a estrada termina no mar.
+
+**AREN:** É o nosso mapa.
+
+**MARA:** Eles não sabem disso.
+
+Uma pausa. Mais baixo:
+
+**MARA:** Você podia ter dito que não era seu.
+
+Aren não responde.
+
+> O motivo da partida fica dito sem ser explicado: o mapa (o objeto que atravessa o jogo) é o que a cruzada quis, e o silêncio de Aren deixa em aberto se ele foi levado ou quis ir. Eco no Cap. 6, Cena 3.
 
 **MARA:** Quanto tempo?
 
@@ -1526,6 +1550,16 @@ Mara o observa.
 **MARA:** Você guardou.
 
 **AREN:** Sempre.
+
+Mara passa o dedo pela estrada que termina no mar.
+
+**MARA:** Foi por ele que te levaram.
+
+**AREN:** Eu sei.
+
+**MARA:** Eu nunca soube se você foi junto com o mapa ou se o mapa foi junto com você.
+
+Aren não responde. Desta vez, ela não espera.
 
 **MARA:** Eu não.
 
