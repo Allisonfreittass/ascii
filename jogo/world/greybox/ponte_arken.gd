@@ -201,6 +201,10 @@ func _road_veyr(w: Node3D) -> void:
 		var mid := (p0 + p1) * 0.5
 		var ang := atan2(p1.x - p0.x, p1.y - p0.y)
 		_box(w, Vector3(mid.x, 0.01, mid.y), Vector3(2.4, 0.02, p0.distance_to(p1) + 0.2), TerrainGen.ROAD, M.MADEIRA, ang)
+		# os sulcos das rodas: duas faixas de terra mais escura e funda
+		for sx in [-0.55, 0.55]:
+			var off: Vector2 = Vector2(cos(ang), -sin(ang)) * sx
+			_box(w, Vector3(mid.x + off.x, 0.025, mid.y + off.y), Vector3(0.32, 0.02, p0.distance_to(p1) + 0.2), TerrainGen.ROAD.darkened(0.35), M.MADEIRA, ang)
 
 ## Trilha de terra da margem norte até a passagem a nordeste (x 40, z -16),
 ## onde começa a estrada carregada em chunks.
@@ -376,6 +380,22 @@ func _ready() -> void:
 	_grass(world, aren)
 	_ambience(world)
 	# nuvens que a água reflete e névoa baixa sobre o rio, o lago e a lagoa
+	# detalhe perto de Aren (pedrinhas, folhas, cogumelos, poças nas estradas)
+	var nd := Node3D.new()
+	nd.set_script(load("res://world/props/near_detail.gd"))
+	nd.name = "DetalhePerto"
+	nd.campos_height = ground_height
+	nd.target = aren
+	world.add_child(nd)
+	var bf := Node3D.new()
+	bf.set_script(load("res://world/props/butterflies.gd"))
+	bf.name = "Borboletas"
+	world.add_child(bf)
+	# mar agitado em Salmar (ondas, respingo nas pedras, som)
+	var surf := Node3D.new()
+	surf.set_script(load("res://world/props/surf.gd"))
+	surf.name = "Ondas"
+	world.add_child(surf)
 	# bandos de pássaros cruzando o céu (seguem Aren por todo o mundo)
 	var flock := Node3D.new()
 	flock.set_script(load("res://world/props/flock.gd"))
@@ -386,6 +406,8 @@ func _ready() -> void:
 	Mist.bank(world, Rect2(-40, -6.5, 80, 13), WATER_Y + 0.35, 0.38)
 	Mist.bank(world, LAKE.grow(2.0), WATER_Y + 0.4, 0.3)
 	Mist.bank(world, POND.grow(1.0), 0.35, 0.22)
+	# névoa rasteira sobre o campo de batalha (manchas que andam devagar)
+	Mist.bank(world, Rect2(-40, 8, 80, 29), 0.55, 0.16)
 	var rig := CameraRig.new()
 	rig.name = "CameraRig"
 	rig.target = aren
@@ -1195,7 +1217,11 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	g.edge_fn = func(p: Vector2) -> float:
 		if p.y < 11.0 or p.y > 36.5:
 			return 99.0
-		return absf(p.x - sin(p.y * 0.11) * 0.8) - 1.25
+		var dx := absf(p.x - sin(p.y * 0.11) * 0.8)
+		# estrada militar abandonada: dois sulcos de roda e capim no meio
+		if dx < 0.36:
+			return 0.6 - dx
+		return dx - 1.25
 	for r in _scorch:
 		g.exclude.append(r)                          # terra queimada
 	g.exclude.append(POND.grow(0.1))
@@ -1204,6 +1230,20 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	g.height_fn = ground_height
 	g.follow_window = 64.0
 	g.exclude.append(Rect2(-8.6, 8.0, 5.2, 4.6))  # abrigo
+	# os Campos de Veyr se recuperando da batalha (pedido do usuário: "mais
+	# destruído do que bonito"): capim seco e apagado, quase sem flores, e
+	# papoulas vermelhas só perto das covas e crateras
+	g.colors.assign([Color(0.4, 0.42, 0.26), Color(0.48, 0.46, 0.28), Color(0.3, 0.36, 0.22), Color(0.36, 0.4, 0.3),
+		Color(0.5, 0.44, 0.3), Color(0.26, 0.32, 0.22)].map(func(c): return (c as Color).srgb_to_linear()))
+	g.roses = false
+	g.flower_ratio = 0.012
+	g.flower_colors.assign([Color(0.75, 0.72, 0.62)])
+	var pops: Array = [Vector3(-10.0, 31.0, 3.5), Vector3(-15.0, 27.5, 2.0)]
+	for sc in _scorch:
+		var rr: Rect2 = sc
+		if rr.size.x > 1.5:
+			pops.append(Vector3(rr.get_center().x, rr.get_center().y, rr.size.x * 1.2))
+	g.poppy_spots = pops
 	# a grama da Estrada de Veyr (ao sul da ravina), pelo relevo de lá
 	var gv := Node3D.new()
 	gv.set_script(load("res://world/greybox/veyr_grass.gd"))
@@ -2543,6 +2583,39 @@ func _shot_harness() -> void:
 			"início %.2f, virou para %.2f (Aren %.2f); depois %.2f → %.2f (Aren %.2f)" % [yaw0, yaw1, want, yaw1, odile.rotation.y, want2]])
 		res17[-1][1] = absf(angle_difference(odile.rotation.y, want2)) < 0.5 and absf(angle_difference(yaw1, odile.rotation.y)) > 0.4
 		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_acampamento.png"))
+		# detalhe perto: ladrilhos em volta de Aren, soltos quando ele vai longe
+		var ndt: Node = find_child("DetalhePerto", true, false)
+		for w17 in 40:
+			if ndt._tiles.size() >= 9:
+				break
+			await get_tree().create_timer(0.15).timeout
+		var near_n: int = ndt._tiles.size()
+		var near_keys: Array = ndt._tiles.keys()
+		aren.revive(Vector3(-8.0, 1.2, 22.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(3.0).timeout
+		var freed := true
+		for k in near_keys:
+			if ndt._tiles.has(k):
+				freed = false
+		res17.append(["detalhe perto de Aren: monta em volta e solta quando ele vai longe", near_n >= 4 and freed and ndt._tiles.size() >= 4, "%d ladrilhos, depois %d" % [near_n, ndt._tiles.size()]])
+		# (borboletas: fora dos Campos de Veyr, que só têm corvos)
+		aren.revive(Vector3(120.0, TerrainGen.height(120.0, -30.0) + 1.2, -30.0))
+		aren.rig.combatant.invulneravel = true
+		var sky17: Node = get_tree().get_first_node_in_group("tempo")
+		if sky17:
+			sky17.hour = 11.0
+		var clima17: Node = find_child("Clima", true, false)
+		if clima17 and clima17.get("rain") != null:
+			clima17.set_estado(0)
+			clima17.rain = 0.0
+		await get_tree().create_timer(1.5).timeout
+		var bfl: Node = find_child("Borboletas", true, false)
+		var flying := 0
+		for b in bfl._b:
+			if (b[0] as Node3D).visible:
+				flying += 1
+		res17.append(["borboletas de dia", flying >= 4, "%d" % flying])
 		var ok17 := 0
 		for r17 in res17:
 			print("VIDA %s  %s  %s" % ["OK    " if r17[1] else "FALHA ", r17[0], r17[2]])
@@ -2585,11 +2658,74 @@ func _shot_harness() -> void:
 			Events.boss_resolved.emit("garran", "derrotado")
 			await get_tree().create_timer(0.5).timeout
 			res16.append(["chefe resolvido: volta à ambientação calma", Sound.track_now == "ambiente" and Sound.section == "calmo", "%s/%s" % [Sound.track_now, Sound.section]])
+			# briga comum: trecho contido; perigo (4+ inimigos ou pouca vida): tenso
+			var fakes: Array[Node] = []
+			for k16 in 2:
+				var fk16 := Node.new()
+				add_child(fk16)
+				fk16.add_to_group("em_combate")
+				fakes.append(fk16)
+			await get_tree().create_timer(0.5).timeout
+			res16.append(["dois inimigos comuns: o trecho contido (alerta)", Sound.section == "alerta", Sound.section])
+			for k16 in 2:
+				var fk16b := Node.new()
+				add_child(fk16b)
+				fk16b.add_to_group("em_combate")
+				fakes.append(fk16b)
+			await get_tree().create_timer(0.5).timeout
+			res16.append(["quatro inimigos: tenso", Sound.section == "tenso", Sound.section])
+			for k16 in 2:
+				fakes.pop_back().queue_free()
+			var cb16: Node = aren.rig.combatant
+			var v16: float = cb16.vida
+			cb16.vida = cb16.vida_max * 0.2
+			await get_tree().create_timer(0.5).timeout
+			res16.append(["pouca vida (20%): tenso", Sound.section == "tenso", Sound.section])
+			cb16.vida = v16
+			for f16 in fakes:
+				f16.queue_free()
+			await get_tree().create_timer(0.5).timeout
+			res16.append(["fim da briga: calmo", Sound.section == "calmo", Sound.section])
 		var ok16 := 0
 		for r16 in res16:
 			print("MUSICA %s  %s  %s" % ["OK    " if r16[1] else "FALHA ", r16[0], r16[2]])
 			ok16 += 1 if r16[1] else 0
 		print("MUSICA resultado: %d ok, %d falhas" % [ok16, res16.size() - ok16])
+	if "--ondas-test" in args:
+		# mar agitado em Salmar: ondas chegam e quebram na praia, respingo nas
+		# pedras e na falésia, som das ondas; com tempestade vêm mais seguidas
+		var res18 := []
+		aren.revive(Vector3(478.0, TerrainGen.height(478.0, -162.5) + 1.2, -162.5))
+		aren.rig.combatant.invulneravel = true
+		var sky18: Node = get_tree().get_first_node_in_group("tempo")
+		if sky18:
+			sky18.hour = 15.0
+		var surf: Node = find_child("Ondas", true, false)
+		var cl18: Node = find_child("Clima", true, false)
+		cl18.set_estado(0)
+		var snd0: int = Sound.counts.get("onda", 0)
+		await get_tree().create_timer(16.0).timeout
+		var calm_waves: int = surf.stats.ondas
+		res18.append(["ondas chegam e quebram na praia", surf.stats.ondas >= 1 and surf.stats.quebras >= 5, str(surf.stats)])
+		res18.append(["o estrondo da onda toca", not Sound.ready_ok or Sound.counts.get("onda", 0) > snd0, "%d" % (Sound.counts.get("onda", 0) - snd0)])
+		res18.append(["respingo nas pedras do mar", surf.stats.respingos >= 1, "%d" % surf.stats.respingos])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_calmo.png"))
+		# tempestade: mais ondas no mesmo tempo
+		cl18.set_estado(3)
+		surf.storm = 1.0
+		var w0: int = surf.stats.ondas
+		await get_tree().create_timer(16.0).timeout
+		res18.append(["na tempestade as ondas vêm mais seguidas", surf.stats.ondas - w0 > calm_waves, "%d calmo, %d tempestade" % [calm_waves, surf.stats.ondas - w0]])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_tempestade.png"))
+		# longe da costa: nada de onda
+		aren.revive(Vector3(120.0, TerrainGen.height(120.0, -30.0) + 1.2, -30.0))
+		await get_tree().create_timer(1.0).timeout
+		res18.append(["longe da costa não há ondas", surf._waves.is_empty(), "%d" % surf._waves.size()])
+		var ok18 := 0
+		for r18 in res18:
+			print("ONDAS %s  %s  %s" % ["OK    " if r18[1] else "FALHA ", r18[0], r18[2]])
+			ok18 += 1 if r18[1] else 0
+		print("ONDAS resultado: %d ok, %d falhas" % [ok18, res18.size() - ok18])
 	if "--bug-hunt" in args:
 		var hunt := Node.new()
 		hunt.set_script(load("res://tools/bug_hunt.gd"))

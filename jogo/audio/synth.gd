@@ -211,6 +211,34 @@ static func sea(sec: float, seed: int) -> PackedFloat32Array:
 		out[i] = body[i] * env[i] + hiss[i] * recede * 0.35
 	return make_loop(out)
 
+## Onda quebrando: o estrondo grave cresce, estoura e vira chiado de espuma
+## escorrendo pela areia. Contra a pedra (rock): estalo curto e seco, borrifo.
+static func wave_crash(seed: int, rock := false) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var dur := 1.8 if rock else 3.6
+	var n := int(dur * SR)
+	var hit := 0.06 if rock else rng.randf_range(0.3, 0.45)
+	var env := PackedFloat32Array()
+	env.resize(n)
+	var fcs := PackedFloat32Array()
+	fcs.resize(n)
+	for i in n:
+		var t := float(i) / SR
+		var e := smoothstep(0.0, hit, t) * exp(-maxf(t - hit, 0.0) / (0.3 if rock else 0.8))
+		env[i] = e
+		fcs[i] = 160.0 + (3200.0 if rock else 2200.0) * e
+	var body := svf(noise(n, rng), 0, 0.8, 0, fcs)
+	var hiss := svf(noise(n, rng), 2600.0, 1.0, 2)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / SR
+		var wash := smoothstep(hit, hit + 0.25, t) * exp(-maxf(t - hit, 0.0) / (0.45 if rock else 1.3))
+		var fade := 1.0 - smoothstep(dur - 0.3, dur, t)
+		out[i] = (body[i] * env[i] * 1.3 + hiss[i] * wash * (0.7 if rock else 0.5)) * fade
+	return out
+
 ## Grilos (noite): dois grilos em alturas e ritmos diferentes.
 static func crickets(sec: float, seed: int) -> PackedFloat32Array:
 	var rng := RandomNumberGenerator.new()

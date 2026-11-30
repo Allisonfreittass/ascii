@@ -95,7 +95,87 @@ static func build(root: Node3D, area: Rect2, seed: int) -> Array[Rect2]:
 	_horse(root, Vector2(-5.5, 24.5), rng)
 	# vala comum com cruzes de galho, a oeste
 	_mass_grave(root, Vector2(-10.0, 31.0), rng)
+	# a trincheira rasa que cortava o campo de leste a oeste, com a paliçada
+	# de estacas quebradas na frente (virada para o sul, de onde vinham)
+	var trench := _trench(root, Vector2(-13.5, 18.2), Vector2(12.0, 16.4), rng)
+	scorch.append_array(trench)
+	# ossos e armas enferrujadas espalhados (o que ninguém recolheu)
+	for i in 22:
+		var q := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		if not _free(q):
+			continue
+		var roll := rng.randf()
+		if roll < 0.35:
+			_bones(root, q, rng)
+		elif roll < 0.7:
+			# espada enferrujada cravada ou caída
+			var stuck := rng.randf() < 0.5
+			var sw := Props._mesh(root, Props._box_mesh(Vector3(0.07, 0.9, 0.02), Color(0.42, 0.3, 0.22)), Vector3(q.x, 0.35 if stuck else 0.03, q.y), M_METAL, rng.randf() * TAU)
+			if stuck:
+				sw.rotation.z = rng.randf_range(-0.4, 0.4)
+				Props._mesh(root, Props._box_mesh(Vector3(0.26, 0.05, 0.05), Color(0.36, 0.26, 0.18)), Vector3(q.x, 0.78, q.y), M_METAL, sw.rotation.y)
+			else:
+				sw.rotation.x = PI * 0.5
+		else:
+			# elmo meio enterrado
+			var hm := Props._mesh(root, LowPoly.drums(0.17, 0.2, Color(0.4, 0.33, 0.27), rng.randi(), 8), Vector3(q.x, 0.05, q.y), M_METAL)
+			hm.rotation = Vector3(rng.randf_range(0.3, 1.0), rng.randf() * TAU, 0)
+	# esqueleto de cavalo perto da vala
+	_horse_bones(root, Vector2(-15.0, 27.5), rng)
 	return scorch
+
+## Trincheira rasa de a até b: vala de terra escura com barro no fundo, a
+## terra jogada para fora formando um parapeito baixo, e as estacas da
+## paliçada (muitas quebradas) na frente. Devolve as áreas sem grama.
+static func _trench(root: Node3D, a: Vector2, b: Vector2, rng: RandomNumberGenerator) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var d := (b - a)
+	var length := d.length()
+	var dir := d / length
+	var side := Vector2(-dir.y, dir.x)
+	var n := int(length / 1.2)
+	for i in n:
+		var t := (i + 0.5) / n
+		var c := a.lerp(b, t) + side * sin(t * 9.0) * 0.4
+		if not _free(c):
+			continue
+		var ang := -atan2(dir.y, dir.x)
+		# fundo de barro
+		Props._mesh(root, Props._box_mesh(Vector3(1.35, 0.03, 1.1), Color(0.24, 0.18, 0.13)), Vector3(c.x, 0.0, c.y), M_STONE, ang)
+		# parapeito de terra dos dois lados (torrões)
+		for sgn in [-1.0, 1.0]:
+			var q: Vector2 = c + side * sgn * 0.85
+			var cl := Props._mesh(root, LowPoly.rock(rng.randf_range(0.3, 0.45), Color(0.4, 0.31, 0.22).lerp(Color(0.32, 0.3, 0.26), rng.randf()), rng.randi(), 0.45), Vector3(q.x, 0.05, q.y), M_STONE)
+			cl.scale = Vector3(1.6, 0.6, 1.0)
+			cl.rotation.y = rng.randf() * TAU
+		# estaca da paliçada na frente (sul), muitas quebradas e tortas
+		if rng.randf() < 0.75:
+			var sq: Vector2 = c - side * 1.6 + dir * rng.randf_range(-0.3, 0.3)
+			var h := rng.randf_range(0.5, 1.5) if rng.randf() < 0.6 else rng.randf_range(0.2, 0.5)
+			var stake := Props._mesh(root, LowPoly.drums(0.06, h, Color(0.38, 0.28, 0.18).darkened(rng.randf() * 0.3), rng.randi(), 5), Vector3(sq.x, h * 0.45, sq.y), M_WOOD)
+			stake.rotation = Vector3(rng.randf_range(-0.5, -0.2), 0, rng.randf_range(-0.3, 0.3)).rotated(Vector3.UP, ang)
+		out.append(Rect2(c - Vector2(0.6, 0.6), Vector2(1.2, 1.2)))
+	return out
+
+## Ossos (costelas e um crânio) quase cobertos pelo capim.
+static func _bones(root: Node3D, c: Vector2, rng: RandomNumberGenerator) -> void:
+	var bone := Color(0.82, 0.78, 0.68)
+	for k in rng.randi_range(2, 4):
+		var b := Props._mesh(root, Props._box_mesh(Vector3(0.38, 0.03, 0.035), bone.darkened(rng.randf() * 0.2)), Vector3(c.x + rng.randf_range(-0.3, 0.3), 0.03, c.y + rng.randf_range(-0.3, 0.3)), M_STONE, rng.randf() * TAU)
+		b.rotation.z = rng.randf_range(-0.2, 0.2)
+	if rng.randf() < 0.5:
+		Props._mesh(root, LowPoly.rock(0.1, bone, rng.randi(), 0.85), Vector3(c.x + 0.25, 0.07, c.y - 0.2), M_STONE)
+
+## Esqueleto de cavalo: espinha, costelas em arco, crânio comprido.
+static func _horse_bones(root: Node3D, c: Vector2, rng: RandomNumberGenerator) -> void:
+	var bone := Color(0.8, 0.76, 0.66)
+	Props._mesh(root, Props._box_mesh(Vector3(1.6, 0.06, 0.06), bone), Vector3(c.x, 0.08, c.y), M_STONE, 0.3)
+	for k in 7:
+		var x := -0.6 + k * 0.18
+		var rib := Props._mesh(root, Props._box_mesh(Vector3(0.04, 0.04, 0.55), bone.darkened(rng.randf() * 0.15)), Vector3(c.x + x * cos(0.3), 0.12, c.y - x * sin(0.3)), M_STONE, 0.3)
+		rib.rotation.x = 0.4
+	var sk := Props._mesh(root, Props._box_mesh(Vector3(0.5, 0.12, 0.16), bone), Vector3(c.x + 1.0 * cos(0.3), 0.08, c.y - 1.0 * sin(0.3)), M_STONE, 0.6)
+	sk.rotation.z = 0.15
 
 const WATER_SHADER := preload("res://world/props/water.gdshader")
 

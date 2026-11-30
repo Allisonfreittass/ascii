@@ -39,8 +39,7 @@ func _process(_delta: float) -> void:
 			g.density = 64.0
 			g.trample = false
 			g.seed = 900 + i
-			g.height_fn = height_fn
-			_pending[i] = [WorkerThreadPool.add_task(g.build), g]
+			_pending[i] = [WorkerThreadPool.add_task(_build_strip.bind(g, _rect(i))), g]
 		elif d > UNLOAD_R and _strips.has(i):
 			_strips[i].queue_free()
 			_strips.erase(i)
@@ -52,6 +51,41 @@ func _process(_delta: float) -> void:
 			add_child(it[1])
 			_strips[i] = it[1]
 			break   # um por quadro
+
+## Monta a faixa na thread: primeiro a grade de alturas (1 m), depois a grama
+## interpola dela (o relevo por lâmina custava segundos e travava a fila).
+func _build_strip(g: Node3D, r: Rect2) -> void:
+	var nx := int(r.size.x) + 2
+	var nz := int(r.size.y) + 2
+	var hs := PackedFloat32Array()
+	hs.resize(nx * nz)
+	for iz in nz:
+		for ix in nx:
+			hs[iz * nx + ix] = EV.height(r.position.x + ix, r.position.y + iz)
+	var x0 := r.position.x
+	var z0 := r.position.y
+	var camp := EV.camp()
+	g.height_fn = func(p: Vector2) -> float:
+		if p.y < 46.0 or p.y > EV.SLIDE_Z - 1.0 or p.distance_to(camp) < 4.5:
+			return -1.0
+		var wob := (EV.Gen._vnoise(p.x * 0.45, p.y * 0.45, 17) - 0.5) * 1.3 + (EV.Gen._vnoise(p.x * 2.3, p.y * 2.3, 19) - 0.5) * 0.4
+		var dxr := absf(p.x - EV.road_x(p.y))
+		if dxr > 0.3 and dxr < 1.25 + wob:
+			return -1.0
+		var fx := clampf(p.x - x0, 0.0, nx - 1.001)
+		var fz := clampf(p.y - z0, 0.0, nz - 1.001)
+		var ix := int(fx)
+		var iz := int(fz)
+		var h00: float = hs[iz * nx + ix]
+		var h10: float = hs[iz * nx + ix + 1]
+		var h01: float = hs[(iz + 1) * nx + ix]
+		var h11: float = hs[(iz + 1) * nx + ix + 1]
+		if maxf(absf(h10 - h00), absf(h01 - h00)) > 0.7 or maxf(absf(h11 - h10), absf(h11 - h01)) > 0.7:
+			return -1.0
+		var tx := fx - ix
+		var tz := fz - iz
+		return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+	g.build()
 
 func _exit_tree() -> void:
 	for i in _pending:

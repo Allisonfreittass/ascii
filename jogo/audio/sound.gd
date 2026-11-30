@@ -50,7 +50,7 @@ const TRACKS := {
 ##   pausa    — um vale calmo da faixa (a figura parada; Seris pede distância);
 ##   calmo / tenso — a ambientação explorando / com inimigos comuns em combate.
 const SECTIONS := {
-	"ambiente": {"calmo": Vector2(0, 120), "tenso": Vector2(166, 202)},
+	"ambiente": {"calmo": Vector2(0, 120), "alerta": Vector2(198, 224), "tenso": Vector2(166, 202)},
 	"garran": {"abertura": Vector2(0, 28), "meio": Vector2(30, 136), "climax": Vector2(138, 196), "pausa": Vector2(6, 28)},
 	"seris": {"abertura": Vector2(0, 16), "meio": Vector2(16, 118), "climax": Vector2(120, 182), "pausa": Vector2(186, 200)},
 	"santo": {"abertura": Vector2(0, 24), "meio": Vector2(26, 118), "climax": Vector2(120, 192), "pausa": Vector2(96, 106)},
@@ -62,7 +62,8 @@ const TRACK_FADE := 3.0
 ## Volume base de cada efeito, em dB.
 const FX_DB := {"passo": -13.0, "armadura": -21.0, "aco": -4.0, "aco_perfeito": -3.0, "carne": -5.0,
 	"corte": -11.0, "corte_pesado": -9.0, "aviso": -5.0, "sacar": -15.0, "guardar": -15.0,
-	"queda": -6.0, "poca": -8.0, "passo_lama": -12.0, "coruja": -16.0, "corvo": -19.0, "trovao": -3.0, "trovao_longe": -6.0, "passaro": -20.0}
+	"queda": -6.0, "poca": -8.0, "passo_lama": -12.0, "coruja": -16.0, "corvo": -19.0, "trovao": -3.0, "trovao_longe": -6.0, "passaro": -20.0,
+	"onda": -5.0, "onda_pedra": -6.0}
 const SURFACES := ["grama", "terra", "pedra", "madeira", "agua"]
 const POOL := 24
 const REF_DIST := 2.0
@@ -198,6 +199,8 @@ func _bake() -> void:
 	b["sacar"] = _variants(func(k): return Synth.draw_blade(false, 360 + k), 1)
 	b["guardar"] = _variants(func(k): return Synth.draw_blade(true, 370 + k), 1)
 	b["queda"] = _variants(func(k): return Synth.body_fall(380 + k), 2)
+	b["onda"] = _variants(func(k): return Synth.wave_crash(600 + k), 4)
+	b["onda_pedra"] = _variants(func(k): return Synth.wave_crash(610 + k, true), 3)
 	b["trovao"] = _variants(func(k): return Synth.thunder(true, 390 + k), 2)
 	b["trovao_longe"] = _variants(func(k): return Synth.thunder(false, 395 + k), 2)
 	b["passaro"] = _variants(func(k): return Synth.bird(400 + k), 4)
@@ -298,6 +301,10 @@ func _process(delta: float) -> void:
 				continue
 			var db: float = LOOPS[k] - 20.0 * log(maxf(d, REF_DIST) / REF_DIST) / log(10.0) * 0.9
 			_target[k] = maxf(_target[k], db)
+	# mar agitado: com chuva e tempestade o mar cresce
+	var wx0 := get_tree().get_first_node_in_group("clima")
+	if _target["mar"] > -79.0 and wx0:
+		_target["mar"] += 5.0 * float(wx0.rain)
 	# chuva e grilos
 	var wx := get_tree().get_first_node_in_group("clima")
 	var rain: float = wx.rain if wx else 0.0
@@ -401,10 +408,31 @@ func music_section(name: String, pause_s := 0.0) -> void:
 func _section_of(track: String) -> String:
 	var secs: Dictionary = SECTIONS.get(track, {})
 	if track == "ambiente":
-		return "tenso" if Telemetry.in_combat else "calmo"
+		if not Telemetry.in_combat:
+			return "calmo"
+		# briga comum: o trecho contido; o tenso (rápido, empolgado) só no
+		# perigo de verdade: muita gente em cima de Aren ou ele quase caindo
+		return "tenso" if _danger() else "alerta"
 	if secs.has(_want_section):
 		return _want_section
 	return "abertura" if secs.has("abertura") else ""
+
+## Perigo de verdade numa luta comum: 4 ou mais inimigos lutando, ou Aren com
+## menos de 35% da vida. Com histerese (sai do tenso só com 3 ou menos e 45%),
+## para a música não ficar trocando a cada golpe.
+var _danger_on := false
+func _danger() -> bool:
+	var n := get_tree().get_node_count_in_group("em_combate")
+	var frac := 1.0
+	var pl := listener()
+	if pl and pl.get("rig") != null and pl.rig and pl.rig.get("combatant") != null:
+		var cb: Node = pl.rig.combatant
+		frac = float(cb.vida) / maxf(float(cb.vida_max), 1.0)
+	if _danger_on:
+		_danger_on = n >= 4 or frac < 0.45
+	else:
+		_danger_on = n >= 4 or frac < 0.35
+	return _danger_on
 
 ## Começa `track` na seção `sec` no tocador livre (a transição faz o resto).
 func _start_track(track: String, sec: String) -> void:

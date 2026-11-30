@@ -150,3 +150,113 @@ static func _floating(root: Node3D, rng: RandomNumberGenerator) -> void:
 		var book := Props._mesh(root, Props._box_mesh(Vector3(0.28, 0.05, 0.36), [Color(0.4, 0.2, 0.15), Color(0.75, 0.7, 0.6), Color(0.3, 0.25, 0.3)][i % 3]), Vector3(q.x, -0.58, q.y), 12, rng.randf() * TAU)
 		book.set_meta("boia", rng.randf() * TAU)
 		book.add_to_group("boia")
+	_ash_film(root, rng)
+	# roteiro §18: "Cinzas, livros e objetos religiosos flutuam entre os bancos"
+	# cruzes de madeira deitadas na água (a da parede caiu com o telhado)
+	for i in 5:
+		var q := _between_pews(rng)
+		var long := rng.randf_range(0.7, 1.4)
+		var wood := Color(0.36, 0.26, 0.17).darkened(rng.randf_range(0.0, 0.35))
+		var cross := Props._mesh(root, Props._box_mesh(Vector3(0.09, 0.07, long), wood), Vector3(q.x, -0.58, q.y), 12, rng.randf() * TAU)
+		var bar := MeshInstance3D.new()
+		bar.mesh = Props._box_mesh(Vector3(long * 0.6, 0.07, 0.09), wood)
+		bar.position = Vector3(0, 0.0, -long * 0.22)
+		bar.set_meta("ascii_material", 12)
+		cross.add_child(bar)
+		cross.set_meta("boia", rng.randf() * TAU)
+		cross.add_to_group("boia")
+	# ícones: tábuas pintadas com moldura dourada, de face para cima ou virados
+	for i in 4:
+		var q := _between_pews(rng)
+		var icon := Props._mesh(root, Props._box_mesh(Vector3(0.42, 0.04, 0.56), Color(0.3, 0.2, 0.12)), Vector3(q.x, -0.58, q.y), 12, rng.randf() * TAU)
+		if rng.randf() < 0.65:
+			var face := MeshInstance3D.new()
+			face.mesh = Props._box_mesh(Vector3(0.34, 0.045, 0.46), Color(0.82, 0.64, 0.28))
+			face.set_meta("ascii_material", 16)
+			icon.add_child(face)
+			var saint := MeshInstance3D.new()
+			saint.mesh = Props._box_mesh(Vector3(0.14, 0.05, 0.3), Color(0.5, 0.2, 0.16))
+			saint.set_meta("ascii_material", 12)
+			icon.add_child(saint)
+		icon.set_meta("boia", rng.randf() * TAU)
+		icon.add_to_group("boia")
+	# velas apagadas, deitadas
+	for i in 10:
+		var q := _between_pews(rng)
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.035
+		cm.bottom_radius = 0.035
+		cm.height = rng.randf_range(0.18, 0.4)
+		cm.radial_segments = 6
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.9, 0.86, 0.74)
+		cm.material = mat
+		var cdl := Props._mesh(root, cm, Vector3(q.x, -0.58, q.y), 12, rng.randf() * TAU)
+		cdl.rotation.x = PI * 0.5
+		cdl.set_meta("boia", rng.randf() * TAU)
+		cdl.add_to_group("boia")
+	# pedaços de banco queimados à deriva
+	for i in 6:
+		var q := _between_pews(rng)
+		var pl := Props._mesh(root, LowPoly.planks(Vector3(rng.randf_range(0.6, 1.3), 0.06, 0.3), WOOD.darkened(rng.randf_range(0.3, 0.6)), rng.randi()), Vector3(q.x, -0.58, q.y), 3, rng.randf() * TAU)
+		pl.set_meta("boia", rng.randf() * TAU)
+		pl.add_to_group("boia")
+
+## Um ponto na água da nave, entre as fileiras de bancos ou no corredor.
+static func _between_pews(rng: RandomNumberGenerator) -> Vector2:
+	var h := Gen.HALVEN
+	var z := rng.randf_range(h.position.y + 5.0, h.end.y - 2.0)
+	var x := rng.randf_range(h.position.x + 1.2, h.end.x - 1.2)
+	# fora da madeira dos bancos (assentos em z3 = h.end.y - 8 - row * 2.4)
+	var rowf := (h.end.y - 8.0 - z) / 2.4
+	if rowf > -0.3 and rowf < 5.3 and absf(rowf - roundf(rowf)) < 0.25 and absf(absf(x - 450.0) - 2.5) < 1.6:
+		z += 1.2
+	return Vector2(x, z)
+
+## Película de cinza na água: flocos que se juntam em manchas (mais nos cantos
+## e encostados nas paredes), com folhas soltas de livro no meio. Uma malha só.
+static func _ash_film(root: Node3D, rng: RandomNumberGenerator) -> void:
+	var h := Gen.HALVEN
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var centers := []
+	for k in 12:
+		centers.append(Vector3(rng.randf_range(h.position.x + 0.5, h.end.x - 0.5), rng.randf_range(h.position.y + 3.0, h.end.y - 0.5), rng.randf_range(0.6, 1.8)))
+	for k in 6:
+		var side := h.position.x + 0.4 if k % 2 == 0 else h.end.x - 0.4
+		centers.append(Vector3(side, rng.randf_range(h.position.y + 3.0, h.end.y - 1.0), rng.randf_range(0.8, 1.6)))
+	for c in centers:
+		var cc: Vector3 = c
+		for i in int(cc.z * 70.0):
+			var a := rng.randf() * TAU
+			var d := sqrt(rng.randf()) * cc.z
+			var p := Vector2(cc.x + cos(a) * d * 1.3, cc.y + sin(a) * d)
+			if not h.grow(-0.2).has_point(p):
+				continue
+			var s := rng.randf_range(0.03, 0.09)
+			var g := rng.randf_range(0.22, 0.6)
+			_flake(st, Vector3(p.x, -0.575, p.y), s, rng.randf() * TAU, Color(g, g * 0.97, g * 0.93))
+	# folhas soltas (brancas, amareladas)
+	for i in 45:
+		var p := _between_pews(rng)
+		var paper := Color(0.86, 0.83, 0.72).darkened(rng.randf_range(0.0, 0.25))
+		_flake(st, Vector3(p.x, -0.572, p.y), rng.randf_range(0.09, 0.13), rng.randf() * TAU, paper, 1.4)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 1.0
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("ascii_material", 12)
+	root.add_child(mi)
+
+static func _flake(st: SurfaceTool, p: Vector3, s: float, rot: float, c: Color, aspect := 1.0) -> void:
+	var b := Basis(Vector3.UP, rot)
+	var q := [b * Vector3(-s, 0, -s * aspect), b * Vector3(s, 0, -s * aspect), b * Vector3(s, 0, s * aspect), b * Vector3(-s, 0, s * aspect)]
+	st.set_color(c)
+	for idx in [0, 1, 2, 0, 2, 3]:
+		st.add_vertex(p + (q[idx] as Vector3))

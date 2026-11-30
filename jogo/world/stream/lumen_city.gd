@@ -164,7 +164,9 @@ static func _houses(root: Node3D, r: Rect2, rng: RandomNumberGenerator) -> void:
 			var ok := r.has_point(p) and z > Gen.NORTH_Z + 4.0 and z < QUAY_Z - 5.0 and not _in_street(p, 3.2) and not _near_place(p, 9.0)
 			# perto da muralha, deixa um corredor (a ronda dos guardas)
 			ok = ok and x > Gen.LUMEN_X + 4.0
-			if ok and rng.randf() < 0.82:
+			if ok and rng.randf() < 0.82 and rng.randf() < 0.18:
+				_obra(root, p, rng)
+			elif ok and rng.randf() < 0.82:
 				var h := rng.randf_range(4.0, 7.0)
 				var w := 4.8
 				var d := 5.6
@@ -188,6 +190,80 @@ static func _houses(root: Node3D, r: Rect2, rng: RandomNumberGenerator) -> void:
 					root.add_child(lb)
 			z += 6.0
 		x += 5.0
+
+## Obra (roteiro §15: "novas construções ocupam os campos que antes eram
+## vazios"): alicerce de pedra, paredes pela metade, a armação de madeira nova
+## (clara) por cima, andaime de varas com tábuas de um lado, escada encostada,
+## pilhas de tábuas e de pedra cortada. A cidade está crescendo.
+const NEW_WOOD := Color(0.7, 0.54, 0.34)
+
+static func _obra(root: Node3D, p: Vector2, rng: RandomNumberGenerator, w := 4.8, d := 5.6) -> void:
+	var y0 := Gen.height(p.x, p.y)
+	Props._mesh(root, LowPoly.masonry(Vector3(w + 0.3, 0.5, d + 0.3), WALL.darkened(0.15), rng.randi(), false), Vector3(p.x, y0 + 0.2, p.y), M_WALL)
+	Props._solid(root, Vector3(p.x, y0 + 0.2, p.y), Vector3(w + 0.3, 0.5, d + 0.3))
+	# paredes subindo: cada lado numa altura (um fica só no alicerce: a entrada)
+	var open_side := rng.randi() % 4
+	for side in 4:
+		if side == open_side:
+			continue
+		var along_x := side < 2
+		var ln := w if along_x else d
+		var ht := rng.randf_range(0.8, 2.8)
+		var part := rng.randf_range(0.55, 1.0)
+		var off := (ln * (1.0 - part)) * 0.5 * (1.0 if rng.randf() < 0.5 else -1.0)
+		var c := Vector3(p.x + (off if along_x else (w * 0.5 - 0.2) * (1.0 if side == 2 else -1.0)), y0 + 0.45 + ht * 0.5,
+			p.y + ((d * 0.5 - 0.2) * (1.0 if side == 0 else -1.0) if along_x else off))
+		var sz := Vector3(ln * part, ht, 0.4) if along_x else Vector3(0.4, ht, ln * part)
+		Props._mesh(root, LowPoly.masonry(sz, WALL.darkened(rng.randf_range(0.0, 0.1)), rng.randi(), false), c, M_WALL)
+		Props._solid(root, c, sz)
+	# armação de madeira nova: esteios nos cantos e vigas por cima
+	var top := y0 + 4.6
+	for cx in [-1.0, 1.0]:
+		for cz in [-1.0, 1.0]:
+			Props._mesh(root, Props._box_mesh(Vector3(0.2, top - y0, 0.2), NEW_WOOD), Vector3(p.x + cx * (w * 0.5 - 0.15), (top + y0) * 0.5, p.y + cz * (d * 0.5 - 0.15)), M_WOOD)
+	for cz in [-1.0, 1.0]:
+		Props._mesh(root, Props._box_mesh(Vector3(w, 0.2, 0.2), NEW_WOOD.darkened(0.05)), Vector3(p.x, top, p.y + cz * (d * 0.5 - 0.15)), M_WOOD)
+	for cx in [-1.0, 1.0]:
+		Props._mesh(root, Props._box_mesh(Vector3(0.2, 0.2, d), NEW_WOOD.darkened(0.05)), Vector3(p.x + cx * (w * 0.5 - 0.15), top, p.y), M_WOOD)
+	# caibros do telhado (só alguns já postos)
+	for k in rng.randi_range(2, 4):
+		var rz := p.y - d * 0.5 + 0.5 + k * 1.4
+		for sx in [-1.0, 1.0]:
+			var raf := Props._mesh(root, Props._box_mesh(Vector3(w * 0.58, 0.12, 0.12), NEW_WOOD), Vector3(p.x + sx * w * 0.24, top + 0.8, rz), M_WOOD)
+			raf.rotation.z = sx * -0.6
+	# andaime de varas na frente (z+), duas plataformas de tábua e travessas em X
+	var fz := p.y + d * 0.5 + 0.9
+	var nx := 4
+	for i in nx:
+		var px := p.x - w * 0.5 + i * w / (nx - 1)
+		for dz in [0.0, 0.8]:
+			Props._mesh(root, Props._box_mesh(Vector3(0.1, 4.2, 0.1), NEW_WOOD.darkened(0.2)), Vector3(px, y0 + 2.1, fz + dz - 0.4), M_WOOD)
+	for lv in [1.6, 3.2]:
+		Props._mesh(root, LowPoly.planks(Vector3(w + 0.3, 0.06, 0.85), NEW_WOOD.darkened(0.1), rng.randi()), Vector3(p.x, y0 + lv, fz), M_WOOD)
+	for i in nx - 1:
+		var bx := p.x - w * 0.5 + (i + 0.5) * w / (nx - 1)
+		var br := Props._mesh(root, Props._box_mesh(Vector3(w / (nx - 1) * 1.15, 0.07, 0.07), NEW_WOOD.darkened(0.25)), Vector3(bx, y0 + 0.8, fz + 0.42), M_WOOD)
+		br.rotation.z = 0.8 if i % 2 == 0 else -0.8
+	# escada encostada no andaime
+	var lad := Node3D.new()
+	lad.position = Vector3(p.x + w * 0.5 + 0.4, y0, fz + 0.6)
+	lad.rotation.x = -0.25
+	root.add_child(lad)
+	for sx in [-0.22, 0.22]:
+		var rail := Props._mesh(lad, Props._box_mesh(Vector3(0.06, 3.4, 0.06), NEW_WOOD.darkened(0.15)), Vector3(sx, 1.7, 0), M_WOOD)
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for k in 9:
+		Props._mesh(lad, Props._box_mesh(Vector3(0.44, 0.04, 0.05), NEW_WOOD.darkened(0.15)), Vector3(0, 0.3 + k * 0.36, 0), M_WOOD)
+	# pilha de tábuas e pilha de pedra cortada do lado
+	var side_x := p.x - w * 0.5 - 1.3
+	for k in rng.randi_range(5, 9):
+		var lay := k / 3
+		Props._mesh(root, Props._box_mesh(Vector3(0.28, 0.1, 2.6), NEW_WOOD.lerp(Color(0.6, 0.45, 0.3), rng.randf() * 0.5)), Vector3(side_x + (k % 3) * 0.3 - 0.3, y0 + 0.08 + lay * 0.11, p.y - 0.6 + rng.randf_range(-0.1, 0.1)), M_WOOD, rng.randf_range(-0.05, 0.05))
+	Props._solid(root, Vector3(side_x, y0 + 0.2, p.y - 0.6), Vector3(1.0, 0.4, 2.6))
+	for k in rng.randi_range(4, 7):
+		var bsz := Vector3(rng.randf_range(0.45, 0.7), rng.randf_range(0.3, 0.4), rng.randf_range(0.35, 0.5))
+		Props._mesh(root, LowPoly.masonry(bsz, WALL.lightened(rng.randf_range(0.0, 0.12)), rng.randi(), false), Vector3(side_x + rng.randf_range(-0.5, 0.5), y0 + bsz.y * 0.5 + (0.35 if k > 3 else 0.0), p.y + 1.6 + rng.randf_range(-0.5, 0.5)), M_WALL, rng.randf() * 0.4)
+	Props._solid(root, Vector3(side_x, y0 + 0.3, p.y + 1.6), Vector3(1.2, 0.6, 1.0))
 
 ## Casa antiga de Aren e Mara: casa baixa, quintal com cerca, a árvore no fundo.
 static func _casa_antiga(root: Node3D, p: Vector2) -> void:

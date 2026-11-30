@@ -246,3 +246,188 @@ static func _tower(root: Node3D, at: Vector3, side: float, h: float) -> void:
 	_mesh(root, LowPoly.masonry(Vector3(side, h, side), Color(0.56, 0.54, 0.5), int(at.z * 13)), at + Vector3(0, h * 0.5 - 0.1, 0), M_WALL)
 	_mesh(root, LowPoly.pyramid_roof(Vector3(side + 0.4, 2.6, side + 0.4), Color(0.48, 0.22, 0.16), int(at.z * 5)), at + Vector3(0, h + 1.3, 0), M_WALL)
 	_solid(root, at + Vector3(0, h * 0.5, 0), Vector3(side, h, side))
+
+# ------------------------------------------------------------------ lavouras
+## Lavoura abandonada (roteiro §14, "Campos abandonados"): os sulcos do arado
+## ainda marcados na terra, o capim voltando em manchas, restolho seco de
+## trigo (de pé e tombado), a cerca de varas com vãos, mourões tortos e
+## varas caídas, e às vezes um espantalho rasgado. Ninguém colheu.
+const SOIL := Color(0.3, 0.22, 0.15)
+const STRAW := Color(0.72, 0.6, 0.36)
+
+static func build_fields(root: Node3D, r: Rect2) -> void:
+	for i in Gen.FIELDS.size():
+		var q := Gen.field_rect(Gen.FIELDS[i])
+		if r.has_point(q.get_center()):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 7100 + i * 31
+			_field(root, q, rng, i)
+
+static func _field(root: Node3D, q: Rect2, rng: RandomNumberGenerator, idx: int) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# sulcos: leiras de terra ao longo de x, a cada 0,7 m, em pedaços de 1 m
+	var z := q.position.y + 0.35
+	while z < q.end.y - 0.2:
+		var x := q.position.x + rng.randf_range(0.0, 0.4)
+		while x < q.end.x - 0.3:
+			var ln := minf(rng.randf_range(0.8, 1.2), q.end.x - x)
+			var y := Gen.height(x + ln * 0.5, z)
+			var c := SOIL.darkened(rng.randf_range(0.0, 0.25)).lerp(Color(0.38, 0.33, 0.22), rng.randf() * 0.3)
+			var hgt := rng.randf_range(0.08, 0.16)
+			_ridge(st, Vector3(x + ln * 0.5, y, z + rng.randf_range(-0.03, 0.03)), Vector3(ln, hgt, 0.34), c)
+			x += ln + (rng.randf_range(0.0, 0.25) if rng.randf() < 0.85 else rng.randf_range(0.5, 1.4))
+		z += 0.7
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 1.0
+	mi.material_override = m
+	mi.set_meta("ascii_material", 5)
+	root.add_child(mi)
+	# restolho: tufos de talos secos nas leiras, alguns tombados
+	var stalks := SurfaceTool.new()
+	stalks.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in int(q.size.x * q.size.y * 1.6):
+		var p := Vector2(rng.randf_range(q.position.x, q.end.x), q.position.y + 0.35 + 0.7 * rng.randi_range(0, int(q.size.y / 0.7) - 1))
+		var y := Gen.height(p.x, p.y) + 0.1
+		var c := STRAW.darkened(rng.randf_range(0.0, 0.35))
+		for j in rng.randi_range(2, 5):
+			var base := Vector3(p.x + rng.randf_range(-0.12, 0.12), y, p.y + rng.randf_range(-0.08, 0.08))
+			var ht := rng.randf_range(0.18, 0.5)
+			var lean := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12))
+			if rng.randf() < 0.3:
+				lean = Vector3(cos(rng.randf() * TAU), 0, sin(rng.randf() * TAU)) * ht * 0.9
+				ht *= 0.25
+			_stalk(stalks, base, base + Vector3(0, ht, 0) + lean, c)
+	var sm := MeshInstance3D.new()
+	sm.mesh = stalks.commit()
+	var m2 := StandardMaterial3D.new()
+	m2.vertex_color_use_as_albedo = true
+	m2.vertex_color_is_srgb = true
+	m2.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sm.material_override = m2
+	sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sm.set_meta("ascii_material", 21)
+	root.add_child(sm)
+	_field_fence(root, q.grow(0.8), rng)
+	if idx % 2 == 0:
+		_scarecrow(root, q.get_center() + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-1.0, 1.0)), rng)
+
+static func _ridge(st: SurfaceTool, c: Vector3, s: Vector3, col: Color) -> void:
+	# leira: trapézio (base larga, topo estreito), sem fundo
+	var hx := s.x * 0.5
+	var hb := s.z * 0.5
+	var ht := s.z * 0.18
+	var a := [Vector3(-hx, 0, -hb), Vector3(hx, 0, -hb), Vector3(hx, s.y, -ht), Vector3(-hx, s.y, -ht),
+		Vector3(-hx, s.y, ht), Vector3(hx, s.y, ht), Vector3(hx, 0, hb), Vector3(-hx, 0, hb)]
+	var faces := [[0, 3, 2, 1, -0.9], [3, 4, 5, 2, 1.0], [4, 7, 6, 5, -0.7], [0, 7, 4, 3, -1.0], [1, 2, 5, 6, -1.0]]
+	for f in faces:
+		var v0: Vector3 = c + (a[f[0]] as Vector3)
+		var v1: Vector3 = c + (a[f[1]] as Vector3)
+		var v2: Vector3 = c + (a[f[2]] as Vector3)
+		var v3: Vector3 = c + (a[f[3]] as Vector3)
+		var n := (v1 - v0).cross(v2 - v0).normalized()
+		if n.y < -0.01:
+			n = -n
+		st.set_normal(n)
+		st.set_color(col.lightened(0.2) if f[4] > 0.0 else col.darkened(0.2))
+		for v in [v0, v1, v2, v0, v2, v3]:
+			st.add_vertex(v)
+
+static func _stalk(st: SurfaceTool, a: Vector3, b: Vector3, col: Color) -> void:
+	var w := 0.012
+	var side := (b - a).cross(Vector3.FORWARD).normalized() * w
+	if side.length() < 0.001:
+		side = Vector3(w, 0, 0)
+	st.set_normal(Vector3.UP)
+	st.set_color(col.darkened(0.2))
+	st.add_vertex(a - side)
+	st.add_vertex(a + side)
+	st.set_color(col)
+	st.add_vertex(b)
+
+## Cerca de varas em volta do lote: mourões a cada ~2 m (alguns tortos ou
+## caídos), duas varas entre eles, com vãos onde a vara caiu ou sumiu.
+static func _field_fence(root: Node3D, q: Rect2, rng: RandomNumberGenerator) -> void:
+	var corners := [q.position, Vector2(q.end.x, q.position.y), q.end, Vector2(q.position.x, q.end.y)]
+	var gate_side := rng.randi() % 4
+	for sdx in 4:
+		var a: Vector2 = corners[sdx]
+		var b: Vector2 = corners[(sdx + 1) % 4]
+		var n := maxi(2, int(a.distance_to(b) / 2.0))
+		var prev := Vector3.ZERO
+		for i in n + 1:
+			var t := float(i) / n
+			var p := a.lerp(b, t)
+			var y := Gen.height(p.x, p.y)
+			if sdx == gate_side and absf(t - 0.5) < 0.2:
+				prev = Vector3.ZERO
+				continue   # a porteira sumiu
+			var fallen := rng.randf() < 0.12
+			var post := _mesh(root, _box_mesh(Vector3(0.11, 1.1, 0.11), WOOD.darkened(rng.randf_range(0.0, 0.3))), Vector3(p.x, y + 0.5, p.y), M_WOOD, rng.randf() * 0.6)
+			if fallen:
+				post.position.y = y + 0.06
+				post.rotation = Vector3(PI * 0.5, rng.randf() * TAU, 0)
+				prev = Vector3.ZERO
+				continue
+			post.rotation.x = rng.randf_range(-0.15, 0.15)
+			post.rotation.z = rng.randf_range(-0.15, 0.15)
+			var top := Vector3(p.x, y, p.y)
+			if prev != Vector3.ZERO:
+				for hgt in [0.45, 0.85]:
+					var roll := rng.randf()
+					if roll < 0.2:
+						continue   # vara sumiu
+					var a3: Vector3 = prev + Vector3(0, hgt, 0)
+					var b3: Vector3 = top + Vector3(0, hgt, 0)
+					if roll < 0.35:
+						# caiu: uma ponta no chão
+						a3.y = prev.y + 0.05
+					var mid := (a3 + b3) * 0.5
+					var rail := _mesh(root, _box_mesh(Vector3(0.06, 0.06, a3.distance_to(b3)), WOOD.lightened(rng.randf_range(0.0, 0.1))), mid, M_WOOD)
+					rail.look_at_from_position(mid, b3, Vector3.UP if absf((b3 - a3).normalized().y) < 0.95 else Vector3.RIGHT)
+			prev = top
+
+## Espantalho rasgado: cruz de pau, saco de cabeça, casaco em tiras, chapéu.
+static func _scarecrow(root: Node3D, p: Vector2, rng: RandomNumberGenerator) -> void:
+	var y := Gen.height(p.x, p.y)
+	var sc := Node3D.new()
+	sc.position = Vector3(p.x, y, p.y)
+	sc.rotation = Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.12, 0.12))
+	root.add_child(sc)
+	_mesh(sc, _box_mesh(Vector3(0.1, 2.0, 0.1), WOOD), Vector3(0, 1.0, 0), M_WOOD)
+	_mesh(sc, _box_mesh(Vector3(1.4, 0.08, 0.08), WOOD), Vector3(0, 1.45, 0), M_WOOD)
+	var coat := Color(0.32, 0.28, 0.22)
+	_mesh(sc, _box_mesh(Vector3(0.5, 0.6, 0.22), coat), Vector3(0, 1.2, 0), M_CLOTH)
+	for k in 5:
+		var strip := _mesh(sc, _box_mesh(Vector3(0.08, rng.randf_range(0.2, 0.45), 0.02), coat.darkened(rng.randf_range(0.0, 0.3))), Vector3(-0.2 + k * 0.1, 0.8, 0.11), M_CLOTH)
+		strip.rotation.z = rng.randf_range(-0.2, 0.2)
+	for sx in [-1.0, 1.0]:
+		var sleeve := _mesh(sc, _box_mesh(Vector3(0.45, 0.16, 0.16), coat.lightened(0.05)), Vector3(sx * 0.45, 1.42, 0), M_CLOTH)
+		sleeve.rotation.z = sx * -0.12
+		_mesh(sc, _box_mesh(Vector3(0.06, 0.22, 0.04), STRAW), Vector3(sx * 0.68, 1.33, 0), M_CLOTH)
+	var head := SphereMesh.new()
+	head.radius = 0.17
+	head.height = 0.36
+	head.radial_segments = 8
+	head.rings = 4
+	var hm := StandardMaterial3D.new()
+	hm.albedo_color = Color(0.7, 0.6, 0.42)
+	head.material = hm
+	_mesh(sc, head, Vector3(0, 1.72, 0), M_CLOTH)
+	var hat := CylinderMesh.new()
+	hat.top_radius = 0.12
+	hat.bottom_radius = 0.3
+	hat.height = 0.14
+	hat.radial_segments = 10
+	var hm2 := StandardMaterial3D.new()
+	hm2.albedo_color = Color(0.25, 0.2, 0.15)
+	hat.material = hm2
+	var hmi := _mesh(sc, hat, Vector3(0.02, 1.9, 0), M_CLOTH)
+	hmi.rotation.z = 0.2
+	# um corvo pousado no braço
+	if rng.randf() < 0.6:
+		_mesh(sc, _box_mesh(Vector3(0.1, 0.12, 0.22), Color(0.05, 0.05, 0.06)), Vector3(0.55, 1.56, 0), M_DARK)

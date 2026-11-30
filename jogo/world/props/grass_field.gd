@@ -63,6 +63,10 @@ const TALL := [Color(0.62, 0.66, 0.38), Color(0.7, 0.68, 0.42), Color(0.5, 0.6, 
 const ROSES := [Color(0.85, 0.16, 0.2), Color(0.95, 0.42, 0.5), Color(0.7, 0.1, 0.16)]
 ## Manchas de vegetação (tufos altos, grama escura, rosas) e poças sem grama.
 @export var patches := true
+## Sem canteiros de rosas (os Campos de Veyr têm papoulas só perto das covas).
+@export var roses := true
+## Papoulas: lugares (x, z, raio) onde a grama tem flores vermelhas.
+var poppy_spots: Array = []
 ## Distância extra até uma área sem grama de forma livre (ex.: uma estrada que
 ## faz curva): Callable(p: Vector2) -> float, < 0 dentro.
 var edge_fn: Callable
@@ -115,18 +119,20 @@ func build() -> void:
 				# mundo, as mesmas em qualquer chunk
 				var zone := 0   # 0 comum, 1 tufo alto e claro, 2 baixa e escura, 3 canteiro de rosas
 				if patches:
-					# a zona é a mesma no meio metro (calculada uma vez por célula)
-					var key := Vector2i(floori(p.x * 2.0), floori(p.y * 2.0))
-					var zc: int = zones.get(key, -2)
-					if zc == -2:
-						var cp := Vector2(key) * 0.5
-						var pt := _vn(cp * 0.11, 3)
-						var pr := _vn(cp * 0.07 + Vector2(40.0, 13.0), 9)
-						zc = 3 if pr > 0.84 else (1 if pt > 0.6 else (2 if pt < 0.36 else 0))
-						# poças: manchas pequenas sem grama (o chão escuro aparece)
-						if puddle_gaps and _vn(cp * 0.19 + Vector2(7.0, 91.0), 5) > 0.86:
-							zc = -1
-						zones[key] = zc
+					# o ruído é calculado uma vez por meio metro (cache), mas a
+					# célula é escolhida com o ponto sacudido e o limiar varia por
+					# lâmina: a borda da mancha sai esfarrapada, sem escadinha
+					var jp := p + Vector2(rng.randf_range(-0.45, 0.45), rng.randf_range(-0.45, 0.45))
+					var key := Vector2i(floori(jp.x * 2.0), floori(jp.y * 2.0))
+					var nz3: Vector3 = zones.get(key, Vector3(-1, 0, 0))
+					if nz3.x < 0.0:
+						nz3 = _zone_noise(Vector2(key) * 0.5)
+						zones[key] = nz3
+					var jt := rng.randf_range(-0.05, 0.05)
+					var zc := 3 if (nz3.y > 0.84 + jt and roses) else (1 if nz3.x > 0.6 + jt else (2 if nz3.x < 0.36 + jt else 0))
+					# poças: manchas pequenas sem grama (o chão escuro aparece)
+					if puddle_gaps and nz3.z > 0.86 + jt * 0.5:
+						zc = -1
 					if zc == -1:
 						continue
 					zone = zc
@@ -151,7 +157,16 @@ func build() -> void:
 				var b := Basis(Vector3(0.05, 0, 0), up, Vector3(0, 0, 0.05))
 				xf.append(Transform3D(b, Vector3(p.x - r.get_center().x, gy, p.y - r.get_center().y)))
 				var c: Color
-				if zone == 3 and rng.randf() < 0.22:
+				var poppy := false
+				for ps in poppy_spots:
+					if p.distance_to(Vector2(ps.x, ps.y)) < ps.z * (0.7 + 0.5 * _vn(p * 0.8, 23)):
+						poppy = true
+						break
+				if poppy and rng.randf() < 0.18:
+					# papoula: ponto vermelho vivo (o campo de batalha que se recupera)
+					c = Color(0.85, 0.1, 0.08).srgb_to_linear() * rng.randf_range(0.8, 1.0)
+					c.a = rng.randf_range(1.2, 1.7)
+				elif zone == 3 and rng.randf() < 0.22:
 					# rosa: ponto vermelho ou rosado grande, no caule verde
 					c = (ROSES[rng.randi() % ROSES.size()] as Color).srgb_to_linear() * rng.randf_range(0.8, 1.0)
 					c.a = rng.randf_range(1.1, 1.6)
@@ -193,6 +208,17 @@ func build() -> void:
 			mmi.set_meta("ascii_no_twin", true)
 			mmi.custom_aabb = AABB(Vector3(-r.size.x * 0.5 - 1, -0.1, -r.size.y * 0.5 - 1), Vector3(r.size.x + 2, 1.2 + top_y, r.size.y + 2))
 			add_child(mmi)
+
+## Ruído das manchas num ponto: (capim alto/baixo, rosas, poças). As
+## coordenadas são giradas e entortadas por outro ruído, para as manchas não
+## seguirem os eixos x/z (ruído de valor puro deixa as manchas quadradas).
+static func _zone_noise(cp: Vector2) -> Vector3:
+	var q := cp.rotated(0.61)
+	q += Vector2(_vn(cp * 0.045 + Vector2(3.0, 7.0), 41) - 0.5, _vn(cp * 0.045 + Vector2(19.0, 2.0), 43) - 0.5) * 14.0
+	var pt := _vn(q * 0.11, 3) * 0.75 + _vn(q * 0.33, 4) * 0.25
+	var pr := _vn(q.rotated(0.9) * 0.07 + Vector2(40.0, 13.0), 9)
+	var pg := _vn(q.rotated(-0.7) * 0.19 + Vector2(7.0, 91.0), 5)
+	return Vector3(pt, pr, pg)
 
 ## Ruído de valor preso ao mundo (puro: roda em qualquer thread).
 static func _h(ix: int, iz: int, sd: int) -> float:

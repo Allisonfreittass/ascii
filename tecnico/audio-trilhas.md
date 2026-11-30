@@ -22,7 +22,7 @@ boss4         -++===###*#*+#####*+###%#*####%##%##%%#%#+##**==#%##%##%%%%%#%%%%%
 | boss2 (Seris) | 0–16 | 16–118 | 120–182 | 186–200 (a quebra antes do fim) |
 | boss3 (Edran) | 0–24 | 26–118 | 120–192 | 96–106 (o vale `==`) |
 | boss4 (o Homem que Voltou) | 0–20 | 22–112 | 114–164 | 90–100 (o vale `==`) |
-| ambientação | calmo 0–120 | | tenso 166–202 | |
+| ambientação | calmo 0–120 | alerta 198–224 | tenso 166–202 | |
 
 ## Quando cada seção toca
 
@@ -30,7 +30,7 @@ boss4         -++===###*#*+#####*+###%#*####%##%##%%#%#+##**==#%##%##%%%%%#%%%%%
 - **meio:** a luta começou (a barra do chefe aparece cheia depois de pelo menos 6 s de abertura).
 - **clímax:** o chefe passou da metade da vida (`Events.boss_bar` com fração ≤ 0,5). Fica em laço até o fim da luta.
 - **pausa:** um vale calmo, com volta sozinha para a seção de antes: a figura parada no meio da luta (Cap. 7: "a música também espera"), Seris pedindo distância (Cap. 4).
-- **ambientação:** calma explorando; o trecho tenso quando há inimigos comuns em combate.
+- **ambientação:** calma explorando. Briga com inimigos comuns: o trecho **alerta** (198–224 s: tem corpo, mas bem menos brilho e percussão que o tenso; medido com `highpass=f=3000` + `astats`). O **tenso** (rápido, empolgado) só no perigo de verdade: 4 ou mais inimigos lutando, ou Aren com menos de 35% da vida (sai com 3 ou menos e 45%, para não trocar a cada golpe). Pedido do usuário: "usa um trecho mais contido pra inimigos comuns".
 - Chefe resolvido ou Aren caído: volta à ambientação calma.
 
 Seris, Edran e a figura agora mandam a vida pela `Events.boss_bar` a cada golpe (Garran já mandava). Teste: `--musica-test`.

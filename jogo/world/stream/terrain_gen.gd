@@ -63,6 +63,28 @@ const LANDMARKS := [
 	{"id": "aldeia", "nome": "A aldeia", "x": 150.0, "side": -19.0, "r": 10.0},
 ]
 
+## Lavouras abandonadas da Estrada das Cinzas (roteiro §14: "Campos
+## abandonados"): x na estrada, distância ao norte dela, tamanho do lote.
+const FIELDS := [
+	{"x": 70.0, "side": -17.0, "w": 13.0, "d": 7.0},
+	{"x": 112.0, "side": -19.0, "w": 11.0, "d": 8.0},
+	{"x": 197.0, "side": -21.0, "w": 13.0, "d": 7.0},
+	{"x": 246.0, "side": -22.0, "w": 10.0, "d": 6.0},
+]
+
+static func field_rect(f: Dictionary) -> Rect2:
+	var c := Vector2(float(f.x), road_z(float(f.x)) + float(f.side))
+	return Rect2(c - Vector2(float(f.w), float(f.d)) * 0.5, Vector2(float(f.w), float(f.d)))
+
+## Dentro de uma lavoura: o capim volta só em manchas (os sulcos aparecem).
+static func in_field(p: Vector2) -> bool:
+	if p.x < 60.0 or p.x > 255.0:
+		return false
+	for f in FIELDS:
+		if field_rect(f).has_point(p):
+			return true
+	return false
+
 static func landmark_pos(lm: Dictionary) -> Vector2:
 	var x: float = lm.x
 	return Vector2(x, road_z(x) + float(lm.side))
@@ -180,6 +202,12 @@ static func height(x: float, z: float) -> float:
 		var meadow := 0.3 + _fbm(x * 0.06, z * 0.06, 51) * 1.2
 		var head := (1.0 - smoothstep(9.0, 20.0, Vector2(x, z).distance_to(FAROL))) * 4.0
 		var sea := smoothstep(SEA_Z + 3.0, SEA_Z - 3.0, z)
+		# debaixo do farol a costa é falésia: o promontório chega à beira e cai
+		# de uma vez no mar (a encosta vira rocha em estratos pela inclinação)
+		var fk := cliff_k(x)
+		if fk > 0.0:
+			sea = lerpf(sea, smoothstep(SEA_Z + 1.2, SEA_Z - 0.8, z), fk)
+			head = maxf(head, fk * 2.6 * smoothstep(SEA_Z - 0.5, SEA_Z + 2.0, z))
 		# a estrada antiga corre plana pelo campo
 		var on_old := 1.0 - smoothstep(2.0, 6.0, old_road_dist(x, z))
 		meadow = lerpf(meadow, 0.45, on_old * 0.8)
@@ -196,6 +224,10 @@ static func height(x: float, z: float) -> float:
 		h = lerpf(h, lerpf(h, terrace, 0.55) + jag, rocky * smoothstep(0.5, 2.5, h))
 	return h
 
+## Peso da falésia sob o farol (0..1) na coordenada x da costa.
+static func cliff_k(x: float) -> float:
+	return 1.0 - smoothstep(11.0, 17.0, absf(x - 500.0))
+
 static func _rect_dist(r: Rect2, p: Vector2) -> float:
 	var q := Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.y, r.position.y, r.end.y))
 	return q.distance_to(p)
@@ -209,13 +241,20 @@ static func normal(x: float, z: float) -> Vector3:
 
 ## Mancha de cinza (0..1): os campos queimados da estrada.
 static func ash(x: float, z: float) -> float:
-	return smoothstep(0.52, 0.68, _vnoise(x * 0.045, z * 0.045, 41)) * (1.0 - smoothstep(LUMEN_X - 40.0, LUMEN_X - 20.0, x))
+	# coordenadas giradas e entortadas: o ruído de valor puro deixava a borda
+	# das manchas reta, alinhada a x/z (a grama parava em linha de régua)
+	var qx := x * 0.8 - z * 0.6
+	var qz := x * 0.6 + z * 0.8
+	qx += (_vnoise(x * 0.02, z * 0.02, 47) - 0.5) * 26.0
+	qz += (_vnoise(x * 0.02 + 9.0, z * 0.02, 53) - 0.5) * 26.0
+	var v := _vnoise(qx * 0.045, qz * 0.045, 41) * 0.8 + _vnoise(qx * 0.16, qz * 0.16, 43) * 0.2 + 0.1
+	return smoothstep(0.52, 0.68, v) * (1.0 - smoothstep(LUMEN_X - 40.0, LUMEN_X - 20.0, x))
 
 ## Altura para a grama: -1 onde não há grama (estrada, rocha, cinza, cidade).
 static func grass_height(p: Vector2) -> float:
 	if not in_domain(p.x, p.y) or (p.x > LUMEN_X - 2.0 and p.x < 356.0) or (p.x > PORTO_X0 - 8.0 and p.y > -110.0):
 		return -1.0
-	if p.y < SEA_Z + 4.0 and p.x > COAST_X0:
+	if p.y < SEA_Z + 4.0 - cliff_k(p.x) * 3.0 and p.x > COAST_X0:
 		return -1.0   # praia
 	if old_road_dist(p.x, p.y) < 1.5:
 		return -1.0
@@ -232,13 +271,20 @@ static func grass_height(p: Vector2) -> float:
 static func grass_allowed(p: Vector2) -> bool:
 	if not in_domain(p.x, p.y) or (p.x > LUMEN_X - 2.0 and p.x < 356.0) or (p.x > PORTO_X0 - 8.0 and p.y > -110.0):
 		return false
-	if p.y < SEA_Z + 4.0 and p.x > COAST_X0:
-		return false
+	if p.x > COAST_X0 and p.y < SEA_Z + 4.0 - cliff_k(p.x) * 3.0 + (_vnoise(p.x * 0.3, p.y * 0.3, 29) - 0.5) * 2.4 + (_vnoise(p.x * 1.7, p.y * 1.7, 31) - 0.5) * 0.6:
+		return false   # a beira da praia ondula (dunas de capim avançando na areia)
 	# beira da estrada irregular: a linha ondula e a grama invade (nada de borda reta)
 	var wob := (_vnoise(p.x * 0.45, p.y * 0.45, 17) - 0.5) * 1.3 + (_vnoise(p.x * 2.3, p.y * 2.3, 19) - 0.5) * 0.4
-	if old_road_dist(p.x, p.y) < 1.2 + wob or road_dist(p.x, p.y) < 1.3 + wob:
+	var rd := road_dist(p.x, p.y)
+	var od := old_road_dist(p.x, p.y)
+	# estradas abandonadas (a militar até Lúmen, a antiga da costa): capim no
+	# meio, entre os sulcos das rodas
+	if in_field(p) and _vnoise(p.x * 0.7, p.y * 0.7, 23) < 0.62:
 		return false
-	return ash(p.x, p.y) <= 0.55 + wob * 0.08
+	var median := (rd < 0.3 and p.x < LUMEN_X - 6.0) or od < 0.28
+	if not median and (od < 1.2 + wob or rd < 1.3 + wob):
+		return false
+	return ash(p.x, p.y) <= 0.55 + wob * 0.35
 
 ## Superfície para os passos.
 static func surface(x: float, z: float) -> String:

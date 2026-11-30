@@ -114,6 +114,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--cutscene-test`: a chegada do Cap. 1 em planos (plano aberto do campo de batalha, câmera descendo até Aren) e a entrada de Garran (câmera baixa, revelando de baixo para cima); grava `_chegada1.png`, `_chegada2.png`, `_garran.png`.
 - `--garran-retry-test`: a conversa de entrada de Garran só na primeira vez; depois de cair, uma linha ("De novo.") e a luta.
 - `--vida-test`: fumaça em todas as fogueiras, um bando de pássaros, uma pessoa que vira para Aren e de novo quando ele muda de lado (`_acampamento.png`).
+- `--ondas-test`: mar agitado em Salmar: ondas chegam e quebram na praia, o estrondo toca, respingo nas pedras do mar, na tempestade vêm mais seguidas, longe da costa não há ondas (`_calmo.png`, `_tempestade.png`).
 - `--tipos-test`: os saqueadores têm tipos variados; o lanceiro luta mais longe que o espadachim; o brutamontes é maior e aguenta mais (`_espadachim.png`, `_lanceiro.png`, `_brutamontes.png`).
 - `--musica-test`: as seções das trilhas (abertura, meio quando a luta começa, clímax na metade da vida, pausa que volta sozinha, laço dentro da seção, volta à ambientação). Ver `tecnico/audio-trilhas.md`.
 - `--bug-hunt`: de 20 pontos do mundo inteiro, Aren corre em 8 direções; lista paredes invisíveis, quedas e saídas do mapa.

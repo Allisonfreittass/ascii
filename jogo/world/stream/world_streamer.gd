@@ -58,6 +58,7 @@ var stats := {"montados": 0, "soltos": 0, "max_ms_anexar": 0.0}
 var _announced := false
 var _npcs := {}
 var _barricade_started := false
+var _late_grass: Array = []   # [chunk, grama] a pôr no próximo quadro
 var _npc_queue: Array = []   # [chunk, nome, posição, rotação, nó, prompt, aparência]
 var _climb := false
 var _storm := false            # id -> Node (personagens da estrada, na thread principal)
@@ -204,6 +205,13 @@ func _process(_delta: float) -> void:
 			break
 		var key: Vector2i = w[1]
 		_pending[key] = WorkerThreadPool.add_task(_build.bind(key))
+	# 1a) a grama de um chunk montado no quadro anterior
+	if not _late_grass.is_empty():
+		var lg: Array = _late_grass.pop_front()
+		if is_instance_valid(lg[0]):
+			(lg[0] as Node).add_child(lg[1])
+		else:
+			(lg[1] as Node).free()
 	# 1b) uma pessoa da fila por quadro (o chunk pode ter sido solto)
 	while not _npc_queue.is_empty():
 		var it: Array = _npc_queue.pop_front()
@@ -240,6 +248,9 @@ func _attach(item: Array) -> void:
 	add_child(item[1])
 	loaded[key] = item[1]
 	_spawn_npcs(item[1], key)
+	if (item[1] as Node).has_meta("grama_pendente"):
+		_late_grass.append([item[1], item[1].get_meta("grama_pendente")])
+		(item[1] as Node).remove_meta("grama_pendente")
 	stats.montados += 1
 	stats.max_ms_anexar = maxf(stats.max_ms_anexar, (Time.get_ticks_usec() - t0) / 1000.0)
 
@@ -572,6 +583,7 @@ func _build(key: Vector2i) -> void:
 	for lm in Gen.LANDMARKS:
 		if r.has_point(Gen.landmark_pos(lm)):
 			Props.build_landmark(root, lm)
+	Props.build_fields(root, r)
 	if r.end.x > Gen.LUMEN_X - 2.0:
 		Props.build_lumen(root, r, rng)
 		LumenCity.build(root, r)
@@ -679,9 +691,12 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 						if v.x > Gen.COAST_X0 and v.z < Gen.SEA_Z + 5.0:
 							# areia da praia de Salmar, com ondulações do vento e
 							# a faixa molhada (mais escura) perto da água
+							# (cor por vértice, não por triângulo: com a cor do centro
+							# do triângulo a areia virava um xadrez de quadradinhos)
 							gc = Color(0.56, 0.5, 0.37)
-							gc = gc.darkened(0.08 * (0.5 + 0.5 * sin(tx * 1.7 + sin(tz * 0.6) * 2.0)))
-							gc = gc.darkened(0.28 * smoothstep(Gen.SEA_Z + 2.5, Gen.SEA_Z - 0.5, tz))
+							gc = gc.darkened(0.05 * (0.5 + 0.5 * sin(v.x * 1.1 + v.z * 0.7 + sin(v.z * 0.4) * 2.0)))
+							gc = gc.lerp(Color(0.6, 0.53, 0.4), (Gen._vnoise(v.x * 0.21 - v.z * 0.13, v.z * 0.21 + v.x * 0.13, 87) - 0.5) * 0.5)
+							gc = gc.darkened(0.28 * smoothstep(Gen.SEA_Z + 2.5, Gen.SEA_Z - 0.5, v.z))
 						elif (v.x > Gen.LUMEN_X + 0.5 and v.x < 356.0) or (v.x > Gen.PORTO_X0 - 8.0 and v.z > -110.0):
 							# calçamento de pedra irregular (cidade, porto): cada
 							# pedra (meio metro) com o seu tom, juntas mais escuras
@@ -868,14 +883,20 @@ func _grass(root: Node3D, r: Rect2, key: Vector2i, hs: PackedFloat32Array, n: in
 		var h10: float = hs[iz * n + ix + 1]
 		var h01: float = hs[(iz + 1) * n + ix]
 		var h11: float = hs[(iz + 1) * n + ix + 1]
-		# encosta íngreme (como normal.y < 0,8): sem grama
-		if maxf(absf(h10 - h00), absf(h01 - h00)) > 0.75 or maxf(absf(h11 - h10), absf(h11 - h01)) > 0.75:
+		var tx := fx - ix
+		var tz := fz - iz
+		# encosta íngreme (como normal.y < 0,8): sem grama. A inclinação é a do
+		# ponto (interpolada, não a da célula de 1 m) e o limite ondula por
+		# ruído: a grama para em linha torta na beira da rocha, não em degraus
+		var sx := absf(lerpf(h10 - h00, h11 - h01, tz))
+		var sz := absf(lerpf(h01 - h00, h11 - h10, tx))
+		if maxf(sx, sz) > 0.72 + (GrassField._vn(p * 0.9, 27) - 0.5) * 0.35:
 			return -1.0
 		if not Gen.grass_allowed(p):
 			return -1.0
-		var tx := fx - ix
-		var tz := fz - iz
 		return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
 	g.set_meta("ascii_material", MID_GROUND)
 	g.build()
-	root.add_child(g)
+	# a grama entra na árvore um quadro depois do chunk (subir os MultiMesh
+	# densos junto com o resto passava de 12 ms num quadro só)
+	root.set_meta("grama_pendente", g)

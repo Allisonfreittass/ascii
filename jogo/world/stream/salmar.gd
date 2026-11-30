@@ -54,6 +54,7 @@ static func build(root: Node3D, r: Rect2) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6000 + int(r.position.x) * 7 + int(r.position.y)
 	_sea(root, r)
+	_shore(root, r, rng)
 	var houses := [Vector2(444, -122), Vector2(452, -120), Vector2(437, -131), Vector2(456, -131), Vector2(447, -138), Vector2(434, -142)]
 	for h in houses:
 		if r.has_point(h):
@@ -94,6 +95,125 @@ static func _sea(root: Node3D, r: Rect2) -> void:
 	water.position = Vector3((x0 + x1) * 0.5, -0.6, (z0 + z1) * 0.5)
 	water.set_meta("ascii_material", 4)
 	root.add_child(water)
+
+## Costa de Salmar (roteiro §20: "falésias, ... praias rochosas e um farol
+## antigo"): a praia não é areia lisa. Pedras roladas na linha da água (as de
+## baixo, molhadas, mais escuras), uma faixa de algas que a maré deixou, poças
+## de maré cercadas de pedra (refletem o céu), e debaixo do farol a falésia:
+## blocos altos de rocha caindo no mar, com rochedos soltos na água.
+const ROCK_SEA := Color(0.66, 0.63, 0.57)
+const WRACK := [Color(0.16, 0.2, 0.12), Color(0.24, 0.2, 0.12), Color(0.12, 0.15, 0.13)]
+
+static func _shore(root: Node3D, r: Rect2, rng: RandomNumberGenerator) -> void:
+	var x0 := maxf(r.position.x, Gen.COAST_X0 + 10.0)
+	var x1 := minf(r.end.x, 517.0)
+	if x1 <= x0 or r.position.y > Gen.SEA_Z + 5.0 or r.end.y < Gen.SEA_Z - 20.0:
+		return
+	var x := x0
+	while x < x1:
+		var cliff := Gen.cliff_k(x) > 0.3
+		# pedras roladas (de 3 a 7 por passo), as maiores mais perto da água
+		for k in (0 if cliff else rng.randi_range(3, 7)):
+			var z := rng.randf_range(Gen.SEA_Z - 2.5, Gen.SEA_Z + 3.8)
+			var px := x + rng.randf_range(-1.0, 1.0)
+			if not r.has_point(Vector2(px, z)):
+				continue
+			var low := 1.0 - smoothstep(Gen.SEA_Z - 1.0, Gen.SEA_Z + 3.0, z)
+			var rad := rng.randf_range(0.1, 0.28) + low * rng.randf_range(0.0, 0.5)
+			var col := ROCK_SEA.darkened(low * 0.25 + rng.randf() * 0.12).lerp(Color(0.72, 0.62, 0.48), rng.randf() * 0.35)
+			var y := Gen.height(px, z)
+			var mi := Props._mesh(root, LowPoly.rock(rad, col, rng.randi(), rng.randf_range(0.2, 0.5)), Vector3(px, y + rad * 0.15, z), 2, rng.randf() * TAU)
+			mi.scale = Vector3(rng.randf_range(1.0, 1.6), rng.randf_range(0.6, 1.0), rng.randf_range(0.8, 1.3))
+			mi.layers = 1 << 3
+			if rad > 0.3 and z < Gen.SEA_Z + 0.4:
+				mi.set_meta("rocha_mar", rad)
+				mi.add_to_group("rocha_mar")
+			if rad > 0.55:
+				Props._solid(root, Vector3(px, y + rad * 0.4, z), Vector3(rad * 1.4, rad * 0.9, rad * 1.2))
+		# a linha de algas que a maré alta deixou
+		for k in (0 if cliff else rng.randi_range(2, 5)):
+			var z := Gen.SEA_Z + 1.4 + sin(x * 0.4) * 0.6 + rng.randf_range(-0.4, 0.4)
+			var px := x + rng.randf_range(-1.2, 1.2)
+			if not r.has_point(Vector2(px, z)):
+				continue
+			var wm := Props._mesh(root, Props._box_mesh(Vector3(rng.randf_range(0.2, 0.6), 0.03, rng.randf_range(0.06, 0.16)), WRACK[rng.randi() % WRACK.size()]), Vector3(px, Gen.height(px, z) + 0.02, z), 21, rng.randf() * TAU)
+			wm.layers = 1 << 3
+			wm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# poça de maré entre as pedras
+		if not cliff and rng.randf() < 0.22:
+			var c := Vector2(x + rng.randf_range(-0.8, 0.8), rng.randf_range(Gen.SEA_Z + 0.6, Gen.SEA_Z + 2.4))
+			if r.has_point(c):
+				_tide_pool(root, c, rng)
+		# no pé da falésia: blocos que caíram dela, meio dentro d'água, com espuma
+		if cliff and rng.randf() < 0.6:
+			var z := Gen.SEA_Z + rng.randf_range(-2.2, -0.6)
+			if r.has_point(Vector2(x, z)):
+				var sz := Vector3(rng.randf_range(1.0, 2.2), rng.randf_range(1.0, 2.0), rng.randf_range(0.9, 1.8))
+				var col := Gen.ROCK.lerp(Color(0.7, 0.66, 0.58), rng.randf_range(0.1, 0.4))
+				var cm := Props._mesh(root, LowPoly.crag(sz, col, rng.randi()), Vector3(x, -1.9 + sz.y * 0.4, z), 25, rng.randf_range(-0.6, 0.6))
+				cm.layers = 1 << 3
+				cm.set_meta("rocha_mar", sz.x * 0.5)
+				cm.add_to_group("rocha_mar")
+				var fm := Props._mesh(root, Props._box_mesh(Vector3(sz.x * 1.2, 0.02, sz.z * 1.2), Color(0.9, 0.92, 0.9)), Vector3(x, -0.58, z), 4, cm.rotation.y)
+				fm.layers = 1 << 3
+		x += rng.randf_range(1.6, 2.8) if not cliff else rng.randf_range(2.0, 3.0)
+	# rochedos soltos no mar, diante do farol
+	var stacks := [Vector3(493.0, -174.0, 7.5), Vector3(506.0, -178.0, 10.0), Vector3(511.0, -171.5, 5.0), Vector3(487.0, -181.0, 4.0)]
+	for st in stacks:
+		if not r.has_point(Vector2(st.x, st.y)):
+			continue
+		var srng := RandomNumberGenerator.new()
+		srng.seed = int(st.x * 13.0 + st.y)
+		# rochedo: pedras empilhadas, gastas pelo mar (nada de caixa)
+		var top: float = -1.6
+		var rr: float = st.z * 0.2
+		for k in 3:
+			var rk := Props._mesh(root, LowPoly.rock(rr, Gen.ROCK.lerp(Color(0.68, 0.64, 0.56), srng.randf_range(0.1, 0.4)), srng.randi(), 0.45), Vector3(st.x + srng.randf_range(-0.4, 0.4) * rr, top + rr * 0.6, st.y + srng.randf_range(-0.3, 0.3) * rr), 25, srng.randf() * TAU)
+			rk.scale = Vector3(1.0, 1.35, srng.randf_range(0.7, 1.0))
+			rk.layers = 1 << 3
+			if k == 0:
+				rk.set_meta("rocha_mar", rr)
+				rk.add_to_group("rocha_mar")
+			top += rr * 1.25
+			rr *= srng.randf_range(0.6, 0.78)
+		var sz2 := Vector3(0, top + 1.95, 0)
+		var fm2 := Props._mesh(root, Props._box_mesh(Vector3(st.z * 0.8, 0.02, st.z * 0.7), Color(0.9, 0.92, 0.9)), Vector3(st.x, -0.58, st.y), 4, srng.randf() * TAU)
+		fm2.layers = 1 << 3
+		# pássaros do mar pousados no alto (manchas claras)
+		for k in srng.randi_range(1, 3):
+			Props._mesh(root, Props._box_mesh(Vector3(0.18, 0.12, 0.1), Color(0.92, 0.92, 0.88)), Vector3(st.x + srng.randf_range(-0.5, 0.5), -2.0 + sz2.y + 0.05, st.y + srng.randf_range(-0.4, 0.4)), 16)
+
+## Poça de maré: água parada entre pedras, com uma ou outra alga dentro.
+static func _tide_pool(root: Node3D, c: Vector2, rng: RandomNumberGenerator) -> void:
+	var rad := rng.randf_range(0.45, 1.0)
+	var y := Gen.height(c.x, c.y)
+	var pw := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = rad
+	cm.bottom_radius = rad
+	cm.height = 0.01
+	cm.radial_segments = 14
+	pw.mesh = cm
+	var sm := ShaderMaterial.new()
+	sm.shader = WATER_SHADER
+	sm.set_shader_parameter("flow", Vector2.ZERO)
+	sm.set_shader_parameter("sparkle_density", 0.1)
+	pw.material_override = sm
+	pw.position = Vector3(c.x, y + 0.04, c.y)
+	pw.scale = Vector3(rng.randf_range(1.0, 1.7), 1.0, rng.randf_range(0.7, 1.1))
+	pw.rotation.y = rng.randf() * TAU
+	pw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pw.set_meta("ascii_material", 22)
+	pw.set_meta("raio", rad)
+	pw.add_to_group("poca")
+	root.add_child(pw)
+	var n := rng.randi_range(5, 9)
+	for k in n:
+		var a := TAU * k / n + rng.randf_range(-0.2, 0.2)
+		var q := c + Vector2(cos(a) * rad * pw.scale.x, sin(a) * rad * pw.scale.z) * 1.05
+		var rr := rng.randf_range(0.15, 0.4)
+		var pr := Props._mesh(root, LowPoly.rock(rr, ROCK_SEA.darkened(rng.randf_range(0.05, 0.25)), rng.randi(), 0.4), Vector3(q.x, Gen.height(q.x, q.y) + rr * 0.1, q.y), 25, rng.randf() * TAU)
+		pr.layers = 1 << 3
 
 static func _house(root: Node3D, c: Vector2, rng: RandomNumberGenerator, w: float, d: float) -> void:
 	var y := Gen.height(c.x, c.y)
