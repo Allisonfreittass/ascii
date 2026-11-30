@@ -1,0 +1,7 @@
+ponte_arken 20 57 983 910
+estrada_veyr 292 20 440 1496
+estrada_cinzas 20 264 1496 496
+lumen 20 91 984 1353
+porto_velho 20 248 1496 528
+halven 118 20 787 983
+salmar 20 114 1496 795

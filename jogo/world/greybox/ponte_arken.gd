@@ -2043,6 +2043,17 @@ func _shot_harness() -> void:
 	var aren := find_child("Aren", true, false) as Node3D
 	aren.scripted = true
 	for a in args:
+		if a.begins_with("--guias="):
+			# guias para pintar os mapas fora do jogo (tools/map_guide.gd)
+			var only := ""
+			for b in args:
+				if b.begins_with("--so="):
+					only = b.substr(5)
+			await get_tree().create_timer(1.0).timeout
+			await preload("res://tools/map_guide.gd").new().run(self, aren, a.substr(8), only)
+			get_tree().quit()
+			return
+	for a in args:
 		if a.begins_with("--pos="):
 			var xz := a.substr(6).split(",")
 			var gy := 0.0

@@ -108,3 +108,14 @@ A tela do mapa virou uma página inteira de pergaminho (`ui/map_view/parchment.g
 - O mapa antigo (ano 2) é traço de lápis sépia, um pouco desencontrado; o relatado, contorno pontilhado com o nome entre colchetes.
 
 Captura: `--map` (com `--pos=x,z` para outra região).
+
+## 11. Mapas pintados fora do jogo (pedido do usuário: "gerar os mapas completos no ChatGPT, daí só vamos escondendo as partes ou borrando e quando o Aren desenhar apenas exibe")
+
+A carta desenhada por código (§10) não convenceu. O plano agora: cada região ganha uma pintura feita no ChatGPT, e o jogo só revela o que Aren conhece (desconhecido = pergaminho em branco; rumor = pintura fraca e borrada; explorado = inteira, com borda de tinta irregular). Nomes, agulha de Aren e círculo do lugar continuam desenhados pelo jogo.
+
+Para a pintura bater com o terreno, cada região tem uma **guia** tirada do próprio mundo:
+
+- `jogo/tools/map_guide.gd` (`--shot=x.png --guias=<pasta> [--so=regiao]`): câmera ortográfica de cima, em ladrilhos de 48 m a 6 px/m, levando Aren junto para o mundo contínuo montar os chunks (espera todos os chunks do ladrilho). Grava `<regiao>_cor.png` (foto de dia) e `<regiao>_id.png` (R = material × 8, G = altura, B = cinza do chão ou 255 em lavoura).
+- `jogo/tools/map_guide_paint.py <pasta>`: classifica cada pixel nas cores do prompt (água, mata, campo, lavoura, morro, queimado, rocha, calçamento, estrada/madeira, construção), tira os pontinhos com filtro de moda e centra a guia numa tela que o ChatGPT gera (1024², 1536×1024 ou 1024×1536), com `recortes.txt` dizendo onde a região está.
+
+Guias, prompt base e o bloco de cada região: `producao/mapas/` (`prompts.md`, `guias/`). As pinturas voltam em `producao/mapas/pintados/<regiao>.png` (e `_antigo.png`). Falta: o jogo carregar a pintura, recortar e revelar pela máscara das células conhecidas.
