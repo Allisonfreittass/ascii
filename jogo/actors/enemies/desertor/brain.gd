@@ -11,6 +11,10 @@ extends Node
 const MAT_NORMAL := 18
 const MAT_ALERTA := 19
 
+## Tipo (combate variado): "espadachim" (corte e estocada, revezando),
+## "lanceiro" (mantém distância, estoca e recua), "brutamontes" (lento, chuta
+## para quebrar a guarda, aguenta golpes leves sem recuar).
+@export var tipo := "espadachim"
 @export var aggro_radius := 8.0
 @export var leash_radius := 20.0
 
@@ -27,6 +31,7 @@ var _counter_t := -1.0
 var _counter_atk: StringName = &""
 var _rng := RandomNumberGenerator.new()
 var _alert := false
+var _back_t := 0.0
 ## Intervalo entre punições de repetição (o desertor pune, não persegue).
 var _punish_cd := 0.0
 
@@ -105,6 +110,11 @@ func _physics_process(delta: float) -> void:
 				if _counter_t < 0.0:
 					actor.set_block(false)
 					_try_attack(_counter_atk, true)
+			if _back_t > 0.0:
+				_back_t -= delta
+				if not actor.is_busy():
+					actor.scripted_dir = -Vector2(to.x, to.z).normalized() * 0.8
+					return
 			_decide_t -= delta
 			if _decide_t <= 0.0 and not actor.is_busy():
 				_decide_t = 0.2
@@ -133,10 +143,19 @@ func _decide(d: float, dir: Vector3) -> void:
 		actor.scripted_dir = (side + fwd * clampf(d - 3.4, -1.0, 1.0)).normalized() * 0.55
 		return
 	var want := 1.9
+	if tipo == "lanceiro":
+		want = 2.7
+	elif tipo == "brutamontes":
+		want = 1.5
 	if d > 4.5:
 		actor.scripted_dir = fwd
 		return
-	if _cooldown <= 0.0 and d < 2.6:
+	var reach := 3.2 if tipo == "lanceiro" else 2.6
+	if tipo == "lanceiro" and d < 2.2:
+		# perto demais para a lança: recua antes de atacar
+		actor.scripted_dir = (-fwd + side * 0.3).normalized() * 0.85
+		return
+	if _cooldown <= 0.0 and d < reach:
 		var atk := _pick_attack(d)
 		if _try_attack(atk):
 			return
@@ -155,6 +174,11 @@ func _pick_attack(d: float) -> StringName:
 	# o chute que quebra a guarda é raro: a punição de quem só defende vem
 	# pela memória de repetição (3 defesas seguidas), não por sorteio
 	var w := {&"desertor_corte": 0.55, &"desertor_estocada": 0.3 if d > 1.6 else 0.15, &"desertor_chute": 0.12 if blocking else 0.05}
+	match tipo:
+		"lanceiro":
+			w = {&"desertor_estocada": 0.85, &"desertor_corte": 0.15 if d < 1.6 else 0.0, &"desertor_chute": 0.0}
+		"brutamontes":
+			w = {&"desertor_corte": 0.4, &"desertor_estocada": 0.05, &"desertor_chute": 0.6 if blocking else 0.3}
 	var total := 0.0
 	for k in w:
 		total += w[k]
@@ -172,6 +196,10 @@ func _try_attack(id: StringName, force := false) -> bool:
 	if actor.attack(id):
 		actor.add_to_group("vez_de_atacar")
 		_cooldown = _rng.randf_range(0.9, 1.8)
+		if tipo == "lanceiro":
+			_back_t = 1.3   # estoca e recua
+		elif tipo == "brutamontes":
+			_cooldown += 0.6
 		return true
 	return false
 

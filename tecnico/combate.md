@@ -53,6 +53,18 @@ O Homem que Voltou lê esses valores ao começar e monta seus pesos de comportam
 
 `Telemetry` nunca altera a dificuldade de nada.
 
+## 4b. Tipos de inimigo comum (combate variado)
+
+O cérebro do desertor (`actors/enemies/desertor/brain.gd`) tem um `tipo`:
+
+| Tipo | Como luta | Corpo |
+|---|---|---|
+| espadachim | corte e estocada, revezando com o outro (como antes) | normal, 80 de vida |
+| lanceiro | quer distância (2,7 m): se Aren chega a menos de 2,2 m, recua antes de atacar; estoca de mais longe e recua depois de cada golpe | lança longa (`"lanca": true` na aparência), 65 de vida |
+| brutamontes | chega perto (1,5 m), lento, chuta para quebrar a guarda (mais ainda se Aren defende), espera mais entre golpes | 18% maior, elmo fechado, 150 de vida, equilíbrio 110 (golpe leve não o faz recuar) |
+
+O tipo de cada saqueador do mundo contínuo vem do nome (estável entre visitas, `world_streamer.gd`, `enemy_kind`). Na Estrada de Veyr o primeiro desertor (o que ensina) é espadachim; a dupla tem um lanceiro. Teste: `--tipos-test`.
+
 ## 5. Chefe 1 — O Porta-Estandarte (Garran)
 
 **Arena:** a Ponte de Arken. Estreita, com parapeitos baixos e o mastro do estandarte no meio. O espaço é o tema: Garran controla a largura da ponte.

@@ -479,6 +479,8 @@ func spawn_people(w: Node3D, scene: Node, streamer: Node) -> void:
 		d.rotation.y = randf() * TAU
 		var b := Node.new()
 		b.set_script(Brain)
+		# o primeiro ensina (espadachim); a dupla mistura um lanceiro
+		b.tipo = "lanceiro" if i == 1 else "espadachim"
 		b.name = "Cerebro"
 		b.add_to_group("cerebro_inimigo")
 		d.add_child(b)

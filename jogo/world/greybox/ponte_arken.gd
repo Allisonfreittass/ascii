@@ -2465,6 +2465,49 @@ func _shot_harness() -> void:
 			print("SALMAR %s  %s  %s" % ["OK    " if r8[1] else "FALHA ", r8[0], r8[2]])
 			ok8 += 1 if r8[1] else 0
 		print("SALMAR resultado: %d ok, %d falhas" % [ok8, res8.size() - ok8])
+	if "--tipos-test" in args:
+		# combate variado: espadachim, lanceiro (distância, estoca e recua) e
+		# brutamontes (grande, lento, aguenta mais)
+		var st12: Node = find_child("Mundo_Continuo", true, false)
+		var res18 := []
+		var kinds := {}
+		for nm in ["Saqueador0", "Saqueador1", "Saqueador2", "Saqueador3", "Saqueador4", "SaqueadorPorto0", "SaqueadorPorto1"]:
+			kinds[nm] = st12.enemy_kind(nm)
+		var vals: Array = kinds.values()
+		res18.append(["os saqueadores do mundo têm tipos variados", vals.has("lanceiro") and vals.has("brutamontes") and vals.has("espadachim"), str(kinds)])
+		aren.revive(Vector3(120.0, TerrainGen.height(120.0, -30.0) + 1.2, -30.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(1.5).timeout
+		var dist := {}
+		for t in ["espadachim", "lanceiro", "brutamontes"]:
+			var nm: String = "Teste_" + t
+			# um nome que dá o tipo certo
+			for k in 200:
+				if st12.enemy_kind(nm) == t:
+					break
+				nm = "Teste_%s_%d" % [t, k]
+			var p0 := aren.global_position + Vector3(3.0, 0, 0)
+			st12._enemy(st12, nm, p0)
+			var en: CharacterBody3D = st12.get_node(nm)
+			var acc := 0.0
+			var n := 0
+			for i in 60:
+				await get_tree().create_timer(0.1).timeout
+				if i == 30:
+					get_viewport().get_texture().get_image().save_png(path.replace(".png", "_%s.png" % t))
+				if i > 20:
+					acc += en.global_position.distance_to(aren.global_position)
+					n += 1
+			dist[t] = [acc / maxf(n, 1), en.model_scale, en.rig.combatant.vida_max]
+			en.queue_free()
+			await get_tree().create_timer(0.3).timeout
+		res18.append(["o lanceiro luta mais longe que o espadachim", dist.lanceiro[0] > dist.espadachim[0] + 0.3, str(dist)])
+		res18.append(["o brutamontes é maior e aguenta mais", dist.brutamontes[1] > 1.1 and dist.brutamontes[2] > 120.0, str(dist.brutamontes)])
+		var ok18 := 0
+		for r18 in res18:
+			print("TIPOS %s  %s  %s" % ["OK    " if r18[1] else "FALHA ", r18[0], r18[2]])
+			ok18 += 1 if r18[1] else 0
+		print("TIPOS resultado: %d ok, %d falhas" % [ok18, res18.size() - ok18])
 	if "--vida-test" in args:
 		# vida no mundo: fumaça nas fogueiras, bandos de pássaros, gente que
 		# vira para Aren

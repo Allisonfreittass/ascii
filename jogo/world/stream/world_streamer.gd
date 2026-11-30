@@ -392,24 +392,54 @@ func _npc_extra(npc: CharacterBody3D, n: Dictionary) -> void:
 		npc.get_node("Falar").auto = true
 		npc.get_node("Falar").reach = 3.0
 
-## Saqueador da Estrada das Cinzas (os mortos ficam mortos).
+## Saqueador da Estrada das Cinzas (os mortos ficam mortos). O tipo vem do
+## nome (estável: o mesmo saqueador é sempre do mesmo tipo).
 func _enemy(root: Node3D, nm: String, pos: Vector3) -> void:
 	var sc := get_tree().current_scene
 	if sc == null or not sc.has_method("_fighter"):
 		return
-	var look := {"material": 18, "cruz": false, "carta": false, "escudo_costas": false, "elmo": "chapeu",
-		"capa_comprimento": [0.3, 0.28, 0.22, 0.16],
-		"cores": {"WHITE": Color(0.34, 0.31, 0.26), "CAPE": Color(0.24, 0.22, 0.18), "PLATE": Color(0.3, 0.29, 0.27)}}
-	var d: CharacterBody3D = sc._fighter(root, nm, pos, look, ["desertor_corte", "desertor_estocada", "desertor_chute"],
-		{"vida_max": 80.0, "equilibrio_max": 35.0, "estamina_max": 0.0})
+	var tipo := enemy_kind(nm)
+	var look := enemy_look(tipo)
+	var st := {"vida_max": 80.0, "equilibrio_max": 35.0, "estamina_max": 0.0}
+	var scale := 1.0
+	if tipo == "brutamontes":
+		st = {"vida_max": 150.0, "equilibrio_max": 110.0, "estamina_max": 0.0, "regen_equilibrio": 14.0}
+		scale = 1.18
+	elif tipo == "lanceiro":
+		st = {"vida_max": 65.0, "equilibrio_max": 30.0, "estamina_max": 0.0}
+	var d: CharacterBody3D = sc._fighter(root, nm, pos, look, ["desertor_corte", "desertor_estocada", "desertor_chute"], st, scale, 0.35 * scale)
 	d.rotation.y = randf() * TAU
+	if tipo == "brutamontes":
+		d.walk_speed = 1.7
+		d.run_speed = 3.2
 	var b := Node.new()
 	b.set_script(Brain)
+	b.tipo = tipo
 	b.name = "Cerebro"
 	b.add_to_group("cerebro_inimigo")
 	d.add_child(b)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(d, 18)
+
+## Tipo de um saqueador pelo nome (estável entre visitas).
+static func enemy_kind(nm: String) -> String:
+	var h := absi(hash(nm)) % 10
+	return "brutamontes" if h < 3 else ("lanceiro" if h < 6 else "espadachim")
+
+## Aparência por tipo: o lanceiro leve, sem capa, de chapéu; o brutamontes de
+## elmo fechado, placa escura; o espadachim como sempre.
+static func enemy_look(tipo: String) -> Dictionary:
+	match tipo:
+		"lanceiro":
+			return {"material": 18, "cruz": false, "carta": false, "escudo_costas": false, "elmo": "chapeu", "capa": false, "lanca": true,
+				"cores": {"WHITE": Color(0.46, 0.4, 0.28), "MAIL": Color(0.4, 0.36, 0.3), "PLATE": Color(0.36, 0.32, 0.26)}}
+		"brutamontes":
+			return {"material": 18, "cruz": false, "carta": false, "escudo_costas": false, "elmo": "fechado", "ombreiras": true,
+				"capa_comprimento": [0.34, 0.3, 0.24, 0.18],
+				"cores": {"WHITE": Color(0.26, 0.24, 0.22), "CAPE": Color(0.2, 0.12, 0.1), "PLATE": Color(0.24, 0.24, 0.26)}}
+	return {"material": 18, "cruz": false, "carta": false, "escudo_costas": false, "elmo": "chapeu",
+		"capa_comprimento": [0.3, 0.28, 0.22, 0.16],
+		"cores": {"WHITE": Color(0.34, 0.31, 0.26), "CAPE": Color(0.24, 0.22, 0.18), "PLATE": Color(0.3, 0.29, 0.27)}}
 
 ## A guarda abre o portão quando a conversa termina ("Ela abre caminho.").
 ## A luta com Seris (Chefe 2) fica num nó próprio, fora dos chunks.

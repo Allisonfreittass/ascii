@@ -203,6 +203,14 @@ func build(body: Node3D, aparencia := {}) -> void:
 	blade.layers = 1 | (1 << (LAYER_PERSONAGEM - 1))
 	sword.add_child(blade)
 	meshes.append(blade)
+	if look.get("lanca", false):
+		# lança (o lanceiro): cabo longo de madeira e ponta de ferro no lugar
+		# da lâmina; segura pelo meio
+		blade.visible = false
+		var haft := _cone(sword, 0.022, 0.026, 2.1, Vector3(0, -0.55, 0), Color(0.38, 0.28, 0.17), METAL)
+		haft.set_meta("ascii_material", 3)
+		var tip := _cone(sword, 0.0, 0.045, 0.24, Vector3(0, -1.68, 0), STEEL, METAL)
+		tip.rotation.x = PI
 	# sulco (fuller) escuro dos dois lados
 	for z in [-0.0085, 0.0085]:
 		_box(sword, Vector3(0.012, 0.6, 0.002), Vector3(0, -0.42, z), Color(0.25, 0.27, 0.3), METAL)
