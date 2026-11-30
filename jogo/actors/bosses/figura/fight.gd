@@ -126,13 +126,13 @@ func approach() -> void:
 	if player == null:
 		return
 	# na primeira vez vem de longe, pela estrada; depois de cair, já espera perto
-	var x := Gen.ANTIGA.x - (5.0 if _flag("cap7.visto", false) else 12.0)
+	var x := Gen.ANTIGA.x - (5.0 if _flag("cap7.visto", false) else 8.0)   # no campo plano, longe da encosta
 	var z := Gen.old_road_z(x)
 	# o chão de onde ela vem precisa estar montado (senão cai no vazio)
 	state = "surgindo"
 	var st := get_parent()
 	if st and st.get("loaded") != null:
-		for i in 120:
+		for i in 600:
 			if st.loaded.has(Gen.chunk_of(x, z)):
 				break
 			await get_tree().process_frame
