@@ -96,3 +96,15 @@ A área "onde o mapa terminava no mar" é uma entrada especial, `mar_vazio`, com
 ## 9. Mapa ilustrado (M8)
 
 A tela do mapa deixou de ser uma grade de caracteres e virou um mapa desenhado em pergaminho (`jogo/ui/map_view/map_canvas.gd`), a partir da mesma grade da `Cartography`. As regras de §1 e §3 continuam: o desconhecido é papel vazio, o relatado é pontilhado com o nome entre colchetes e a fonte, o conhecido é desenho a tinta (árvores, água com linhas de costa, estrada, muralha com a cidade, ponte, ruínas, abrigo, capela) e o mapa antigo fica por baixo em sépia apagada, com o nome antigo sob o atual. O lugar escolhido na lista ganha um círculo vermelho; Aren é um X vermelho. Captura: `--map`.
+
+## 10. Carta do cartógrafo (pedido do usuário: "precisa parecer um mapa de cartógrafo, já que o Aren era um cartógrafo")
+
+A tela do mapa virou uma página inteira de pergaminho (`ui/map_view/parchment.gdshader`: manchas, fibras, dobras, borda queimada), com a carta à esquerda (recortada na moldura) e as anotações do cartógrafo à direita, a tinta, em serifa. O desenho (`ui/map_view/map_canvas.gd`) continua vindo da grade da `Cartography`, mas sem cara de grade:
+
+- **Contornos orgânicos:** cada área (água, mata, campo, colina, povoado) vira um campo suavizado (borrão 3×), deslocado por um ruído largo preso ao papel (até ~25 px) e traçado em curva de nível por *marching squares* (3 subdivisões por célula). Área fina (rio de uma célula) não some: a célula fica acima do nível. Área que toca a borda da região continua para fora até a moldura (o mar não termina em linha reta). Os contornos ficam em cache por região.
+- **Água:** lâmina com a margem a tinta, três linhas de costa repetidas para fora (cada vez mais fracas), uma linha interna tracejada, ondinhas e um barco quando a água é grande.
+- **Mata:** árvores desenhadas uma a uma (copa em gomos com luz e sombra, ou pinheiro), em grade sacudida, as de baixo cobrindo as de cima. **Colina:** montes com o lado da sombra hachurado. **Campo:** tufos de capim. **Povoado:** casinhas espalhadas. **Estrada e muralha:** curvas suaves (média móvel pelas células).
+- **Marcas da carta:** moldura graduada (faixas pretas alternadas), cantos, rosa dos ventos de 16 pontas com flor-de-lis vermelha, escala em passos (1 passo = 0,75 m), faixa com o título, "levantado a pé por Aren, cartógrafo". Aren é uma agulha vermelha que aponta para onde ele olha. O lugar escolhido ganha um círculo vermelho feito à mão.
+- O mapa antigo (ano 2) é traço de lápis sépia, um pouco desencontrado; o relatado, contorno pontilhado com o nome entre colchetes.
+
+Captura: `--map` (com `--pos=x,z` para outra região).

@@ -268,6 +268,9 @@ var _quick: Label
 ## Objetivo fixo pela cena (prólogo); vazio = calculado pelas flags.
 var objective_override := ""
 var _objective: Label
+var _place_region := ""
+const REGION_NAMES := {"estrada_veyr": "Estrada de Veyr", "ponte_arken": "Campos de Veyr", "estrada_cinzas": "Estrada das Cinzas",
+	"lumen": "Lúmen", "porto_velho": "Porto Velho", "halven": "Catedral de Halven", "salmar": "Costa de Salmar"}
 var _place := "Campos de Veyr"
 
 func _build_items_bar() -> void:
@@ -331,6 +334,11 @@ func _build_items_bar() -> void:
 	_objective = _label("", FS_PEQ, TEXTO)
 	op.add_child(_objective)
 	Events.place_discovered.connect(func(_id, t): if t != "": _place = t)
+	# trocar de região troca o nome no canto (antes ficava "Campos de Veyr")
+	Cartography.changed.connect(func():
+		if Cartography.regiao != _place_region:
+			_place_region = Cartography.regiao
+			_place = REGION_NAMES.get(_place_region, _place))
 
 func _refresh() -> void:
 	for c in _bar.get_children():
@@ -366,8 +374,7 @@ func _update_status() -> void:
 	_vida_lbl.text = "VIDA      %s %3d" % [_ascii_bar(vida, 40), roundi(vida * 100)]
 	_est_lbl.text = "ESTAMINA  %s%s %3d" % [_ascii_bar(estamina, est_cells), " ".repeat(40 - est_cells), roundi(estamina * 100)]
 	if _objective:
-		var fim = NarrativeState.get_flag("cap1.garran_fim", null)
-		var obj := "Atravesse a Ponte de Arken." if fim == null else "Siga pela margem norte, rumo a Lúmen."
+		var obj := objective_for_story()
 		if objective_override != "":
 			obj = objective_override
 		var bar := _root.get_node_or_null("BarraInferior")
@@ -378,6 +385,41 @@ func _update_status() -> void:
 			if hints:
 				hints.text = HINTS_COMBATE if fight else "WASD — andar  ·  Shift — correr  ·  E — interagir / falar  ·  M — mapa  ·  Tab — inventário"
 		_objective.text = "%s\nobjetivo  ·  %s" % [_spaced(_place), obj]
+
+## Objetivo pelo ponto da história (backlog 20: ficava parado no Cap. 1).
+## Lê as flags do roteiro do fim para o começo: o primeiro passo ainda não
+## dado é o objetivo. Diz para onde ir, nunca o que escolher.
+static func objective_for_story() -> String:
+	var F := func(k: String) -> bool:
+		var v: Variant = NarrativeState.get_flag(k, null)
+		return v != null and not (v is bool and v == false) and str(v) != ""
+	if F.call("jogo.final") or F.call("cap8.decisao"):
+		return "—"
+	if F.call("cap7.fim"):
+		return "Volte ao farol de Salmar. Mara está esperando."
+	if F.call("cap7.inicio"):
+		return "Siga a estrada antiga da costa, para oeste."
+	if F.call("cap6.fim"):
+		return "De manhã, fale com Mara."
+	if F.call("cap6.farol"):
+		return "Fique em Salmar. Fale com Mara e com quem a conhece."
+	if F.call("cap5.insignia"):
+		return "Siga a costa para o norte, até Salmar e o farol."
+	if F.call("cap5.luta"):
+		return "Decida o que fazer com a insígnia, no altar."
+	if F.call("cap4.edran"):
+		return "Vá à catedral inundada de Halven, ao norte dos armazéns."
+	if F.call("cap4.seris"):
+		return "Ouça o que os moradores de Porto Velho têm a dizer."
+	if F.call("cap3.porto"):
+		return "Siga o rio até Porto Velho."
+	if F.call("cap3.portao_aberto"):
+		return "Procure notícias de Mara em Lúmen."
+	if F.call("cap2.abrigo") or F.call("cap2.aldeia"):
+		return "Siga a Estrada das Cinzas até as muralhas de Lúmen."
+	if F.call("cap1.garran_fim"):
+		return "Siga pela margem norte, rumo a Lúmen."
+	return "Atravesse a Ponte de Arken."
 
 # ---------- linha de atalhos
 const HINTS_COMBATE := "WASD — andar  ·  Shift — correr  ·  J/clique — golpe (combo)  ·  K/botão dir. — pesado  ·  L/Ctrl — defender  ·  Espaço — esquivar (2x: rolar)  ·  Q — curar  ·  E — interagir  ·  M — mapa  ·  Tab — inventário"

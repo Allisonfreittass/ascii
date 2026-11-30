@@ -3662,6 +3662,16 @@ func _shot_harness() -> void:
 		aren.scripted_dir = Vector2.ZERO
 		aren.scripted = false
 		print("HUD %s  some andando à toa (%s), volta ao parar (%s), volta com dano (%s)" % ["OK    " if hid and back and hid2 and dmg else "FALHA ", hid and hid2, back, dmg])
+		# objetivo segue a história (backlog 20)
+		var HudS: Script = hud.get_script()
+		var o0: String = HudS.objective_for_story()
+		NarrativeState.set_flag("cap1.garran_fim", "morreu")
+		NarrativeState.set_flag("cap3.porto", "nada")
+		var o1: String = HudS.objective_for_story()
+		NarrativeState.set_flag("cap7.inicio", true)
+		var o2: String = HudS.objective_for_story()
+		var obj_ok := o0.begins_with("Atravesse") and o1.contains("Porto Velho") and o2.contains("estrada antiga")
+		print("HUD %s  objetivo segue a história: '%s' → '%s' → '%s'" % ["OK    " if obj_ok else "FALHA ", o0, o1, o2])
 	for a3 in args:
 		if a3.begins_with("--audio-dump="):
 			if not Sound.ready_ok:

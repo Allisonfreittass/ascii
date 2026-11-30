@@ -17,9 +17,13 @@ const LINHA := Color(0.78, 0.8, 0.84, 0.55)
 const TEXTO := Color(0.86, 0.88, 0.92)
 const FRACO := Color(0.55, 0.58, 0.64)
 const NOME_FONTE := {"npc:soldado": "disse o soldado"}
+const TINTA := Color(0.2, 0.13, 0.07)
+const TINTA_FRACA := Color(0.36, 0.26, 0.16)
 
 var mono: SystemFont
-var _panel: PanelContainer
+var serif: SystemFont
+var serif_i: SystemFont
+var _panel: Control
 var _canvas: Control
 var _side: RichTextLabel
 var _title: Label
@@ -36,38 +40,43 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = PAPEL
-	sb.border_color = LINHA
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(16)
-	_panel.add_theme_stylebox_override("panel", sb)
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	# página inteira de pergaminho: a carta à esquerda, as anotações do
+	# cartógrafo à direita (pedido do usuário: "parecer um mapa de cartógrafo")
+	_panel = Control.new()
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
 	root.add_child(_panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_panel.add_child(v)
-	_title = _label("", 12, TEXTO)
-	v.add_child(_title)
-	var sep := ColorRect.new()
-	sep.color = LINHA
-	sep.custom_minimum_size = Vector2(0, 1)
-	v.add_child(sep)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 22)
-	v.add_child(h)
+	var paper := ColorRect.new()
+	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var pm := ShaderMaterial.new()
+	pm.shader = load("res://ui/map_view/parchment.gdshader")
+	paper.material = pm
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(paper)
 	_canvas = Control.new()
 	_canvas.set_script(load("res://ui/map_view/map_canvas.gd"))
-	_canvas.custom_minimum_size = Vector2(1000, 760)
-	h.add_child(_canvas)
-	_side = _rich(12)
-	_side.custom_minimum_size = Vector2(420, 760)
-	h.add_child(_side)
-	v.add_child(_label("↑↓ — lugar  ·  M / Tab / Esc — fechar", 11, FRACO))
+	_canvas.position = Vector2(60, 60)
+	_canvas.size = Vector2(1340, 960)
+	_canvas.clip_contents = true
+	_panel.add_child(_canvas)
+	serif = SystemFont.new()
+	serif.font_names = PackedStringArray(["Georgia", "Palatino", "Times New Roman", "serif"])
+	serif_i = SystemFont.new()
+	serif_i.font_names = serif.font_names
+	serif_i.font_italic = true
+	_title = _label("", 12, TINTA)
+	_title.visible = false
+	_panel.add_child(_title)
+	_side = _rich(16)
+	_side.position = Vector2(1440, 70)
+	_side.size = Vector2(440, 940)
+	_side.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_panel.add_child(_side)
+	var hint := _label("↑↓ — lugar   ·   M / Tab / Esc — fechar", 14, TINTA_FRACA)
+	hint.add_theme_font_override("font", serif_i)
+	hint.position = Vector2(1440, 1030)
+	_panel.add_child(hint)
 	Cartography.changed.connect(func(): if _panel.visible: _draw())
 	Events.dialogue_ended.connect(_on_dialogue_ended)
 
@@ -85,8 +94,10 @@ func _rich(size: int) -> RichTextLabel:
 	r.fit_content = false
 	r.scroll_active = false
 	r.autowrap_mode = TextServer.AUTOWRAP_OFF
-	r.add_theme_font_override("normal_font", mono)
+	r.add_theme_font_override("normal_font", serif if serif else mono)
+	r.add_theme_font_override("italics_font", serif_i if serif_i else mono)
 	r.add_theme_font_override("mono_font", mono)
+	r.add_theme_color_override("default_color", TINTA)
 	r.add_theme_font_size_override("normal_font_size", size)
 	r.add_theme_constant_override("line_separation", 0)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -167,33 +178,38 @@ func _draw() -> void:
 
 func _draw_side(sel_e: MapEntry) -> void:
 	var C := Cartography
+	var H := "[color=#6b4a2a][font_size=13]%s[/font_size][/color]\n"
 	var t := ""
-	t += "[color=#8c93a3]%s[/color]\n" % _spaced("Legenda")
-	t += "[color=#%s]a tinta: o que Aren conhece hoje[/color]\n" % TEXTO.to_html(false)
-	t += "[color=#%s]sépia apagada: o mapa antigo, ano 2[/color]\n" % SEPIA.lightened(0.3).to_html(false)
-	t += "[color=#%s]· · ·  relatado (ainda não visto)[/color]    [color=#ff7359]X[/color] Aren\n\n" % Color(0.8, 0.78, 0.66).to_html(false)
-	t += "[color=#8c93a3]%s[/color]  [color=#%s]%s[/color]\n" % [_spaced("Diferenças"), SEPIA.lightened(0.2).to_html(false), C.antigo_titulo]
+	t += H % _spaced("Legenda")
+	t += "a tinta — o que Aren conhece hoje\n"
+	t += "[color=#8c6a48]a lápis — o mapa antigo, ano 2[/color]\n"
+	t += "[i]· · ·[/i]  relatado, ainda não visto\n"
+	t += "[color=#a31f14]➤[/color]  Aren\n\n"
+	t += H % _spaced("Diferenças")
+	t += "[i][color=#6b4a2a]%s[/color][/i]\n" % C.antigo_titulo
 	var diffs := C.differences()
 	if diffs.is_empty():
-		t += "[color=#8c93a3]—[/color]\n"
+		t += "—\n"
 	for d in diffs:
 		t += "• %s\n" % d
-	t += "\n[color=#8c93a3]%s[/color]\n" % _spaced("Lugares")
+	t += "\n" + H % _spaced("Lugares")
 	var listed := _listed()
 	for i in listed.size():
 		var e: MapEntry = listed[i]
 		var nm := e.nome if e.conhecimento > 0 else e.antigo_nome
-		var marca := ("> " if i == _sel else "  ")
-		var nivel: String = ["", "relatado", "conhecido"][e.conhecimento]
-		t += "%s%s [color=#8c93a3]%s[/color]\n" % [marca, nm, nivel]
+		var nivel: String = ["no mapa antigo", "relatado", "conhecido"][e.conhecimento]
+		if i == _sel:
+			t += "[color=#a31f14]➤ %s[/color]  [i][color=#8c6a48]%s[/color][/i]\n" % [nm, nivel]
+		else:
+			t += "   %s  [i][color=#8c6a48]%s[/color][/i]\n" % [nm, nivel]
 	if sel_e:
-		t += "\n[color=#8c93a3]%s[/color]  %s\n" % [_spaced("Anotações"), sel_e.nome]
+		t += "\n" + H % (_spaced("Anotações") + "  ·  " + sel_e.nome.to_upper())
 		if sel_e.anotacoes.is_empty():
-			t += "[color=#8c93a3]nenhuma[/color]\n"
+			t += "[i][color=#8c6a48]nenhuma[/color][/i]\n"
 		for n in sel_e.anotacoes:
 			var quem: String = {"mara": "Mara, ano 2", "militar": "Aren", "neutro": "Aren", "pessoal": "Aren"}.get(String(n.tom), "Aren")
 			if n.substituida_por >= 0:
-				t += "[color=#6b6258][s]%s[/s]  (%s)[/color]\n" % [n.texto, quem]
+				t += "[color=#8c7a66][s]%s[/s]  (%s)[/color]\n" % [n.texto, quem]
 			else:
-				t += "%s  [color=#8c93a3](%s)[/color]\n" % [n.texto, quem]
+				t += "[i]%s[/i]  [color=#8c6a48]— %s[/color]\n" % [n.texto, quem]
 	_side.text = t
