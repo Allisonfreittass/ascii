@@ -1658,7 +1658,7 @@ func _plateau(w: Node3D) -> void:
 	for p in [Vector3(35.0, 0, 16.5), Vector3(35.6, 0, 19.5), Vector3(30.2, 0, 15.6), Vector3(34.8, 0, 25.0)]:
 		_lp_seed += 1
 		var pt := MeshInstance3D.new()
-		pt.mesh = LowPoly.pine(rng.randf_range(4.0, 6.0), Color(0.14, 0.24, 0.15), _lp_seed)
+		pt.mesh = LowPoly.pine(rng.randf_range(4.0, 6.0), Color(0.2, 0.42, 0.22), _lp_seed)
 		pt.position = p + Vector3(0, PLATEAU_H, 0)
 		pt.set_meta("ascii_material", M.FOLHAGEM)
 		w.add_child(pt)
@@ -3470,6 +3470,13 @@ func _shot_harness() -> void:
 		_key(KEY_F9)
 		for i in 5:
 			await get_tree().process_frame
+	# Estrada de Veyr: espera as faixas de grama em volta de Aren
+	var gvw: Node = find_child("GramaVeyr", true, false)
+	if gvw and aren.global_position.z > 40.0:
+		for i in 400:
+			await get_tree().process_frame
+			if gvw._pending.is_empty() and i > 30:
+				break
 	# mundo contínuo: espera os chunks em volta de Aren (senão a captura sai sem chão)
 	var stw: Node = find_child("Mundo_Continuo", true, false)
 	if stw and TerrainGen.in_domain(aren.global_position.x, aren.global_position.z):

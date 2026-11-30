@@ -547,6 +547,8 @@ func _build(key: Vector2i) -> void:
 	if r.end.x > Gen.COAST_X0 - 4.0:
 		Salmar.build(root, r)
 		EstradaAntiga.build(root, r)
+	if r.end.y > -12.0 and r.position.y < -6.0:
+		_south_crags(root, r)
 	SideStories.build(root, r)
 	CinzasLife.build(root, r)
 	PortoLife.build(root, r)
@@ -556,6 +558,30 @@ func _build(key: Vector2i) -> void:
 	_mutex.lock()
 	_ready_q.append([key, root])
 	_mutex.unlock()
+
+## Afloramentos na face da beira sul (a garganta do rio): blocos de rocha
+## saindo da parede em alturas diferentes, como na ravina dos Campos, para a
+## face não ser um painel liso. Só visual (ficam abaixo da beira).
+func _south_crags(root: Node3D, r: Rect2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(r.position.x) * 31 + 5
+	var x := maxf(r.position.x, Gen.X0 + 6.0)
+	while x < r.end.x:
+		var z := rng.randf_range(-8.6, -7.6)
+		var lip := Gen.height(x, -10.5)
+		if lip > -1.0:
+			for k in rng.randi_range(1, 3):
+				var y := rng.randf_range(-9.0, lip - 0.6)
+				var sz := Vector3(rng.randf_range(1.4, 3.6), rng.randf_range(0.9, 2.4), rng.randf_range(0.9, 1.8))
+				var mi := MeshInstance3D.new()
+				var col := Gen.ROCK.darkened(rng.randf_range(0.05, 0.4)).lerp(Color(0.62, 0.42, 0.3), rng.randf_range(0.0, 0.3))
+				mi.mesh = LowPoly.crag(sz, col, rng.randi())
+				mi.position = Vector3(x + rng.randf_range(-0.6, 0.6), y, z)
+				mi.rotation.y = rng.randf_range(-0.4, 0.4)
+				mi.set_meta("ascii_material", MID_ROCK)
+				mi.layers = 1 << (AsciiView.LAYER_SEM_REFLEXO - 1)
+				root.add_child(mi)
+		x += rng.randf_range(2.0, 3.6)
 
 ## Chão (liso, cor do chão sob a grama) e encostas íngremes (rocha em estratos,
 ## facetada), em malhas separadas: cada uma com seu material no filtro.
@@ -583,8 +609,24 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 					nrm = -nrm
 				if nrm.y < 0.8:
 					# rocha: faixas pela altura (estratos) e mais escura embaixo
-					var band := fposmod(floor((a.y + b.y + c.y) / 3.0 / 0.7), 3.0)
-					var col := Gen.ROCK.darkened(0.08 * band + 0.25 * (1.0 - clampf(a.y / 8.0, 0.0, 1.0)))
+					var band := fposmod(floor((a.y + b.y + c.y) / 3.0 / 0.9), 4.0)
+					var col := Gen.ROCK.darkened(0.14 * band + 0.25 * (1.0 - clampf(a.y / 8.0, 0.0, 1.0)))
+					# uma faixa clara a cada quatro (estrato de pedra mais clara)
+					if band == 1.0:
+						col = col.lightened(0.18)
+					# personalidade da rocha: manchas quentes e frias, musgo nas faces
+					# menos íngremes, fendas escuras (referência: as pedras do vídeo)
+					var mx := (a.x + b.x + c.x) / 3.0
+					var mz := (a.z + b.z + c.z) / 3.0
+					var warm := Gen._vnoise(mx * 0.09, mz * 0.09, 71)
+					col = col.lerp(Color(0.62, 0.42, 0.3), smoothstep(0.55, 0.85, warm) * 0.45)
+					col = col.lerp(Color(0.36, 0.42, 0.5), smoothstep(0.45, 0.15, warm) * 0.4)
+					col = col.lerp(Color(0.22, 0.36, 0.16), smoothstep(0.55, 0.78, nrm.y) * 0.75)
+					var hv := Gen._hash(int(floor(mx * 1.7)), int(floor(mz * 1.7 + (a.y + b.y + c.y) * 0.6)), 73)
+					if hv < 0.12:
+						col = col.darkened(0.45)
+					else:
+						col = col.darkened((hv - 0.56) * 0.22)
 					for v in [a, c, b]:
 						k.set_color(col)
 						k.set_normal(nrm)
@@ -687,7 +729,7 @@ func _scatter(root: Node3D, r: Rect2, rng: RandomNumberGenerator) -> void:
 			roll = 0.4
 		if roll < 0.32:
 			var mi := MeshInstance3D.new()
-			mi.mesh = LowPoly.pine(rng.randf_range(4.0, 7.5), Color(0.14, 0.24, 0.15).darkened(rng.randf_range(0.0, 0.2)), rng.randi())
+			mi.mesh = LowPoly.pine(rng.randf_range(4.0, 7.5), Color(0.2, 0.42, 0.22).darkened(rng.randf_range(0.0, 0.2)), rng.randi())
 			mi.position = Vector3(p.x, h - 0.1, p.y)
 			mi.rotation.y = rng.randf() * TAU
 			mi.set_meta("ascii_material", MID_TREE)

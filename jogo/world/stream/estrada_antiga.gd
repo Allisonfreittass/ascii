@@ -200,7 +200,7 @@ static func _bushes(root: Node3D, r: Rect2) -> void:
 		var z2 := Gen.old_road_z(x2) - rng.randf_range(6.0, 12.0)
 		if not r.has_point(Vector2(x2, z2)) or Vector2(x2, z2).distance_to(TREE) < 4.0:
 			continue
-		var mi := Props._mesh(root, LowPoly.pine(rng.randf_range(4.5, 7.0), Color(0.14, 0.24, 0.15), rng.randi()), Vector3(x2, Gen.height(x2, z2) - 0.1, z2), 10)
+		var mi := Props._mesh(root, LowPoly.pine(rng.randf_range(4.5, 7.0), Color(0.2, 0.42, 0.22), rng.randi()), Vector3(x2, Gen.height(x2, z2) - 0.1, z2), 10)
 		mi.rotation.y = rng.randf() * TAU
 		Props._solid(root, Vector3(x2, Gen.height(x2, z2) + 1.0, z2), Vector3(0.5, 2.0, 0.5))
 

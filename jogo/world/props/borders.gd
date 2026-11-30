@@ -59,7 +59,7 @@ static func cliff(parent: Node3D, a: Vector3, b: Vector3, out: Vector3, col: Col
 				for k in trees:
 					var pt := MeshInstance3D.new()
 					var th := rng.randf_range(4.0, 7.5)
-					pt.mesh = LowPoly.pine(th, Color(0.14, 0.24, 0.15), seed * 59 + row * 1000 + i * 7 + k)
+					pt.mesh = LowPoly.pine(th, Color(0.2, 0.42, 0.22), seed * 59 + row * 1000 + i * 7 + k)
 					var off := d * rng.randf_range(-seg * 0.4, seg * 0.4) + out * rng.randf_range(-depth * 0.3, depth * 0.3)
 					pt.position = Vector3(c.x, base_y + h * 1.02, c.z) + off
 					pt.set_meta("ascii_material", tree_mid)
@@ -269,7 +269,7 @@ static func ridge(parent: Node3D, a: Vector3, b: Vector3, out: Vector3, col: Col
 		if rng.randf() < 0.3:
 			var q := a2 + d * (i * step) + o * rng.randf_range(depth * 0.5, depth - 0.8)
 			var pt := MeshInstance3D.new()
-			pt.mesh = LowPoly.pine(rng.randf_range(3.5, 6.0), Color(0.14, 0.24, 0.15), seed * 11 + i)
+			pt.mesh = LowPoly.pine(rng.randf_range(3.5, 6.0), Color(0.2, 0.42, 0.22), seed * 11 + i)
 			pt.position = Vector3(q.x, heights[i], q.y)
 			pt.set_meta("ascii_material", 10)
 			parent.add_child(pt)

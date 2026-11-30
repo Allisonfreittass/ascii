@@ -432,7 +432,7 @@ func _trees(root: Node3D) -> void:
 			continue
 		var h := height(x, z)
 		if rng.randf() < 0.55:
-			var mi := Props._mesh(root, LowPoly.pine(rng.randf_range(4.0, 7.5), Color(0.14, 0.24, 0.15).darkened(rng.randf_range(0.0, 0.2)), rng.randi()), Vector3(x, h - 0.1, z), 10)
+			var mi := Props._mesh(root, LowPoly.pine(rng.randf_range(4.0, 7.5), Color(0.2, 0.42, 0.22).darkened(rng.randf_range(0.0, 0.2)), rng.randi()), Vector3(x, h - 0.1, z), 10)
 			mi.rotation.y = rng.randf() * TAU
 			Props._solid(root, Vector3(x, h + 1.0, z), Vector3(0.5, 2.0, 0.5))
 		else:

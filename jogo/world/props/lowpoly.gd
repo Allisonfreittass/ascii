@@ -342,7 +342,8 @@ static func pine(height: float, col: Color, seed := 0) -> ArrayMesh:
 		var y0 := height * (0.18 + k * 0.24)
 		var y1 := y0 + height * 0.42
 		var rot := m.rng.randf() * TAU
-		var c := col.lightened(0.06 * k) if k % 2 == 0 else col.darkened(0.08)
+		# camadas mais claras em cima (a luz pega as pontas), um tom mais frio no meio
+		var c := col.lightened(0.1 * k) if k % 2 == 0 else col.lerp(Color(0.12, 0.3, 0.28), 0.35)
 		var apex := Vector3(0, y1, 0)
 		for s in sides:
 			var a0 := rot + s * TAU / sides
