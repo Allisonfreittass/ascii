@@ -34,8 +34,14 @@ func rest(revive_player := false) -> void:
 		_player.revive(respawn_point())
 	else:
 		_player.rig.combatant.reset()
-		_player.rig.combatant.bonus_estamina = Inventory.bonus("estamina")
+		_player.apply_attributes()
 	Inventory.refill("bandagens", capacidade_bandagens)
 	get_tree().call_group("cerebro_inimigo", "reset")
 	Events.subtitle.emit("", "Aren descansa junto ao fogo.", 2.0)
 	SaveSystem.request_save("descanso")
+	NarrativeState.set_flag("descanso.ultimo", str(name))
+	# pontos ganhos no caminho: aplicados aqui, num lugar seguro
+	if not revive_player and Atributos.pontos > 0 and get_tree().get_first_node_in_group("painel_atributos") == null:
+		var panel := CanvasLayer.new()
+		panel.set_script(load("res://ui/hud/attributes_panel.gd"))
+		get_tree().current_scene.add_child(panel)

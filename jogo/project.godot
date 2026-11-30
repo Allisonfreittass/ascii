@@ -26,6 +26,7 @@ InkBridge="*res://narrative/ink_bridge.gd"
 Cartography="*res://core/cartography.gd"
 Sound="*res://audio/sound.gd"
 Playtest="*res://core/playtest.gd"
+Atributos="*res://core/attributes.gd"
 
 [display]
 

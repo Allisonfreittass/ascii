@@ -1863,8 +1863,19 @@ func _on_actor_died(actor: Node) -> void:
 	if not actor.is_in_group("jogador"):
 		return
 	await get_tree().create_timer(2.8).timeout
-	var rp := get_tree().get_first_node_in_group("descanso")
 	var ap := actor as CharacterBody3D
+	# volta à última fogueira usada; sem nenhuma, à mais perto
+	var rp: Node3D = null
+	var last := str(NarrativeState.get_flag("descanso.ultimo", ""))
+	var best := INF
+	for r in get_tree().get_nodes_in_group("descanso"):
+		if str(r.name) == last:
+			rp = r
+			break
+		var dd: float = (r as Node3D).global_position.distance_to(ap.global_position)
+		if dd < best:
+			best = dd
+			rp = r
 	if _safe_pos != Vector3.ZERO and TerrainGen.in_domain(ap.global_position.x, ap.global_position.z):
 		ap.revive(_safe_pos + Vector3(0, 0.3, 0))
 		Inventory.refill("bandagens", rp.capacidade_bandagens if rp else 3)
@@ -2368,6 +2379,64 @@ func _shot_harness() -> void:
 			print("SALMAR %s  %s  %s" % ["OK    " if r8[1] else "FALHA ", r8[0], r8[2]])
 			ok8 += 1 if r8[1] else 0
 		print("SALMAR resultado: %d ok, %d falhas" % [ok8, res8.size() - ok8])
+	if "--attr-test" in args:
+		# atributos: as três fontes de pontos, o painel da fogueira e os efeitos
+		var res12 := []
+		Atributos.reset()
+		Atributos.silencioso = true
+		aren.revive(Vector3(-6.0 + 1.3, 1.2, 10.3 + 1.2))
+		await get_tree().create_timer(0.5).timeout
+		var w0: float = aren.walk_speed
+		var st0: float = aren.rig.combatant.max_estamina()
+		var dm0: float = aren.damage_mult()
+		Events.boss_resolved.emit("garran", "derrotado")
+		Events.boss_resolved.emit("garran", "derrotado")
+		NarrativeState.set_flag("sec.cartografo", "pessoas")
+		NarrativeState.set_flag("cap1.soldado", "ignorou")
+		for i in 8:
+			Events.place_discovered.emit("teste_%d" % i, "")
+		Events.story_event.emit("ponto", "teste")
+		res12.append(["fontes: chefe +3 (uma vez), tarefa +1, ignorar não conta, 8 lugares +2, Ink +1", Atributos.pontos == 7, "%d pontos" % Atributos.pontos])
+		# descansar abre o painel; quatro pontos em velocidade, dois em força, um em fôlego
+		var rp: Node = get_tree().get_first_node_in_group("descanso")
+		rp.rest()
+		await get_tree().process_frame
+		var panel: Node = get_tree().get_first_node_in_group("painel_atributos")
+		res12.append(["descansar com pontos abre o painel e segura Aren", panel != null and aren.estado == aren.Estado.CENA, ""])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_painel.png"))
+		if panel:
+			panel.add("velocidade", 4)
+			panel.add("forca", 2)
+			panel.add("folego", 1)
+			panel.add("destreza", 3)   # não há pontos: não entra
+			panel.confirm()
+		await get_tree().process_frame
+		res12.append(["confirmar aplica e devolve o controle", Atributos.pontos == 0 and Atributos.niveis.velocidade == 4 and Atributos.niveis.forca == 2 and Atributos.niveis.destreza == 0 and aren.estado != aren.Estado.CENA,
+			str(Atributos.niveis)])
+		res12.append(["velocidade: passo +6%", absf(aren.walk_speed / w0 - 1.06) < 0.005, "%.2f → %.2f" % [w0, aren.walk_speed]])
+		res12.append(["força: dano +5%; fôlego: estamina +4%", absf(aren.damage_mult() / dm0 - 1.05) < 0.005 and absf(aren.rig.combatant.max_estamina() / st0 - 1.04) < 0.005,
+			"dano %.3f, estamina %.0f → %.0f" % [aren.damage_mult(), st0, aren.rig.combatant.max_estamina()]])
+		Atributos.niveis.destreza = 10
+		aren._drawn = true
+		aren.model.put_sword(true)
+		aren.attack(&"aren_leve")
+		await get_tree().process_frame
+		var sc: float = aren.rig.player.speed_scale
+		await get_tree().create_timer(1.0).timeout
+		res12.append(["destreza 10: golpe 15% mais rápido, e só no golpe", absf(sc - 1.15) < 0.01 and aren.rig.player.speed_scale == 1.0, "%.2f" % sc])
+		# morrer não tira pontos; volta à última fogueira
+		var before: int = Atributos.total()
+		var snap: Dictionary = Atributos.to_dict()
+		Atributos.reset()
+		Atributos.from_dict(snap)
+		res12.append(["os pontos ficam no save (ida e volta)", before == 17 and Atributos.total() == 17 and Atributos.niveis.velocidade == 4, "total %d" % before])
+		Atributos.silencioso = false
+		aren.scripted = false
+		var ok12 := 0
+		for r12 in res12:
+			print("ATR %s  %s  %s" % ["OK    " if r12[1] else "FALHA ", r12[0], r12[2]])
+			ok12 += 1 if r12[1] else 0
+		print("ATR resultado: %d ok, %d falhas" % [ok12, res12.size() - ok12])
 	if "--side-test" in args:
 		# histórias secundárias: as pessoas no mundo (no chão), a entrega da
 		# carta de Ivar até o irmão, a caixa de Ysra, as janelas, o túmulo; e o

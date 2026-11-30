@@ -72,6 +72,8 @@ func next() -> Dictionary:
 				Inventory.add(t.substr(5))
 			elif t.begins_with("cena:"):
 				Events.story_event.emit("cena", t.substr(5))
+			elif t.begins_with("ponto:"):
+				Events.story_event.emit("ponto", t.substr(6))
 			elif t.begins_with("efeito:"):
 				Events.story_event.emit("efeito", t.substr(7))
 		if r.text == "" and r.speaker == "":

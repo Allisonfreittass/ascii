@@ -687,6 +687,11 @@ func _detail_stats() -> void:
 	lines.append("defesa      %3d" % ItemDB.defesa_total(NarrativeState.capitulo))
 	lines.append("dano        +%d%%" % roundi(Inventory.bonus("dano") * 100))
 	lines.append("estamina    +%d%%" % roundi(Inventory.bonus("estamina") * 100))
+	lines.append("")
+	for k in Atributos.ATRS:
+		lines.append("%-11s %2d   %s" % [Atributos.NOMES[k].to_lower(), Atributos.niveis[k], Atributos.efeito(k, Atributos.niveis[k])])
+	if Atributos.pontos > 0:
+		lines.append("pontos      %2d   (na fogueira)" % Atributos.pontos)
 	_detail.add_child(_label("\n".join(lines), FS_PEQ, FRACO))
 
 func _detail_items() -> void:

@@ -153,6 +153,11 @@ func _ready() -> void:
 		ataques = [load("res://combat/attack_data/aren_leve.tres"), load("res://combat/attack_data/aren_pesado.tres"),
 			load("res://combat/attack_data/aren_leve_2.tres"), load("res://combat/attack_data/aren_leve_3.tres")]
 	rig.build(self, ataques, stats)
+	_base_walk = walk_speed
+	_base_run = run_speed
+	_base_regen = rig.combatant.regen_estamina
+	if is_player:
+		apply_attributes.call_deferred()
 	if not combat_enabled:
 		model.sword.visible = false
 	rig.combatant.staggered.connect(_on_staggered)
@@ -344,6 +349,8 @@ func _set_state(e: Estado) -> void:
 			_hold_pose = &"atordoado"
 		Estado.MORTO:
 			_hold_pose = &"morto"
+	if e != Estado.ATACANDO:
+		rig.player.speed_scale = 1.0
 	if e != Estado.ATACANDO and e != Estado.ESQUIVANDO:
 		if rig.player.is_playing():
 			rig.player.stop()
@@ -377,6 +384,7 @@ func attack(id: StringName) -> bool:
 	rig.hitbox.configure(atk)
 	rig.player.play(atk.nome)
 	rig.player.seek(0.0, true)
+	rig.player.speed_scale = Atributos.golpe_vel() if is_player else 1.0
 	attack_started.emit(atk)
 	if is_player:
 		var tgt := nearest_enemy(3.5)
@@ -516,10 +524,26 @@ func revive(at: Vector3) -> void:
 	_knock = Vector2.ZERO
 	rig.combatant.reset()
 	rig.combatant.bonus_estamina = Inventory.bonus("estamina") if is_player else 0.0
+	apply_attributes()
 	_set_state(Estado.LIVRE)
 
 func damage_mult() -> float:
-	return 1.0 + (Inventory.bonus("dano") if is_player else 0.0)
+	if not is_player:
+		return 1.0
+	return (1.0 + Inventory.bonus("dano")) * Atributos.dano_mult()
+
+## Atributos (core/attributes.gd): passo, estamina e recuperação. O dano, a
+## velocidade dos golpes e a esquiva são lidos na hora.
+var _base_walk := 2.6
+var _base_run := 6.0
+var _base_regen := 55.0
+func apply_attributes() -> void:
+	if not is_player or rig == null:
+		return
+	walk_speed = _base_walk * Atributos.move_mult()
+	run_speed = _base_run * Atributos.move_mult()
+	rig.combatant.bonus_estamina = Inventory.bonus("estamina") + Atributos.estamina_bonus()
+	rig.combatant.regen_estamina = _base_regen * Atributos.regen_mult()
 
 ## Golpe recebido (chamado pela hitbox do atacante).
 func receive_hit(atk: AttackData, attacker: Node3D) -> String:
@@ -671,7 +695,7 @@ func _combat_motion(delta: float) -> void:
 			_speed = 0.0
 		Estado.ESQUIVANDO:
 			var k := 1.0 if atk_phase < 2.0 else maxf(0.0, 3.0 - atk_phase)
-			var sp := velocidade_esquiva * (1.25 if _rolling else 1.0)
+			var sp := velocidade_esquiva * (1.25 if _rolling else 1.0) * (Atributos.esquiva_mult() if is_player else 1.0)
 			velocity.x = _dodge_dir.x * sp * k
 			velocity.z = _dodge_dir.y * sp * k
 			_speed = 0.0
