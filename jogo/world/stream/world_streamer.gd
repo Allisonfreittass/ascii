@@ -587,7 +587,7 @@ func _build(key: Vector2i) -> void:
 	SideStories.build(root, r)
 	CinzasLife.build(root, r)
 	PortoLife.build(root, r)
-	_grass(root, r, key)
+	_grass(root, r, key, hs, n)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(root, MID_GROUND)
 	_mutex.lock()
@@ -847,15 +847,35 @@ func _river_water(root: Node3D, r: Rect2) -> void:
 	water.set_meta("ascii_material", 4)
 	root.add_child(water)
 
-func _grass(root: Node3D, r: Rect2, key: Vector2i) -> void:
+func _grass(root: Node3D, r: Rect2, key: Vector2i, hs: PackedFloat32Array, n: int) -> void:
 	var g := Node3D.new()
 	g.set_script(GrassField)
 	g.name = "Grama"
 	g.area = r
-	g.density = 22.0
+	g.density = 64.0
 	g.trample = false
 	g.seed = hash(key) & 0xFFFF
-	g.height_fn = func(p: Vector2) -> float: return Gen.grass_height(p)
+	# altura e inclinação pela grade do chunk (interpolada): calcular o relevo
+	# de novo para cada lâmina custava 1 a 5 s por chunk
+	var x0 := r.position.x
+	var z0 := r.position.y
+	g.height_fn = func(p: Vector2) -> float:
+		var fx := clampf(p.x - x0, 0.0, n - 1.001)
+		var fz := clampf(p.y - z0, 0.0, n - 1.001)
+		var ix := int(fx)
+		var iz := int(fz)
+		var h00: float = hs[iz * n + ix]
+		var h10: float = hs[iz * n + ix + 1]
+		var h01: float = hs[(iz + 1) * n + ix]
+		var h11: float = hs[(iz + 1) * n + ix + 1]
+		# encosta íngreme (como normal.y < 0,8): sem grama
+		if maxf(absf(h10 - h00), absf(h01 - h00)) > 0.75 or maxf(absf(h11 - h10), absf(h11 - h01)) > 0.75:
+			return -1.0
+		if not Gen.grass_allowed(p):
+			return -1.0
+		var tx := fx - ix
+		var tz := fz - iz
+		return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
 	g.set_meta("ascii_material", MID_GROUND)
 	g.build()
 	root.add_child(g)

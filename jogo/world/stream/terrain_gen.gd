@@ -18,7 +18,7 @@ const CHUNK := 32.0
 const X0 := 40.0
 const Z0 := -7.0
 ## Chão sob a grama (sRGB nos vértices, como o dos Campos).
-const GROUND := Color(0.05, 0.1, 0.065)
+const GROUND := Color(0.03, 0.075, 0.06)
 const ROCK := Color(0.56, 0.51, 0.44)
 const ROAD := Color(0.36, 0.29, 0.2)
 const ASH := Color(0.13, 0.125, 0.12)
@@ -226,6 +226,19 @@ static func grass_height(p: Vector2) -> float:
 	if normal(p.x, p.y).y < 0.8:
 		return -1.0
 	return height(p.x, p.y)
+
+## Onde pode haver grama, sem olhar altura e inclinação (o chunk já tem as
+## alturas numa grade: o streamer interpola; ver world_streamer._grass).
+static func grass_allowed(p: Vector2) -> bool:
+	if not in_domain(p.x, p.y) or (p.x > LUMEN_X - 2.0 and p.x < 356.0) or (p.x > PORTO_X0 - 8.0 and p.y > -110.0):
+		return false
+	if p.y < SEA_Z + 4.0 and p.x > COAST_X0:
+		return false
+	# beira da estrada irregular: a linha ondula e a grama invade (nada de borda reta)
+	var wob := (_vnoise(p.x * 0.45, p.y * 0.45, 17) - 0.5) * 1.3 + (_vnoise(p.x * 2.3, p.y * 2.3, 19) - 0.5) * 0.4
+	if old_road_dist(p.x, p.y) < 1.2 + wob or road_dist(p.x, p.y) < 1.3 + wob:
+		return false
+	return ash(p.x, p.y) <= 0.55 + wob * 0.08
 
 ## Superfície para os passos.
 static func surface(x: float, z: float) -> String:

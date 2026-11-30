@@ -12,11 +12,11 @@ const TRAIL_RES := 6.0
 ## Retângulos (x/z) sem grama: caminhos, base da ponte.
 @export var exclude: Array[Rect2] = []
 ## Lâminas por metro quadrado.
-@export var density := 52.0
+@export var density := 95.0
 @export var chunk_size := 8.0
 ## Blocos além desta distância da câmera não são desenhados.
 @export var cut_distance := 42.0
-@export var blade_length := Vector2(0.22, 0.52)
+@export var blade_length := Vector2(0.32, 0.72)
 ## Inclinação máxima em radianos.
 @export var max_lean := 0.55
 ## Segundos para a grama pisada se levantar pela metade.
@@ -55,7 +55,7 @@ const DEFAULT_COLORS := [
 ## Cores das flores (vazio = branco).
 @export var flower_colors: Array[Color] = []
 ## Fração de lâminas com flor (ponto branco maior na ponta).
-@export var flower_ratio := 0.09
+@export var flower_ratio := 0.04
 
 const FLOWER := Color(0.9, 0.93, 0.95)
 ## Tufos altos e claros (capim seco, verde-amarelado) e canteiros de rosas.
@@ -63,6 +63,9 @@ const TALL := [Color(0.62, 0.66, 0.38), Color(0.7, 0.68, 0.42), Color(0.5, 0.6, 
 const ROSES := [Color(0.85, 0.16, 0.2), Color(0.95, 0.42, 0.5), Color(0.7, 0.1, 0.16)]
 ## Manchas de vegetação (tufos altos, grama escura, rosas) e poças sem grama.
 @export var patches := true
+## Distância extra até uma área sem grama de forma livre (ex.: uma estrada que
+## faz curva): Callable(p: Vector2) -> float, < 0 dentro.
+var edge_fn: Callable
 @export var puddle_gaps := true
 ## Pétalas: de vez em quando uma flor colorida no meio do orvalho branco.
 const PETALS := [Color(0.95, 0.85, 0.45), Color(0.9, 0.42, 0.25), Color(0.75, 0.6, 0.95)]
@@ -98,26 +101,35 @@ func build() -> void:
 			var xf: Array[Transform3D] = []
 			var cols: Array[Color] = []
 			var top_y := 0.0
+			var zones := {}
 			var n := int(r.get_area() * density)
 			for i in n:
 				var p := r.position + Vector2(rng.randf() * r.size.x, rng.randf() * r.size.y)
-				if _excluded(p):
+				var edge_d := _edge(p) if not exclude.is_empty() or edge_fn.is_valid() else 99.0
+				if edge_d < 0.0:
+					continue
+				# faixa de transição: mais rala perto da borda
+				if edge_d < 1.2 and rng.randf() > 0.25 + 0.75 * (edge_d / 1.2):
 					continue
 				# manchas de vegetação (referências ref-vegetacao-*.jpg): presas ao
 				# mundo, as mesmas em qualquer chunk
 				var zone := 0   # 0 comum, 1 tufo alto e claro, 2 baixa e escura, 3 canteiro de rosas
 				if patches:
-					var pt := _vn(p * 0.11, 3)
-					var pr := _vn(p * 0.07 + Vector2(40.0, 13.0), 9)
-					if pr > 0.84:
-						zone = 3
-					elif pt > 0.6:
-						zone = 1
-					elif pt < 0.36:
-						zone = 2
-					# poças: manchas pequenas sem grama (o chão escuro aparece)
-					if puddle_gaps and _vn(p * 0.19 + Vector2(7.0, 91.0), 5) > 0.86:
+					# a zona é a mesma no meio metro (calculada uma vez por célula)
+					var key := Vector2i(floori(p.x * 2.0), floori(p.y * 2.0))
+					var zc: int = zones.get(key, -2)
+					if zc == -2:
+						var cp := Vector2(key) * 0.5
+						var pt := _vn(cp * 0.11, 3)
+						var pr := _vn(cp * 0.07 + Vector2(40.0, 13.0), 9)
+						zc = 3 if pr > 0.84 else (1 if pt > 0.6 else (2 if pt < 0.36 else 0))
+						# poças: manchas pequenas sem grama (o chão escuro aparece)
+						if puddle_gaps and _vn(cp * 0.19 + Vector2(7.0, 91.0), 5) > 0.86:
+							zc = -1
+						zones[key] = zc
+					if zc == -1:
 						continue
+					zone = zc
 				var gy := 0.0
 				if height_fn.is_valid():
 					gy = height_fn.call(p)
@@ -128,6 +140,8 @@ func build() -> void:
 				var lean := rng.randf_range(-max_lean, max_lean)
 				var tilt := rng.randf_range(-max_lean, max_lean) * 0.5
 				var blen := rng.randf_range(blade_length.x, blade_length.y)
+				if edge_d < 1.2:
+					blen *= 0.55 + 0.45 * (edge_d / 1.2)   # mais baixa na beira
 				if zone == 1:
 					blen *= 1.9
 					lean *= 0.6
@@ -194,11 +208,32 @@ static func _vn(q: Vector2, sd: int) -> float:
 	var b := lerpf(_h(i.x, i.y + 1, sd), _h(i.x + 1, i.y + 1, sd), f.x)
 	return lerpf(a, b, f.y)
 
+## Borda irregular nas áreas sem grama (pedido do usuário: "parece que a grama
+## segue uma parede invisível"): a linha da borda ondula por ruído (até ~0,9 m
+## para dentro ou para fora), e perto dela a grama fica mais rala e mais baixa.
+## Devolve true se o ponto fica sem grama.
 func _excluded(p: Vector2) -> bool:
+	return _edge(p) < 0.0
+
+## Distância (com a borda ondulada) até a área sem grama mais próxima: < 0
+## dentro dela; até ~1,2 m é a faixa de transição.
+func _edge(p: Vector2) -> float:
+	var best := 99.0
 	for e in exclude:
-		if e.has_point(p):
-			return true
-	return false
+		var r: Rect2 = e
+		var dx := maxf(r.position.x - p.x, p.x - r.end.x)
+		var dz := maxf(r.position.y - p.y, p.y - r.end.y)
+		var d := maxf(dx, dz) if (dx > 0.0 or dz > 0.0) else maxf(dx, dz)
+		if dx > 0.0 and dz > 0.0:
+			d = Vector2(dx, dz).length()
+		best = minf(best, d)
+	if edge_fn.is_valid():
+		best = minf(best, edge_fn.call(p))
+	if best > 2.5:
+		return best
+	# ondulação: grande (forma da borda) + pequena (tufos)
+	var wob := (_vn(p * 0.45, 17) - 0.5) * 1.6 + (_vn(p * 2.3, 19) - 0.5) * 0.5 + 0.55   # a grama invade a beira
+	return best + wob
 
 func _process(delta: float) -> void:
 	if not trample:

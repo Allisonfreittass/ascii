@@ -57,7 +57,7 @@ float canopy_shadow(vec2 p) {
 	return sh * ascii_shadow.z;
 }
 
-uniform float line_px = 1.3;
+uniform float line_px = 1.6;
 uniform float dot_px = 3.0;
 uniform float clear_radius = 0.3;
 uniform float clear_soft = 0.25;

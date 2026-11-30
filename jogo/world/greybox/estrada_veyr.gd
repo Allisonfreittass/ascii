@@ -41,7 +41,7 @@ const ABRIGO_Z := 292.0
 const DEFESA_Z := 70.0
 const MIRANTE_H := 4.5
 
-const GROUND := Color(0.05, 0.1, 0.065)
+const GROUND := Color(0.03, 0.075, 0.06)
 const ROCK := Color(0.56, 0.51, 0.44)
 const WOOD := Color(0.36, 0.27, 0.18)
 const CLOTH := Color(0.42, 0.14, 0.11)
@@ -113,7 +113,8 @@ static func surface(x: float, z: float) -> String:
 func grass_height(p: Vector2) -> float:
 	if not in_region(p.x, p.y) or p.y < 46.0 or p.y > SLIDE_Z - 1.0:
 		return -1.0
-	if absf(p.x - road_x(p.y)) < 1.45:
+	var wob := (Gen._vnoise(p.x * 0.45, p.y * 0.45, 17) - 0.5) * 1.3 + (Gen._vnoise(p.x * 2.3, p.y * 2.3, 19) - 0.5) * 0.4
+	if absf(p.x - road_x(p.y)) < 1.25 + wob:
 		return -1.0
 	if p.distance_to(camp()) < 4.5:
 		return -1.0

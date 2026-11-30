@@ -36,7 +36,7 @@ func _process(_delta: float) -> void:
 			g.set_script(GrassField)
 			g.name = "GramaVeyr%d" % i
 			g.area = _rect(i)
-			g.density = 26.0
+			g.density = 64.0
 			g.trample = false
 			g.seed = 900 + i
 			g.height_fn = height_fn

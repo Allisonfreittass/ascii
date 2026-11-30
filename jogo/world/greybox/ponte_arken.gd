@@ -546,7 +546,7 @@ func _terrain(w: Node3D) -> void:
 	# a base das margens fica no nível da água: o que está abaixo do plano
 	# apareceria no reflexo planar (render-ascii.md §7)
 	# margem sul em quatro pedaços, com o buraco da lagoa
-	var near := Color(0.05, 0.1, 0.065)
+	var near := Color(0.03, 0.075, 0.06)
 	_bank(w, Rect2(-40, 7, POND.position.x + 40, 30), near, M.VEGETACAO)
 	_bank(w, Rect2(POND.end.x, 7, 40 - POND.end.x, 30), near, M.VEGETACAO)
 	_bank(w, Rect2(POND.position.x, 7, POND.size.x, POND.position.y - 7), near, M.VEGETACAO)
@@ -1191,7 +1191,11 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	# célula de pedra (medido no --flicker), então a grama não encosta nela
 	g.exclude.append(Rect2(-2.7, 7.6, 5.4, 3.8))
 	g.exclude.append(Rect2(-1.4, 11.4, 2.8, 1.0))
-	g.exclude.append(Rect2(-2.0, 11.0, 4.0, 25.5))   # Estrada de Veyr
+	# Estrada de Veyr: a grama segue a curva da estrada (não um retângulo)
+	g.edge_fn = func(p: Vector2) -> float:
+		if p.y < 11.0 or p.y > 36.5:
+			return 99.0
+		return absf(p.x - sin(p.y * 0.11) * 0.8) - 1.25
 	for r in _scorch:
 		g.exclude.append(r)                          # terra queimada
 	g.exclude.append(POND.grow(0.1))
@@ -1250,7 +1254,7 @@ func _bounds(w: Node3D) -> void:
 	var rock := Color(0.27, 0.28, 0.31)
 	# oeste e leste: faixas de terreno alto em estratos, com a grama do campo
 	# por cima (ground_height) e a serra atrás; sobre o rio, só rocha (garganta)
-	var ground := Color(0.05, 0.1, 0.065)
+	var ground := Color(0.03, 0.075, 0.06)
 	var strata := Color(0.56, 0.51, 0.44)     # pedra clara em camadas (as referências)
 	_ridges.append(Borders.ridge(w, Vector3(-40, 0, 37), Vector3(-40, 0, 7.4), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 31))
 	_ridges.append(Borders.ridge(w, Vector3(-40, 0, -7.4), Vector3(-40, 0, -37), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 33))
@@ -1614,7 +1618,7 @@ func _mill_ruins(w: Node3D) -> void:
 
 func _plateau(w: Node3D) -> void:
 	var rock := Color(0.56, 0.51, 0.44)
-	var ground := Color(0.05, 0.1, 0.065)
+	var ground := Color(0.03, 0.075, 0.06)
 	var outline := plateau_outline()
 	var tops := PackedFloat32Array()
 	for i in outline.size():
@@ -2602,11 +2606,15 @@ func _shot_harness() -> void:
 		var b: Vector2 = PL.BAIRRO
 		aren.revive(Vector3(b.x, 1.2, b.y + 6.0))
 		aren.rig.combatant.invulneravel = true
-		await get_tree().create_timer(4.0).timeout
 		var got := 0
-		for nm in ["Peixeira", "MeninoCruzado", "Crianca2", "Crianca3", "Operario", "Operario2"]:
-			if st11._npcs.has(nm) and is_instance_valid(st11._npcs[nm]):
-				got += 1
+		for t in 60:
+			await get_tree().create_timer(0.25).timeout
+			got = 0
+			for nm in ["Peixeira", "MeninoCruzado", "Crianca2", "Crianca3", "Operario", "Operario2"]:
+				if st11._npcs.has(nm) and is_instance_valid(st11._npcs[nm]):
+					got += 1
+			if got == 6:
+				break
 		res15.append(["o bairro: seis pessoas", got == 6, "%d" % got])
 		var kid: Node = st11._npcs.get("MeninoCruzado")
 		var feet_ok: bool = kid != null and absf(kid.model.root.scale.x - 0.66) < 0.01 and kid.global_position.y < 1.2
