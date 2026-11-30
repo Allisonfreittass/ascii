@@ -396,6 +396,17 @@ func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, c: Color, mid: int, rough :
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = rough
+	if mid == ARMADURA:
+		# placa de aço: reflexo e brilho de metal (referência: o cavaleiro do
+		# vídeo, cinza com luz batendo nas placas)
+		# pouco metal: o céu é uma cor escura lisa, e metal demais reflete só
+		# o escuro (a armadura escura de Garran virava uma silhueta preta)
+		m.metallic = 0.3
+		m.roughness = 0.34
+		m.metallic_specular = 0.9
+		m.rim_enabled = true
+		m.rim = 0.35
+		m.rim_tint = 0.6
 	var mi := MeshInstance3D.new()
 	if mesh is PrimitiveMesh:
 		(mesh as PrimitiveMesh).material = m

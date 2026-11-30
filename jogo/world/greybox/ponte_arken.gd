@@ -2002,6 +2002,11 @@ func _shot_harness() -> void:
 			# o 1º P força a paleta 0, o 2º a 1...
 			for i in int(a.substr(10)) + 1:
 				_key(KEY_P)
+		if a.begins_with("--zoom="):
+			# capturas de perto: altura visível da câmera em metros
+			var rz := find_child("CameraRig", false, false)
+			if rz:
+				rz.size = float(a.substr(7))
 		if a.begins_with("--hour="):
 			(find_child("Tempo", false, false)).hour = float(a.substr(7))
 		if a.begins_with("--weather="):
