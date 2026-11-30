@@ -41,6 +41,21 @@ const TRACKS := {
 	"santo": "res://audio/boss3.mp3",             # Chefe 3, o Santo da Retirada
 	"homem_que_voltou": "res://audio/boss4.mp3",  # Chefe 4, o Homem que Voltou
 }
+## Seções de cada trilha gravada, em segundos (medidas pela intensidade de
+## cada MP3: tecnico/audio, `audio/README` no fim deste arquivo). A trilha toca
+## em laço dentro da seção atual e troca de seção com transição:
+##   abertura — o começo calmo (a conversa antes da luta, a chegada na arena);
+##   meio     — a luta começou;
+##   climax   — o chefe passou da metade da vida (a parte mais forte);
+##   pausa    — um vale calmo da faixa (a figura parada; Seris pede distância);
+##   calmo / tenso — a ambientação explorando / com inimigos comuns em combate.
+const SECTIONS := {
+	"ambiente": {"calmo": Vector2(0, 120), "tenso": Vector2(166, 202)},
+	"garran": {"abertura": Vector2(0, 28), "meio": Vector2(30, 136), "climax": Vector2(138, 196), "pausa": Vector2(6, 28)},
+	"seris": {"abertura": Vector2(0, 16), "meio": Vector2(16, 118), "climax": Vector2(120, 182), "pausa": Vector2(186, 200)},
+	"santo": {"abertura": Vector2(0, 24), "meio": Vector2(26, 118), "climax": Vector2(120, 192), "pausa": Vector2(96, 106)},
+	"homem_que_voltou": {"abertura": Vector2(0, 20), "meio": Vector2(22, 112), "climax": Vector2(114, 164), "pausa": Vector2(90, 100)},
+}
 const TRACK_DB := {"ambiente": -13.0, "chefe": -7.0}
 const TRACK_FADE := 3.0
 
@@ -77,6 +92,12 @@ var _tplayers: Array[AudioStreamPlayer] = []
 var _tcur := 0
 var track_now := ""                       # faixa tocando (testes)
 var boss := ""                            # chefe cuja faixa deve tocar
+var section := ""                         # seção tocando (SECTIONS)
+var _want_section := ""
+var _pause_t := 0.0                       # pausa com volta automática
+var _after_pause := ""
+var _abertura_t := 0.0
+var _sec_offset := 0.0   # onde a seção começa no arquivo tocando (0 nos arquivos de seção)
 var _track_db := -80.0
 ## Silêncio de música (o reencontro com Mara: "o silêncio precisa existir
 ## antes da primeira nota"). Os sons do mundo continuam.
@@ -112,6 +133,14 @@ func _ready() -> void:
 	_load_tracks()
 	Events.boss_arena_entered.connect(func(id): if _tracks.has(id): set_boss(id))
 	Events.boss_resolved.connect(func(id, _o): if id == boss: set_boss(""))
+	# a vida do chefe escolhe a seção: luta começou → meio; metade → clímax
+	Events.boss_bar.connect(func(_n, frac):
+		if boss == "" or frac < 0.0:
+			return
+		if frac <= 0.5:
+			music_section("climax")
+		elif frac >= 0.999 and _want_section == "abertura" and _abertura_t < 14.0 - 6.0:
+			music_section("meio"))
 	Events.actor_died.connect(func(a): if a and a.is_in_group("jogador"): set_boss(""))
 	# sem tela (ferramentas e testes headless) não há o que tocar
 	if DisplayServer.get_name() != "headless":
@@ -314,6 +343,24 @@ func sky_night() -> bool:
 ## Música: acordes lentos que se revezam, notas dedilhadas espaçadas e, de vez
 ## em quando, uma nota grave. Some no combate; mais rala à noite; respeita o
 ## silêncio (barramento Mundo) e o volume de música da configuração.
+## Arquivo de cada seção (audio/secoes/<faixa>_<seção>.mp3, cortado das faixas
+## sem recodificar): tocar sempre do começo de um arquivo curto. Pular para o
+## meio de um MP3 custa ~0,5 ms por segundo de faixa na thread principal (80 ms
+## para chegar no clímax), um soluço no meio da luta.
+var _section_streams := {}   # "id/seção" -> AudioStream
+
+func _section_stream(track: String, sec: String) -> AudioStream:
+	var key := track + "/" + sec
+	if _section_streams.has(key):
+		return _section_streams[key]
+	var base: String = (TRACKS[track] as String).get_file().get_basename()
+	var path := "res://audio/secoes/%s_%s.mp3" % [base, sec]
+	var st: AudioStream = load(path) if ResourceLoader.exists(path) else null
+	if st and "loop" in st:
+		st.loop = false   # o laço é feito com transição (sem emenda seca)
+	_section_streams[key] = st
+	return st
+
 func _load_tracks() -> void:
 	for id in TRACKS:
 		if ResourceLoader.exists(TRACKS[id]):
@@ -332,6 +379,48 @@ func _load_tracks() -> void:
 ## Troca a trilha para a do chefe `id` ("" = volta à ambientação).
 func set_boss(id: String) -> void:
 	boss = id
+	_want_section = "abertura" if id != "" else ""
+	_abertura_t = 14.0
+	_pause_t = 0.0
+
+## Posição na faixa original (testes): arquivo de seção → começo da seção + posição.
+func track_position() -> float:
+	var p := _tplayers[_tcur]
+	var r: Vector2 = SECTIONS.get(track_now, {}).get(section, Vector2.ZERO)
+	return p.get_playback_position() + (r.x - _sec_offset)
+
+## Pede uma seção da faixa atual (SECTIONS). "pausa" volta sozinha para a
+## seção de antes depois de `pause_s` segundos.
+func music_section(name: String, pause_s := 0.0) -> void:
+	if name == "pausa" and pause_s > 0.0:
+		if _want_section != "pausa":
+			_after_pause = _want_section if _want_section != "" else "meio"
+		_pause_t = pause_s
+	_want_section = name
+
+func _section_of(track: String) -> String:
+	var secs: Dictionary = SECTIONS.get(track, {})
+	if track == "ambiente":
+		return "tenso" if Telemetry.in_combat else "calmo"
+	if secs.has(_want_section):
+		return _want_section
+	return "abertura" if secs.has("abertura") else ""
+
+## Começa `track` na seção `sec` no tocador livre (a transição faz o resto).
+func _start_track(track: String, sec: String) -> void:
+	_tcur = 1 - _tcur
+	var p := _tplayers[_tcur]
+	var st := _section_stream(track, sec)
+	p.volume_db = -60.0
+	if st:
+		p.stream = st
+		p.play(0.0)
+	else:
+		p.stream = _tracks[track]
+		p.play(SECTIONS.get(track, {}).get(sec, Vector2.ZERO).x)
+	track_now = track
+	section = sec
+	_sec_offset = 0.0 if st else SECTIONS.get(track, {}).get(sec, Vector2.ZERO).x
 
 func has_tracks() -> bool:
 	return _tracks.has("ambiente")
@@ -340,13 +429,26 @@ func has_tracks() -> bool:
 ## o volume (a ambientação baixa em combate comum e um pouco à noite).
 func _tracks_music(delta: float, sky: Node) -> void:
 	var want := boss if boss != "" and _tracks.has(boss) else "ambiente"
-	if want != track_now:
-		track_now = want
-		_tcur = 1 - _tcur
-		var p := _tplayers[_tcur]
-		p.stream = _tracks[want]
-		p.volume_db = -60.0
-		p.play()
+	# a abertura dura até a luta começar (ou 14 s, para quem entra direto lutando)
+	if _want_section == "abertura" and want != "ambiente":
+		_abertura_t -= delta
+		if _abertura_t <= 0.0:
+			_want_section = "meio"
+	if _pause_t > 0.0:
+		_pause_t -= delta
+		if _pause_t <= 0.0:
+			_want_section = _after_pause
+	var sec := _section_of(want)
+	if want != track_now or sec != section:
+		_start_track(want, sec)
+	else:
+		# laço dentro da seção: perto do fim, volta ao começo dela com transição
+		var r: Vector2 = SECTIONS.get(want, {}).get(sec, Vector2.ZERO)
+		var cur0 := _tplayers[_tcur]
+		if r.y > 0.0 and cur0.playing and track_position() > r.y - TRACK_FADE * 0.6:
+			_start_track(want, sec)
+		elif r.y > 0.0 and not cur0.playing:
+			_start_track(want, sec)
 	var base: float = TRACK_DB["chefe"] if want != "ambiente" else TRACK_DB["ambiente"]
 	if music_hold:
 		base = -60.0

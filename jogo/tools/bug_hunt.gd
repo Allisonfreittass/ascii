@@ -16,7 +16,7 @@ const EV := preload("res://world/greybox/estrada_veyr.gd")
 var aren: CharacterBody3D
 var scene: Node
 var report: Array = []
-var counts := {"PAREDE": 0, "QUEDA": 0, "FORA": 0, "PRESO": 0}
+var counts := {"PAREDE": 0, "QUEDA": 0, "FORA": 0, "PRESO": 0, "CAIU": 0}
 
 func _ground(x: float, z: float) -> float:
 	if Gen.in_domain(x, z):
@@ -61,7 +61,7 @@ func run(a: CharacterBody3D) -> void:
 	aren.scripted_dir = Vector2.ZERO
 	for r in report:
 		print("BUG %s" % r)
-	print("BUG resultado: %d paredes invisíveis, %d quedas, %d fora do mapa, %d presos (em %d corridas)" % [counts.PAREDE, counts.QUEDA, counts.FORA, counts.PRESO, points().size() * 8])
+	print("BUG resultado: %d paredes invisíveis, %d presos abaixo do chão, %d fora do mapa, %d presos (em %d corridas); %d quedas em penhasco (morte esperada)" % [counts.PAREDE, counts.QUEDA, counts.FORA, counts.PRESO, points().size() * 8, counts.CAIU])
 
 func _run_dir(where: String, dir: Vector2) -> void:
 	aren.scripted = true
@@ -76,11 +76,16 @@ func _run_dir(where: String, dir: Vector2) -> void:
 		var dt := get_physics_process_delta_time()
 		t += dt
 		var pos := aren.global_position
+		if aren.is_dead():
+			# passou de uma beira e a queda matou: esperado num penhasco; anota
+			_note("CAIU", where, dir, pos, "morreu da queda")
+			await get_tree().create_timer(3.6).timeout   # renasce
+			break
 		if absf(pos.x) > 2000.0 or absf(pos.z) > 2000.0 or pos.y < -40.0:
 			_note("FORA" if pos.y > -40.0 else "QUEDA", where, dir, pos, "y %.1f" % pos.y)
 			break
 		var gy := _ground(pos.x, pos.z)
-		if pos.y < gy - 2.5 and pos.y < -3.0:
+		if pos.y < gy - 2.5 and pos.y < -3.0 and pos.y > -4.9:
 			_note("QUEDA", where, dir, pos, "abaixo do chão (chão %.1f)" % gy)
 			break
 		var moved := Vector2(pos.x - last.x, pos.z - last.z).length()

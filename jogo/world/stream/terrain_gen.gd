@@ -184,6 +184,10 @@ static func height(x: float, z: float) -> float:
 		var on_old := 1.0 - smoothstep(2.0, 6.0, old_road_dist(x, z))
 		meadow = lerpf(meadow, 0.45, on_old * 0.8)
 		h = lerpf(h, lerpf(meadow + head, -1.8, sea), coast)
+	# a beira sul do mundo contínuo (z > -10): penhasco descendo para a garganta
+	# do rio, no escuro. Quem passa da beira cai (não há parede invisível).
+	var edge := smoothstep(-10.5, -8.2, z) * smoothstep(X0 + 3.0, X0 + 8.0, x)
+	h = lerpf(h, -16.0, edge)
 	# rocha não é rampa lisa: blocos e degraus irregulares onde há encosta
 	var rocky := clampf(gorge * 1.2 + ridge + north + crag / 4.5, 0.0, 1.0)
 	if rocky > 0.01:

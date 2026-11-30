@@ -111,6 +111,8 @@ func reset_for_test() -> void:
 	_on_actor_died(player)
 
 func _on_health(frac: float) -> void:
+	if state == "luta" or state == "parado":
+		Events.boss_bar.emit("Edran, o Santo da Retirada", frac)
 	while _said < LINES.size() and frac <= LINES[_said][0]:
 		Events.subtitle.emit(LINES[_said][1], LINES[_said][2], 3.0)
 		_said += 1

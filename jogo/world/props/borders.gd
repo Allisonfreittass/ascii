@@ -133,21 +133,32 @@ static func ravine(parent: Node3D, a: Vector3, b: Vector3, out: Vector3, col: Co
 		mi.rotation.y = rng.randf() * TAU
 		mi.set_meta("ascii_material", mid)
 		parent.add_child(mi)
-	_wall(parent, a + out * 0.3, b + out * 0.3, 3.0, 0.4)
+	# sem parede invisível na beira: quem passa da borda cai (e a queda mata,
+	# aren.gd _check_fall_death)
 
 ## Desmoronamento sobre uma estrada (o caminho de onde Aren veio, cortado).
 static func rockslide(parent: Node3D, at: Vector3, width: float, col: Color, mid: int, seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	for i in 9:
+	# pedras grandes uma encostada na outra; a colisão é a própria pedra
+	var n := int(width / 0.9) + 3
+	for i in n:
 		var mi := MeshInstance3D.new()
-		var r := rng.randf_range(0.5, 1.3)
-		mi.mesh = LowPoly.rock(r, col.darkened(rng.randf_range(0.0, 0.2)), seed * 13 + i, 0.3)
-		mi.position = at + Vector3(rng.randf_range(-width * 0.5, width * 0.5), r * 0.25, rng.randf_range(-0.8, 0.8))
+		var r := rng.randf_range(0.7, 1.3)
+		mi.mesh = LowPoly.rock(r, col.darkened(rng.randf_range(0.0, 0.2)), seed * 13 + i, 0.55)
+		var x := -width * 0.5 - 0.6 + (width + 1.2) * float(i) / float(n - 1)
+		mi.position = at + Vector3(x, r * 0.35, rng.randf_range(-0.5, 0.5))
 		mi.rotation.y = rng.randf() * TAU
 		mi.set_meta("ascii_material", mid)
 		parent.add_child(mi)
-	_wall(parent, at + Vector3(-width * 0.5 - 0.5, 0, -0.6), at + Vector3(width * 0.5 + 0.5, 0, -0.6), 3.0, 1.0)
+		var b := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := SphereShape3D.new()
+		sh.radius = r * 0.85
+		cs.shape = sh
+		b.add_child(cs)
+		b.position = mi.position + Vector3(0, r * 0.2, 0)
+		parent.add_child(b)
 
 static func _wall(parent: Node3D, a: Vector3, b: Vector3, h: float, thick: float) -> void:
 	var body := StaticBody3D.new()

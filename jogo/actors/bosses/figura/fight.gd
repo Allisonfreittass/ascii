@@ -143,7 +143,7 @@ func approach() -> void:
 	figura = get_tree().current_scene._fighter(self, "Figura", Vector3(x, Gen.height(x, z) + 1.2, z), _look(),
 		["figura_leve", "figura_pesado", "figura_leve_2", "figura_leve_3"],
 		{"vida_max": 300.0, "equilibrio_max": 70.0, "estamina_max": 0.0, "regen_equilibrio": 14.0})
-	figura.walk_speed = 1.6
+	figura.walk_speed = 2.1
 	figura.run_speed = 4.4
 	figura.rotation.y = -PI * 0.5
 	figura.rig.combatant.invulneravel = true
@@ -251,6 +251,8 @@ func _back_to_lighthouse() -> void:
 # ------------------------------------------------------------------ luta
 
 func _on_health(frac: float) -> void:
+	if state == "luta" or state == "parado":
+		Events.boss_bar.emit("O Homem que Voltou", frac)
 	while _said < LINES.size() and frac <= LINES[_said][0]:
 		Events.subtitle.emit(LINES[_said][1], LINES[_said][2], 3.0)
 		_said += 1
@@ -260,6 +262,7 @@ func _on_health(frac: float) -> void:
 
 func _begin_still() -> void:
 	state = "parado"
+	Sound.music_section("pausa", STILL_TIME + 4.0)   # a música também para e espera
 	_still_t = 0.0
 	_lowered = false
 	figura.scripted_dir = Vector2.ZERO

@@ -2455,6 +2455,53 @@ func _shot_harness() -> void:
 			print("SALMAR %s  %s  %s" % ["OK    " if r8[1] else "FALHA ", r8[0], r8[2]])
 			ok8 += 1 if r8[1] else 0
 		print("SALMAR resultado: %d ok, %d falhas" % [ok8, res8.size() - ok8])
+	if "--musica-test" in args:
+		# seções das trilhas: abertura, meio quando a luta começa, clímax na
+		# metade da vida, pausa que volta sozinha, laço dentro da seção
+		var res16 := []
+		await get_tree().create_timer(0.5).timeout
+		if not Sound.has_tracks():
+			print("MUSICA sem trilhas (headless?)")
+		else:
+			Sound.set_boss("garran")
+			await get_tree().create_timer(1.0).timeout
+			var p0: float = Sound.track_position()
+			res16.append(["entrar na arena: abertura (calma)", Sound.section == "abertura" and p0 < 28.0, "%s em %.1f s" % [Sound.section, p0]])
+			Events.boss_bar.emit("Garran", 1.0)
+			await get_tree().create_timer(0.5).timeout
+			res16.append(["vida cheia logo na entrada não pula a abertura", Sound.section == "abertura", Sound.section])
+			await get_tree().create_timer(6.0).timeout
+			Events.boss_bar.emit("Garran", 1.0)
+			await get_tree().create_timer(0.5).timeout
+			var p1: float = Sound.track_position()
+			res16.append(["a luta começa: meio", Sound.section == "meio" and p1 >= 30.0 and p1 < 136.0, "%s em %.1f s" % [Sound.section, p1]])
+			Events.boss_bar.emit("Garran", 0.45)
+			await get_tree().create_timer(0.5).timeout
+			var p2: float = Sound.track_position()
+			res16.append(["metade da vida: clímax", Sound.section == "climax" and p2 >= 138.0, "%s em %.1f s" % [Sound.section, p2]])
+			Sound.music_section("pausa", 2.0)
+			await get_tree().create_timer(0.5).timeout
+			var in_pause: bool = Sound.section == "pausa"
+			await get_tree().create_timer(2.5).timeout
+			res16.append(["pausa e volta ao clímax", in_pause and Sound.section == "climax", Sound.section])
+			# laço: perto do fim da seção, volta ao começo dela
+			Sound._tplayers[Sound._tcur].seek(194.5 - 138.0)
+			await get_tree().create_timer(0.8).timeout
+			var p3: float = Sound.track_position()
+			res16.append(["o clímax fica em laço (não acaba)", p3 >= 138.0 and p3 < 150.0, "%.1f s" % p3])
+			Events.boss_resolved.emit("garran", "derrotado")
+			await get_tree().create_timer(0.5).timeout
+			res16.append(["chefe resolvido: volta à ambientação calma", Sound.track_now == "ambiente" and Sound.section == "calmo", "%s/%s" % [Sound.track_now, Sound.section]])
+		var ok16 := 0
+		for r16 in res16:
+			print("MUSICA %s  %s  %s" % ["OK    " if r16[1] else "FALHA ", r16[0], r16[2]])
+			ok16 += 1 if r16[1] else 0
+		print("MUSICA resultado: %d ok, %d falhas" % [ok16, res16.size() - ok16])
+	if "--bug-hunt" in args:
+		var hunt := Node.new()
+		hunt.set_script(load("res://tools/bug_hunt.gd"))
+		add_child(hunt)
+		await hunt.run(aren)
 	if "--porto-vida-test" in args:
 		# Porto Velho com gente: o bairro, as crianças (menores, de pé no chão),
 		# os operários indo e voltando, o braseiro, os desertores dos túneis, o barco
@@ -2945,6 +2992,11 @@ func _shot_harness() -> void:
 		var e_old: MapEntry = Cartography.entries.get(&"estrada_antiga")
 		res9.append(["a estrada antiga a oeste da vila (chão contínuo, no mapa antigo)", Cartography.regiao == "salmar" and min_up > 0.5 and e_old != null and e_old.no_mapa_antigo,
 			"%s x %.1f, acima do chão %.2f" % [Cartography.regiao, aren.global_position.x, min_up]])
+		# lê a placa de perto, como o jogador
+		var sgn: Vector2 = load("res://world/stream/estrada_antiga.gd").SIGN
+		aren.revive(Vector3(sgn.x, TerrainGen.height(sgn.x, sgn.y + 1.0) + 1.2, sgn.y + 1.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(0.5).timeout
 		InkBridge.run("cap7_placa")
 		await finish3.call()
 		var t9 := 0.0
@@ -3308,10 +3360,15 @@ func _shot_harness() -> void:
 		var ok: bool = d0 > 30.0 and moved < 0.3 and brain.state == "espera" and aren.global_position.z > 10.0
 		print("CHEGADA %s  Aren chega a %.0f m de Garran; depois da cutscene está em z %.1f, Garran se mexe %.2f m e segue em %s" % ["OK    " if ok else "FALHA ", d0, aren.global_position.z, moved, brain.state])
 	if "--edge-test" in args:
+		# oeste, leste e norte: paredões de rocha seguram; ao sul, a ravina: sem
+		# parede invisível, quem passa da beira cai e a queda mata (por último:
+		# o renascer vem depois)
 		var probes := [[Vector3(-35.0, 1.2, 20.0), Vector2(-1, 0), "oeste"], [Vector3(35.0, 1.2, 32.0), Vector2(1, 0), "leste"],
-			[Vector3(8.0, 1.2, 33.0), Vector2(0, 1), "sul (ravina)"], [Vector3(-30.0, 1.2, -33.0), Vector2(0, -1), "norte"]]
+			[Vector3(-30.0, 1.2, -33.0), Vector2(0, -1), "norte"], [Vector3(8.0, 1.2, 33.0), Vector2(0, 1), "sul (ravina)"]]
 		var all_ok := true
 		var info := []
+		var fell := [false]
+		Events.actor_died.connect(func(a): if a == aren: fell[0] = true)
 		for pr in probes:
 			aren.revive(pr[0])
 			await get_tree().create_timer(0.5).timeout
@@ -3325,9 +3382,13 @@ func _shot_harness() -> void:
 			var q: Vector3 = aren.global_position
 			# a base torta das faixas altas fica até 1,6 m além da linha de ±40
 			var inside := absf(q.x) < 41.8 and absf(q.z) < 37.0 and q.y > -1.0
+			if pr[2] == "sul (ravina)":
+				inside = fell[0]   # caiu na ravina e morreu da queda
+				info.append("sul (ravina): caiu %s" % fell[0])
+			else:
+				info.append("%s %s" % [pr[2], q.snapped(Vector3.ONE * 0.1)])
 			all_ok = all_ok and inside
-			info.append("%s %s" % [pr[2], q.snapped(Vector3.ONE * 0.1)])
-		print("BORDA %s  ninguém sai do mundo: %s" % ["OK    " if all_ok else "FALHA ", ", ".join(info)])
+		print("BORDA %s  rocha segura, ravina derruba: %s" % ["OK    " if all_ok else "FALHA ", ", ".join(info)])
 	if "--ford-test" in args:
 		var walk := func(t: float) -> float:
 			aren.revive(Vector3(FORD_X, 1.2, 8.6))

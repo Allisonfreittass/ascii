@@ -147,12 +147,15 @@ func _on_actor_died(a: Node) -> void:
 		st._npcs["Seris"].process_mode = Node.PROCESS_MODE_INHERIT
 
 func _on_health(frac: float) -> void:
+	if state == "luta" or state == "parado":
+		Events.boss_bar.emit("Seris, a Viúva do Cerco", frac)
 	if state == "luta" and frac <= 0.12:
 		resolve("derrotou")
 	elif state == "luta" and frac <= 0.55 and not _asked_distance:
 		_asked_distance = true
 		_distance_t = 12.0
 		Events.subtitle.emit("SERIS", "Distância. Me dê distância.", 3.0)
+		Sound.music_section("pausa", 10.0)
 
 # ------------------------------------------------------------------ luta
 

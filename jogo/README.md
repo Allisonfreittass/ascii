@@ -113,6 +113,8 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--scene=prologo --sea-test`: entra no mar do prólogo, as ondas seguram, volta à praia.
 - `--cutscene-test`: a chegada do Cap. 1 em planos (plano aberto do campo de batalha, câmera descendo até Aren) e a entrada de Garran (câmera baixa, revelando de baixo para cima); grava `_chegada1.png`, `_chegada2.png`, `_garran.png`.
 - `--garran-retry-test`: a conversa de entrada de Garran só na primeira vez; depois de cair, uma linha ("De novo.") e a luta.
+- `--musica-test`: as seções das trilhas (abertura, meio quando a luta começa, clímax na metade da vida, pausa que volta sozinha, laço dentro da seção, volta à ambientação). Ver `tecnico/audio-trilhas.md`.
+- `--bug-hunt`: de 20 pontos do mundo inteiro, Aren corre em 8 direções; lista paredes invisíveis, quedas e saídas do mapa.
 - `--porto-vida-test`: Porto Velho com gente: as seis pessoas do bairro (`_bairro.png`), as crianças menores e de pé no chão, os operários indo e voltando, o braseiro, os desertores dos túneis e o barco afundado.
 - `--cinzas-vida-test`: a Estrada das Cinzas com gente: a aldeia (três moradores; o nome registrado vai para o mapa; `_aldeia.png`), o posto (três coisas, dois saqueadores, grava os mapas), saqueador morto fica marcado, os viajantes andam, o abrigo (tempestade, o velho fala sozinho, a fogueira; `_abrigo.png`).
 - `--veyr-test`: a Estrada de Veyr: o começo no chão e no mapa certo (`_comeco.png`), correndo pela estrada inteira até os Campos sem cair nem travar, os lugares descobertos, o acampamento com três pessoas e a fogueira (`_acampamento.png`), ajudar Odile dá um ponto, o mirante abre a vista (`_mirante.png`), os três desertores.

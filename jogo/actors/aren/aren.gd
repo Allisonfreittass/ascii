@@ -194,6 +194,7 @@ func _ready() -> void:
 ## o direcional freia em vez de parar na hora. O corpo olha para onde o
 ## movimento vai, então os pés não escorregam de lado.
 func _physics_process(delta: float) -> void:
+	_check_fall_death()
 	var by_keys := is_player and not scripted
 	var input := Input.get_vector("mover_esquerda", "mover_direita", "mover_cima", "mover_baixo") if by_keys else scripted_dir
 	if by_keys:
@@ -624,6 +625,23 @@ func _sparks(at: Vector3, c: Color, n: int) -> void:
 func _on_staggered() -> void:
 	if estado != Estado.MORTO:
 		_set_state(Estado.ATORDOADO)
+
+## Queda (penhasco, ravina, beira do mundo): abaixo de FALL_KILL_Y, Aren morre.
+## Não há parede invisível nas beiras: quem passa da borda cai.
+const FALL_KILL_Y := -5.0
+func _check_fall_death() -> void:
+	if not is_player or estado == Estado.MORTO or rig == null:
+		return
+	# além da beira sul do mundo contínuo (x > 43, z > -7,5) não há chão: caiu
+	var past_edge := global_position.x > 43.0 and global_position.z > -7.5 and global_position.y < -1.5
+	if global_position.y < FALL_KILL_Y or past_edge:
+		Events.subtitle.emit("", "Aren cai.", 2.0)
+		Sound.play("queda", global_position)
+		rig.combatant.invulneravel = false
+		rig.combatant.vida = 0.0
+		rig.combatant.dead = true
+		velocity = Vector3.ZERO
+		rig.combatant.died.emit(null)
 
 func _on_died(_atk: AttackData) -> void:
 	_set_state(Estado.MORTO)
