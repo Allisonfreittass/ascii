@@ -58,6 +58,7 @@ const LANDMARKS := [
 	{"id": "cemiterio", "nome": "Cemitério da estrada", "x": 176.0, "side": -11.0, "r": 7.5},
 	{"id": "ruinas_cardo", "nome": "Ruínas de Cardo", "x": 224.0, "side": -13.0, "r": 10.0},
 	{"id": "mina", "nome": "Mina inundada", "x": 262.0, "side": -24.0, "r": 7.0},
+	{"id": "janelas", "nome": "A casa das janelas acesas", "x": 204.0, "side": -10.0, "r": 6.0},
 ]
 
 static func landmark_pos(lm: Dictionary) -> Vector2:

@@ -2368,6 +2368,93 @@ func _shot_harness() -> void:
 			print("SALMAR %s  %s  %s" % ["OK    " if r8[1] else "FALHA ", r8[0], r8[2]])
 			ok8 += 1 if r8[1] else 0
 		print("SALMAR resultado: %d ok, %d falhas" % [ok8, res8.size() - ok8])
+	if "--side-test" in args:
+		# histórias secundárias: as pessoas no mundo (no chão), a entrega da
+		# carta de Ivar até o irmão, a caixa de Ysra, as janelas, o túmulo; e o
+		# epílogo secreto depois do final
+		var st9: Node = find_child("Mundo_Continuo", true, false)
+		var SideRef := load("res://world/stream/side_stories.gd")
+		var res11 := []
+		var dbx5: Node = find_child("Dialogo", true, false)
+		var pick_seq := []
+		var finish5 := func() -> void:
+			for i in 300:
+				if not InkBridge.active:
+					break
+				if dbx5._cur.get("type", "") == "choices":
+					dbx5._pick(pick_seq.pop_front() if not pick_seq.is_empty() else 0)
+				else:
+					dbx5._advance()
+				await get_tree().process_frame
+		aren.rig.combatant.invulneravel = true
+		var placed := 0
+		var bad := []
+		for n in SideRef.npcs():
+			var q: Vector2 = n.p
+			aren.revive(Vector3(q.x + 1.5, TerrainGen.height(q.x + 1.5, q.y + 1.5) + 1.2 if q.x < TerrainGen.LUMEN_X - 1.0 else 1.2, q.y + 1.5))
+			aren.rig.combatant.invulneravel = true
+			await get_tree().create_timer(1.6).timeout
+			var npc: Node = st9._npcs.get(n.nome)
+			if npc and is_instance_valid(npc):
+				var gy := TerrainGen.height(q.x, q.y) if q.x < TerrainGen.LUMEN_X - 1.0 else 0.0
+				if absf(npc.global_position.y - (gy + 0.9)) < 0.8:
+					placed += 1
+				else:
+					bad.append("%s y %.1f chão %.1f" % [n.nome, npc.global_position.y, gy])
+			else:
+				bad.append(n.nome + " não apareceu")
+		res11.append(["as oito pessoas aparecem, de pé no chão", placed == SideRef.npcs().size(), str(bad)])
+		# a entrega: o mensageiro, a carta, o irmão
+		pick_seq = [0]
+		InkBridge.run("sec_mensageiro")
+		await finish5.call()
+		var got: bool = Inventory.has("carta_ivar") and NarrativeState.get_flag("sec.caixa", false)
+		InkBridge.run("sec_irmao")
+		await finish5.call()
+		res11.append(["a entrega: o mensageiro dá a carta; o irmão recebe", got and not Inventory.has("carta_ivar") and NarrativeState.get_flag("sec.entrega_fim", false), ""])
+		NarrativeState.set_flag("cap3.ysra", true)
+		InkBridge.run("cap3_ysra")
+		await finish5.call()
+		res11.append(["a caixa de Ysra: a carta do ano 8", Inventory.has("carta_aren") and NarrativeState.get_flag("sec.carta", false), ""])
+		# o túmulo e as janelas estão no mundo
+		var jan: Vector2 = SideRef._lm("janelas")
+		aren.revive(Vector3(jan.x, TerrainGen.height(jan.x, jan.y + 5.0) + 1.2, jan.y + 5.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(2.0).timeout
+		var lit := 0
+		for lb in get_tree().get_nodes_in_group("luz_habitada"):
+			if str(lb.get("owner_id")).begins_with("janelas_"):
+				lit += 1
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_janelas.png"))
+		var cem: Vector2 = SideRef._lm("cemiterio")
+		aren.revive(Vector3(cem.x + 6.5, TerrainGen.height(cem.x + 6.5, cem.y + 2.0) + 1.2, cem.y + 2.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(2.0).timeout
+		res11.append(["a casa das janelas acesas (4 luzes) e o túmulo de Ivar", lit == 4 and find_child("Ver_sec_tumulo", true, false) != null, "%d luzes" % lit])
+		# o epílogo secreto depois do final IV
+		var en2: Node = find_child("Finais", true, false)
+		var seen2 := []
+		Events.dialogue_ended.connect(func(k): seen2.append(k))
+		NarrativeState.set_flag("prologo.mapa", true)
+		en2.test_mode = true
+		en2.force = "IV"
+		Events.story_event.emit("cena", "final")
+		for i in 600:
+			if en2.stage == "fim":
+				break
+			if InkBridge.active:
+				if dbx5._cur.get("type", "") == "choices":
+					dbx5._pick(0)
+				else:
+					dbx5._advance()
+			await get_tree().create_timer(0.1).timeout
+		res11.append(["o epílogo secreto: a carta depois do final, Mara pode receber (IV)", seen2.has("epilogo_carta") and str(NarrativeState.get_flag("epilogo.destino", "")) == "entregou" and seen2.has("ultima_cena"), str(seen2)])
+		aren.scripted = false
+		var ok11 := 0
+		for r11 in res11:
+			print("SEC %s  %s  %s" % ["OK    " if r11[1] else "FALHA ", r11[0], r11[2]])
+			ok11 += 1 if r11[1] else 0
+		print("SEC resultado: %d ok, %d falhas" % [ok11, res11.size() - ok11])
 	if "--final-test" in args:
 		# Cap. 8: Mara volta ao alto do farol depois da estrada antiga; a última
 		# conversa começa sozinha; cada um dos quatro finais com a sua direção,

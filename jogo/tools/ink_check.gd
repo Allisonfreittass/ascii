@@ -113,6 +113,84 @@ func _init() -> void:
 		check("Cap. 8 %d só uma lembrança" % pick, r8.lines.filter(func(l): return l.begins_with("Da última vez")).size() == 1)
 		check("Cap. 8 %d chega ao final" % pick, r8.tags.has("cena:final"))
 		check("Cap. 8 %d círculo coerente com o prólogo" % pick, r8.lines.has("Você deixou um.") == (pick % 2 == 1))
+	# ---- Histórias secundárias (§30–34) e o epílogo secreto (§28)
+	var sfiles := ["res://narrative/ink/prologo.ink", "res://narrative/ink/cap1.ink", "res://narrative/ink/cap2.ink", "res://narrative/ink/cap3.ink", "res://narrative/ink/secundarias.ink"]
+	var dest := ["familia", "remetente", "tumulo", "guardou"]
+	var fim_knot := {"familia": "sec_irmao", "remetente": "sec_mae", "tumulo": "sec_tumulo"}
+	for pick in 4:
+		var se := InkStory.new()
+		se.load_files(sfiles)
+		check("secundárias sem erros de leitura", se.errors().is_empty(), str(se.errors()))
+		se.start("sec_mensageiro")
+		var rse := run(se, [pick])
+		check("entrega %s: grava, dá a carta e conta da caixa" % dest[pick], se.get_variable("sec_entrega") == dest[pick] and rse.tags.has("item:carta_ivar") and se.get_variable("sec_caixa") == true)
+		if fim_knot.has(dest[pick]):
+			se.start(fim_knot[dest[pick]])
+			run(se, [])
+		check("entrega %s: chega ao fim" % dest[pick], se.get_variable("sec_entrega_fim") == true)
+	var sy := InkStory.new()
+	sy.load_files(sfiles)
+	sy.variables["cap3_ysra"] = true
+	sy.start("cap3_ysra")
+	check("Ysra sem caixa: a fala de sempre", run(sy, []).lines.size() == 1)
+	sy.variables["sec_caixa"] = true
+	sy.start("cap3_ysra")
+	var rsy := run(sy, [1])
+	check("Ysra: a caixa e a carta do ano 8", sy.get_variable("sec_carta") == true and rsy.tags.has("item:carta_aren"))
+	var sp := InkStory.new()
+	sp.load_files(sfiles)
+	sp.start("sec_conselheira")
+	run(sp, [])
+	sp.start("sec_conselheira")
+	check("ponte: sem ouvir ninguém, ela pede o arquivo e o cais", run(sp, []).lines.size() == 1 and sp.get_variable("sec_ponte") == "")
+	sp.variables["cap3_ysra"] = true
+	sp.start("cap3_ysra")
+	run(sp, [])
+	sp.variables["cap1_capela_lida"] = true
+	sp.start("sec_velho")
+	var rvelho := run(sp, [])
+	check("ponte: o registro e o velho (eco da capela)", sp.get_variable("sec_ponte_registro") == true and sp.get_variable("sec_ponte_sobrevivente") == true and rvelho.lines.has("Se parar, todos morrem."))
+	for pick in 4:
+		var sp2 := InkStory.new()
+		sp2.load_files(sfiles)
+		for v in ["sec_ponte_pedido", "sec_ponte_registro", "sec_ponte_sobrevivente"]:
+			sp2.variables[v] = true
+		sp2.start("sec_conselheira")
+		run(sp2, [pick])
+		check("ponte: decisão %d" % pick, sp2.get_variable("sec_ponte") == ["tudo", "salvamento", "retirada", "nada"][pick])
+		sp2.start("sec_conselheira")
+		check("ponte: a placa depois (%d)" % pick, run(sp2, []).lines.size() == 1)
+	for pick in 3:
+		var sc := InkStory.new()
+		sc.load_files(sfiles)
+		sc.start("sec_cartografo")
+		var rc := run(sc, [pick])
+		check("cartógrafo %d: a frase do mapa" % pick, rc.lines.has("Para ajudar alguém a encontrar o que procura. Às vezes, isso já é suficiente.") and sc.get_variable("sec_cartografo") != "")
+		var sj := InkStory.new()
+		sj.load_files(sfiles)
+		sj.start("sec_janelas")
+		run(sj, [pick])
+		check("janelas %d grava" % pick, sj.get_variable("sec_janelas") == ["consertou", "conversou", "disse"][pick])
+	for pick in 3:
+		var ss := InkStory.new()
+		ss.load_files(sfiles)
+		ss.variables["cap2_elian"] = "confessou"
+		ss.start("cap2_elian")
+		run(ss, [])
+		check("soldado: Elian pede por Hask (%d)" % pick, ss.get_variable("sec_soldado_pedido") == true)
+		ss.start("sec_hask")
+		run(ss, [0])
+		ss.start("cap2_elian")
+		run(ss, [pick])
+		check("soldado: Hask achado, Elian ouve (%d)" % pick, ss.get_variable("sec_soldado") == ["contou", "vivo", "mentiu"][pick])
+	for case in [[true, 0, "entregou"], [false, 0, "farol"], [false, 2, "guardou"]]:
+		var ep := InkStory.new()
+		ep.load_files(sfiles)
+		ep.variables["sec_mara_aceita"] = case[0]
+		ep.variables["cap1_oren_registro"] = "nome"
+		ep.start("epilogo_carta")
+		var rep := run(ep, [case[1], 1])
+		check("epílogo: carta %s e Oren reescrito" % case[2], ep.get_variable("epilogo_destino") == case[2] and ep.get_variable("epilogo_oren") == "reescreveu" and rep.lines.has("Só sei que estou cansado de continuar indo embora."))
 	# ---- Os finais (§24–27) e a última cena (§29)
 	var ffiles := files + ["res://narrative/ink/finais.ink"]
 	var last_line := {"final_I": "Também.", "final_II": "Você sempre gostou de registrar caminhos.", "final_III": "Decidindo o que eu deveria sentir.",

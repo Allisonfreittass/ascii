@@ -21,6 +21,7 @@ const HalvenMap := preload("res://world/stream/halven_map.gd")
 const Salmar := preload("res://world/stream/salmar.gd")
 const SalmarMap := preload("res://world/stream/salmar_map.gd")
 const EstradaAntiga := preload("res://world/stream/estrada_antiga.gd")
+const SideStories := preload("res://world/stream/side_stories.gd")
 const CutsceneScript := preload("res://world/cinematics/cutscene.gd")
 const WATER_SHADER := preload("res://world/props/water.gdshader")
 const CinzasMap := preload("res://world/stream/estrada_cinzas_map.gd")
@@ -48,6 +49,7 @@ var stats := {"montados": 0, "soltos": 0, "max_ms_anexar": 0.0}
 var _announced := false
 var _npcs := {}
 var _barricade_started := false
+var _npc_queue: Array = []   # [chunk, nome, posição, rotação, nó, prompt, aparência]
 var _climb := false            # id -> Node (personagens da estrada, na thread principal)
 
 ## Mapa da região (Cartography troca de mapa ao cruzar x = 40) e nomes dos lugares.
@@ -145,7 +147,9 @@ func _process(_delta: float) -> void:
 	#    sob os pés, nesta thread (um soluço só, no instante em que ele aparece)
 	if Gen.in_domain(p.x, p.y) and not loaded.has(c):
 		if _pending.has(c):
-			WorkerThreadPool.wait_for_task_completion(_pending[c])
+			if _pending[c] >= 0:
+				WorkerThreadPool.wait_for_task_completion(_pending[c])
+				_pending[c] = -1
 		else:
 			_build(c)
 			_pending[c] = -1
@@ -167,6 +171,12 @@ func _process(_delta: float) -> void:
 			break
 		var key: Vector2i = w[1]
 		_pending[key] = WorkerThreadPool.add_task(_build.bind(key))
+	# 1b) uma pessoa da fila por quadro (o chunk pode ter sido solto)
+	while not _npc_queue.is_empty():
+		var it: Array = _npc_queue.pop_front()
+		if is_instance_valid(it[0]):
+			_npc(it[0], it[1], it[2], it[3], it[4], it[5], it[6])
+			break
 	# 2) pôr na árvore no máximo um pronto por quadro
 	_mutex.lock()
 	var item = _ready_q.pop_front() if not _ready_q.is_empty() else null
@@ -225,12 +235,14 @@ func _spawn_npcs(root: Node3D, key: Vector2i) -> void:
 		var mp: Vector3 = Salmar.top() + Vector3(1.0, 1.2, 1.2) if at_top else Vector3(Salmar.MARA_HOUSE.x + 0.8, Gen.height(Salmar.MARA_HOUSE.x, Salmar.MARA_HOUSE.y) + 1.2, Salmar.MARA_HOUSE.y)
 		if r.has_point(Vector2(mp.x, mp.z)):
 			_mara_npc(root, at_top)
-	for n in LumenCity.npcs() + PortoVelho.npcs() + Halven.npcs() + Salmar.npcs():
+	for n in LumenCity.npcs() + PortoVelho.npcs() + Halven.npcs() + Salmar.npcs() + SideStories.npcs():
 		if n.nome == "Seris" and str(NarrativeState.get_flag("cap4.seris", "")) != "":
 			continue   # depois do confronto, Seris não volta para a barricada
 		if r.has_point(n.p):
 			var q: Vector2 = n.p
-			_npc(root, n.nome, Vector3(q.x, 1.2, q.y), n.rot, n.knot, n.prompt, n.look)
+			var gy := Gen.height(q.x, q.y) if q.x < Gen.LUMEN_X - 1.0 else 0.0
+			# um por quadro: montar o modelo de cada pessoa custa caro
+			_npc_queue.append([root, n.nome, Vector3(q.x, gy + 1.2, q.y), n.rot, n.knot, n.prompt, n.look])
 	var gz := Gen.road_z(Gen.LUMEN_X)
 	if r.has_point(Vector2(Gen.LUMEN_X - 2.0, gz)):
 		var gate := Node3D.new()
@@ -421,6 +433,7 @@ func _build(key: Vector2i) -> void:
 	if r.end.x > Gen.COAST_X0 - 4.0:
 		Salmar.build(root, r)
 		EstradaAntiga.build(root, r)
+	SideStories.build(root, r)
 	_grass(root, r, key)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(root, MID_GROUND)

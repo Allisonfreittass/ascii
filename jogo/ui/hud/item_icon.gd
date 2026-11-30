@@ -119,6 +119,12 @@ func _draw() -> void:
 			_circle(0.5, 0.5, 0.32, STEEL_D)
 			_rect(0.45, 0.24, 0.1, 0.52, RED)
 			_rect(0.3, 0.4, 0.4, 0.1, RED)
+		"carta_ivar", "carta_aren":
+			_poly([Vector2(0.14, 0.28), Vector2(0.86, 0.28), Vector2(0.86, 0.74), Vector2(0.14, 0.74)], PARCH)
+			_line(Vector2(0.14, 0.28), Vector2(0.5, 0.54), PARCH.darkened(0.35), 1.2)
+			_line(Vector2(0.86, 0.28), Vector2(0.5, 0.54), PARCH.darkened(0.35), 1.2)
+			if id == "carta_aren":
+				_line(Vector2(0.2, 0.66), Vector2(0.4, 0.66), RED, 1.0)
 		"insignia_aren":
 			_poly([Vector2(0.5, 0.16), Vector2(0.8, 0.3), Vector2(0.74, 0.7), Vector2(0.5, 0.86), Vector2(0.26, 0.7), Vector2(0.2, 0.3)], STEEL_D)
 			_rect(0.45, 0.28, 0.1, 0.46, RED.darkened(0.3))

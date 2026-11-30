@@ -24,6 +24,7 @@ Pedidos registrados durante a fatia vertical que ficam para o polimento (M8) ou 
 | 18 | ~~**Trilhas gravadas do usuário (ambientação e uma por chefe).**~~ **Feito.** | Som | `jogo/audio/*.mp3`, ligadas em `audio/sound.gd` (`TRACKS`); a do chefe entra na arena e sai quando ele é resolvido. |
 | 19 | ~~**Mais cinematográfico; o campo não parece campo de batalha; não repetir a conversa do Garran.**~~ **Feito.** | Direção | Ferramenta de cutscene em planos (`world/cinematics/cutscene.gd`: alvo, zoom, ângulo, transição, pausa, legenda; faixas de cinema; Esc pula). Chegada do Cap. 1 em três planos; entrada de Garran com câmera baixa (só na primeira vez; depois, "De novo." e luta). Campos de Veyr com restos da batalha (`world/props/battlefield.gd`) e corvos (`crows.gd`). |
 | 20 | **Objetivo do HUD parado no Cap. 1.** | HUD | O canto superior esquerdo ainda diz "Atravesse a Ponte de Arken" / "Siga pela margem norte" depois do Cap. 1 (`ui/hud/hud.gd`, objetivo por flags só até `cap1.garran_fim`). Fazer o objetivo seguir os capítulos (Lúmen, Porto Velho, Halven, Salmar, a estrada antiga) pelas flags. |
+| 21 | **Mapa cru; o chefe chega cedo demais; falta progressão.** Pedido do usuário. | Nível/sistemas | Do início ao Garran são ~36 m. Alongar o trecho (estrada com encontros, acampamento com pessoas, segredos, desertores) e dar uma progressão: pontos (combate, ajudar pessoas, explorar) aplicados em força, destreza, velocidade e fôlego, na fogueira. Pesquisa: `producao/prompt-pesquisa-mundo-vivo.md` (para o Codex). |
 
 ## Decisão: mundo contínuo em chunks
 

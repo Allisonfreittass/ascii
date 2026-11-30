@@ -29,7 +29,7 @@ const CREDITOS := [
 ## e encurta as pausas.
 var force := ""
 var test_mode := false
-var stage := ""          # final, ultima, creditos, fim
+var stage := ""          # final, carta, ultima, creditos, fim
 var final_id := ""
 var _k := 1.0
 var _overlay: ColorRect
@@ -233,12 +233,27 @@ func _run() -> void:
 			await _release(c4b)
 			aren4.visible = true
 			aren4.scripted = false
+	await _secret_letter()
 	await _last_scene()
 	await _credits()
 	stage = "fim"
 	Sound.music_hold = false
 	if not test_mode:
 		get_tree().change_scene_to_file("res://ui/title/title.tscn")
+
+## §28, a carta sem resposta: só se Aren achou a carta do ano 8 na caixa de
+## Ysra e guardou o mapa antigo. Não muda o final. Mara só pode recebê-la
+## onde ela ainda está (finais I e IV).
+func _secret_letter() -> void:
+	if not (NarrativeState.get_flag("sec.carta", false) and NarrativeState.get_flag("prologo.mapa", false) and Inventory.has("carta_aren")):
+		return
+	stage = "carta"
+	NarrativeState.set_flag("sec.mara_aceita", final_id == "I" or final_id == "IV")
+	var top := Salmar.top()
+	var cs := _hold(top, 4.5, 50.0, 0.0)
+	await _fade(0.0, 1.2)
+	await _say("epilogo_carta")
+	await _release(cs)
 
 ## §29: a mesa dos dois mapas, de cima; o espaço em branco onde o mapa
 ## terminava no mar.

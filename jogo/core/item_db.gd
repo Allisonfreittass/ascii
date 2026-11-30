@@ -9,6 +9,20 @@ extends RefCounted
 enum Tipo { HISTORIA, MELHORIA, SUPRIMENTO }
 
 const ITEMS := {
+	"carta_ivar": {
+		"glifo": "=",
+		"nome": "Carta para Ivar",
+		"tipo": Tipo.HISTORIA,
+		"descricao": "Da mãe dele, em Lúmen, para um soldado que morreu há nove anos. Nunca foi aberta.",
+		"icone": [" ___ ", "|\\_/|", "|___|"],
+	},
+	"carta_aren": {
+		"glifo": "=",
+		"nome": "Carta do ano 8",
+		"tipo": Tipo.HISTORIA,
+		"descricao": "A letra irregular de Aren, para Mara, em Lúmen. Ficou numa caixa no arquivo de Ysra. Nunca chegou.",
+		"icone": [" ___ ", "|\\_/|", "|_8_|"],
+	},
 	"insignia_aren": {
 		"glifo": "+",
 		"nome": "Insígnia da cruzada",

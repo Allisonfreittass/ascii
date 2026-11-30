@@ -215,7 +215,7 @@ Alguém esteve aqui e ainda não entendeu.
 VAR cap3_ysra = false
 
 == cap3_ysra ==
-{cap3_ysra: Ysra levanta os olhos do livro e volta a ele. Já disse o que podia. -> END}
+{cap3_ysra: -> sec_ysra}
 Uma mulher de óculos copia nomes de um livro para outro. Reconhece Aren antes de ele falar.
 Você demorou. # fala:YSRA
 Já ouvi isso. # fala:AREN
