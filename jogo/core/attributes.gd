@@ -22,6 +22,8 @@ const TASK_FLAGS := {
 	"sec.janelas": "janelas", "sec.soldado": "soldado", "veyr.acampamento": "acampamento",
 }
 const PLACES_PER_POINT := 4
+## respostas que não contam como ajuda (passar reto ou tomar à força)
+const NAO_CONTA := ["ignorou", "seguiu", "tomou"]
 
 var pontos := 0                 # para distribuir
 var niveis := {"forca": 0, "destreza": 0, "velocidade": 0, "folego": 0}
@@ -71,7 +73,7 @@ func _on_flag(key: String, value: Variant) -> void:
 	if value is bool:
 		done = value
 	elif value is String:
-		done = value != "" and not (key == "cap1.soldado" and value == "ignorou")
+		done = value != "" and not NAO_CONTA.has(str(value))
 	if done:
 		award("tarefa_" + TASK_FLAGS[key], 1)
 

@@ -113,6 +113,33 @@ func _init() -> void:
 		check("Cap. 8 %d só uma lembrança" % pick, r8.lines.filter(func(l): return l.begins_with("Da última vez")).size() == 1)
 		check("Cap. 8 %d chega ao final" % pick, r8.tags.has("cena:final"))
 		check("Cap. 8 %d círculo coerente com o prólogo" % pick, r8.lines.has("Você deixou um.") == (pick % 2 == 1))
+	# ---- Estrada de Veyr (o caminho até a ponte)
+	var vfiles := ["res://narrative/ink/prologo.ink", "res://narrative/ink/cap1.ink", "res://narrative/ink/estrada_veyr.ink"]
+	var vk := InkStory.new()
+	vk.load_files(vfiles)
+	check("estrada de Veyr sem erros de leitura", vk.errors().is_empty(), str(vk.errors()))
+	for kn in ["veyr_marco", "veyr_carroca", "veyr_cavalo", "veyr_abrigo", "veyr_mapas", "veyr_ruina", "veyr_defesa", "veyr_calo", "veyr_brenna"]:
+		vk.start(kn)
+		var rk := run(vk, [])
+		check("veyr: %s chega ao fim" % kn, rk.lines.size() >= 1)
+	vk.start("veyr_carroca")
+	check("veyr: a carroça, de novo, é curta", run(vk, []).lines.size() == 1)
+	vk.start("veyr_calo")
+	check("veyr: Calo lembra a dica do estandarte", run(vk, []).lines.any(func(l): return l.contains("estandarte")))
+	var vm := InkStory.new()
+	vm.load_files(vfiles)
+	vm.start("veyr_mapas")
+	check("veyr: os mapas dão um ponto de exploração", run(vm, []).tags.has("ponto:veyr_mapas"))
+	for case in [[0, "seguiu"], [1, "tomou"]]:   # sem host, as opções com tem_item() somem
+		var vo := InkStory.new()
+		vo.load_files(vfiles)
+		vo.start("veyr_odile")
+		var ro := run(vo, [case[0]])
+		check("veyr: Odile, %s" % case[1], vo.get_variable("veyr_acampamento") == case[1] and (case[1] != "tomou" or ro.tags.has("item:bandagens")))
+		vo.variables["cap1_garran_fim"] = "morreu"
+		vo.start("veyr_brenna")
+		var rb := run(vo, [])
+		check("veyr: Brenna na ponte lembra (%s)" % case[1], rb.lines.has("Você é o que levou as bandagens.") == (case[1] == "tomou"))
 	# ---- Histórias secundárias (§30–34) e o epílogo secreto (§28)
 	var sfiles := ["res://narrative/ink/prologo.ink", "res://narrative/ink/cap1.ink", "res://narrative/ink/cap2.ink", "res://narrative/ink/cap3.ink", "res://narrative/ink/secundarias.ink"]
 	var dest := ["familia", "remetente", "tumulo", "guardou"]

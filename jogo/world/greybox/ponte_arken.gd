@@ -6,6 +6,8 @@ extends Node3D
 enum M { CEU, NEVOA, PEDRA, MADEIRA, AGUA, VEGETACAO, PERSONAGEM, TECIDO, METAL, SOMBRA, FOLHAGEM, PEDRA_MACICA, ESTANDARTE, CACHOEIRA, INSIGNIA, ARMADURA, INTERATIVO, BRASA }
 
 const GrassField := preload("res://world/props/grass_field.gd")
+const EstradaVeyr := preload("res://world/greybox/estrada_veyr.gd")
+var _veyr: RefCounted
 const LightBeacon := preload("res://world/props/light_beacon.gd")
 const Wind := preload("res://world/ambience/wind.gd")
 const WATER_SHADER := preload("res://world/props/water.gdshader")
@@ -216,6 +218,8 @@ func _road_to_pass(w: Node3D) -> void:
 func surface_at(p: Vector3) -> String:
 	if TerrainGen.in_domain(p.x, p.z):
 		return TerrainGen.surface(p.x, p.z)
+	if EstradaVeyr.in_region(p.x, p.z):
+		return EstradaVeyr.surface(p.x, p.z)
 	var q := Vector2(p.x, p.z)
 	if absf(p.x) <= 2.4 and p.z >= -9.0 and p.z <= 10.9:
 		return "pedra"                                  # ponte e rampa
@@ -352,6 +356,11 @@ func _ready() -> void:
 	add_child(streamer)
 	_road_to_pass(world)
 	_road_veyr(world)
+	_veyr = EstradaVeyr.new()
+	var t_veyr := Time.get_ticks_msec()
+	_veyr.build(world)
+	if "--bench-veyr" in OS.get_cmdline_user_args():
+		print("BENCH estrada de Veyr: %d ms" % (Time.get_ticks_msec() - t_veyr))
 	_banner_variants(world)
 	_regions(world)
 	# som (M8): o rio inteiro e a queda d'água; o mundo volta do silêncio do título
@@ -361,6 +370,7 @@ func _ready() -> void:
 	Sound.unsilence(2.5)
 	var aren := _aren(world)
 	_enemies(world)
+	_veyr.spawn_people(world, self, streamer)
 	_soldier(world)
 	_grass(world, aren)
 	_ambience(world)
@@ -1130,6 +1140,13 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	g.height_fn = ground_height
 	g.follow_window = 64.0
 	g.exclude.append(Rect2(-8.6, 8.0, 5.2, 4.6))  # abrigo
+	# a grama da Estrada de Veyr (ao sul da ravina), pelo relevo de lá
+	var gv := Node3D.new()
+	gv.set_script(load("res://world/greybox/veyr_grass.gd"))
+	gv.name = "GramaVeyr"
+	gv.height_fn = _veyr.grass_height
+	gv.target = aren
+	w.add_child(gv)
 	# juncos em volta da lagoa: lâminas longas, escuras e mais retas
 	var reeds := Node3D.new()
 	reeds.set_script(GrassField)
@@ -1164,7 +1181,7 @@ func _bounds(w: Node3D) -> void:
 	# Paredões a oeste, leste e norte (atrás da cidade); ao sul, do lado da
 	# câmera, a beira de uma ravina, e a estrada de onde Aren veio desmoronada.
 	if _greybox:
-		for r in [Rect2(-40.3, -37, 0.3, 74), Rect2(40, -37, 0.3, 74), Rect2(-40, 37, 80, 0.3)]:
+		for r in [Rect2(-40.3, -37, 0.3, 74), Rect2(40, -37, 0.3, 74), Rect2(-40, 37, 37, 0.3), Rect2(3, 37, 37, 0.3)]:
 			var rr: Rect2 = r
 			_static(w, Vector3(rr.get_center().x, 1.5, rr.get_center().y), Vector3(maxf(rr.size.x, 0.1), 3.0, maxf(rr.size.y, 0.1)))
 		return
@@ -1184,8 +1201,10 @@ func _bounds(w: Node3D) -> void:
 	Borders.cliff(w, Vector3(-40, 0, -37), Vector3(40, 0, -37), Vector3(0, 0, -1), rock, M.PEDRA, 7, 7.0, 12.0)
 	# a ravina passa um pouco por baixo das faixas oeste/leste: as duas bordas
 	# se sobrepõem nos cantos em vez de deixar uma quina quadrada aberta.
-	Borders.ravine(w, Vector3(-48, 0, 37), Vector3(48, 0, 37), Vector3(0, 0, 1), rock, M.PEDRA, 9)
-	Borders.rockslide(w, Vector3(0, 0, 35.6), 3.4, rock, M.PEDRA, 11)
+	# a ravina é cortada pela ponte natural da Estrada de Veyr (x ±3): o
+	# caminho de onde Aren vem continua ao sul (world/greybox/estrada_veyr.gd)
+	Borders.ravine(w, Vector3(-48, 0, 37), Vector3(-3.0, 0, 37), Vector3(0, 0, 1), rock, M.PEDRA, 9)
+	Borders.ravine(w, Vector3(3.0, 0, 37), Vector3(48, 0, 37), Vector3(0, 0, 1), rock, M.PEDRA, 10)
 
 ## Abrigo antes da ponte: o descanso antes do clímax (skill de level design:
 ## descanso antes de cada pico). Fogueira baixa, toras, saco de dormir, fumaça.
@@ -1366,10 +1385,12 @@ func arrival_cutscene(aren: Node3D) -> void:
 		if is_instance_valid(aren):
 			aren.scripted = true
 			aren.scripted_dir = Vector2(0, -1))
+	# a estrada de volta: o vale pela frente, o desmoronamento atrás
+	var sz := EstradaVeyr.START_Z
 	await cs.play([
-		{"at": Vector3(-2.0, 0.0, 21.0), "size": 26.0, "pitch": 32.0, "dur": 0.0, "hold": 3.2,
-			"line": ["", "Campos de Veyr. A guerra acabou há dois anos. O campo ainda não sabe."]},
-		{"at": Vector3(-7.0, 0.0, 27.0), "size": 13.0, "pitch": 36.0, "dur": 3.5, "hold": 1.2},
+		{"at": Vector3(EstradaVeyr.road_x(sz - 22.0), 0.0, sz - 22.0), "size": 26.0, "pitch": 32.0, "dur": 0.0, "hold": 3.2,
+			"line": ["", "Estrada de Veyr. A guerra acabou há dois anos. A estrada ainda não sabe."]},
+		{"at": Vector3(EstradaVeyr.road_x(sz - 8.0), 0.0, sz - 8.0), "size": 13.0, "pitch": 36.0, "dur": 3.5, "hold": 1.2},
 		{"at": aren, "size": 8.0, "pitch": 42.0, "dur": 3.0, "hold": 2.6,
 			"line": ["", "Ano 16. A carta chegou há um ano, quando ele já estava longe demais para responder."]},
 	], false)
@@ -1380,7 +1401,7 @@ func arrival_cutscene(aren: Node3D) -> void:
 ## Onde Aren chega no capítulo 1 (vindo do prólogo ou de um jogo novo): fim
 ## sul da Estrada de Veyr, junto do desmoronamento. O início direto na ponte
 ## (0, 1.2, 10.5) fica só para testes e capturas.
-const ARRIVAL := Vector3(0.0, 1.2, 33.0)
+var ARRIVAL: Vector3 = EstradaVeyr.start()
 
 ## Aren: cápsula de colisão; o modelo de cruzado e a animação ficam em
 ## actors/aren/ (aren_model.gd e aren.gd).
@@ -2282,7 +2303,7 @@ func _shot_harness() -> void:
 		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_chegada2.png"))
 		await get_tree().create_timer(10.0).timeout
 		var back: float = rig.size
-		var walked: float = 33.0 - aren.global_position.z
+		var walked: float = ARRIVAL.z - aren.global_position.z
 		print("CINE %s  chegada: plano aberto (size %.0f), volta à câmera de jogo (size %.1f de %.1f), Aren andou %.1f m sem chegar à ponte" % ["OK    " if wide > 20.0 and absf(back - size0) < 0.3 and walked > 3.0 and aren.global_position.z > 12.0 else "FALHA ", wide, back, size0, walked])
 		# entrada de Garran
 		aren.revive(Vector3(0, DECK_Y + 1.2, 4.0))
@@ -2379,6 +2400,100 @@ func _shot_harness() -> void:
 			print("SALMAR %s  %s  %s" % ["OK    " if r8[1] else "FALHA ", r8[0], r8[2]])
 			ok8 += 1 if r8[1] else 0
 		print("SALMAR resultado: %d ok, %d falhas" % [ok8, res8.size() - ok8])
+	if "--veyr-test" in args:
+		# a Estrada de Veyr: o começo, o caminho inteiro até a ponte natural e os
+		# Campos (sem cair, sem parede), o acampamento, o mirante e os encontros
+		var EVr := load("res://world/greybox/estrada_veyr.gd")
+		var res13 := []
+		aren.rig.combatant.invulneravel = true
+		var st0: Vector3 = EVr.start()
+		aren.revive(st0)
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(1.5).timeout
+		res13.append(["o começo: no chão, no mapa da Estrada de Veyr", Cartography.regiao == "estrada_veyr" and aren.global_position.y > EVr.height(st0.x, st0.z) + 0.6,
+			"%s y %.2f chão %.2f" % [Cartography.regiao, aren.global_position.y, EVr.height(st0.x, st0.z)]])
+		await get_tree().create_timer(4.0).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_comeco.png"))
+		# ninguém ataca durante a caminhada do teste
+		for e in get_tree().get_nodes_in_group("cerebro_inimigo"):
+			e.process_mode = Node.PROCESS_MODE_DISABLED
+		var t_walk := 0.0
+		var min_up := 99.0
+		var stuck := 0.0
+		var last := aren.global_position
+		var chk := 2.0
+		var seen_places := {}
+		Events.place_discovered.connect(func(id, _t): seen_places[id] = true)
+		aren.scripted = true
+		aren.scripted_run = true
+		while aren.global_position.z > 30.0 and t_walk < 160.0:
+			var pz: float = aren.global_position.z - 5.0
+			var tx: float = EVr.road_x(pz) if pz > 37.0 else 0.0
+			aren.scripted_dir = (Vector2(tx, pz) - Vector2(aren.global_position.x, aren.global_position.z)).normalized()
+			await get_tree().physics_frame
+			t_walk += get_physics_process_delta_time()
+			var gz: float = EVr.height(aren.global_position.x, aren.global_position.z) if aren.global_position.z > 38.0 else 0.0
+			min_up = minf(min_up, aren.global_position.y - gz)
+			chk -= get_physics_process_delta_time()
+			if chk <= 0.0:
+				chk = 2.0
+				if aren.global_position.distance_to(last) < 0.5:
+					stuck += 2.0
+				last = aren.global_position
+		aren.scripted_dir = Vector2.ZERO
+		aren.scripted_run = false
+		res13.append(["correndo pela estrada até os Campos, sem cair nem travar", aren.global_position.z <= 30.0 and min_up > 0.5 and stuck < 4.0,
+			"z %.1f em %.0f s, acima do chão %.2f, parado %.0f s" % [aren.global_position.z, t_walk, min_up, stuck]])
+		res13.append(["o mapa volta para a Ponte de Arken nos Campos", Cartography.regiao == "ponte_arken", Cartography.regiao])
+		res13.append(["lugares descobertos no caminho", seen_places.has("veyr_sul") and seen_places.has("acampamento") and seen_places.has("defesa"), str(seen_places.keys())])
+		# o acampamento: três pessoas e a fogueira
+		var camp_ok := true
+		for nm in ["Odile", "Calo", "Brenna"]:
+			if find_child(nm, true, false) == null:
+				camp_ok = false
+		var rpv := find_child("DescansoVeyr", true, false)
+		res13.append(["o acampamento: Odile, Calo, Brenna e a fogueira de descanso", camp_ok and rpv != null, ""])
+		var cmp: Vector2 = EVr.camp()
+		aren.revive(Vector3(cmp.x + 2.0, EVr.height(cmp.x + 2.0, cmp.y + 3.0) + 1.2, cmp.y + 3.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(1.5).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_acampamento.png"))
+		# o pedido de Odile: ajudar dá um ponto
+		Atributos.reset()
+		Atributos.silencioso = true
+		Inventory.add("bandagens", 1, true)
+		var dbx6: Node = find_child("Dialogo", true, false)
+		InkBridge.run("veyr_odile")
+		for i in 60:
+			if not InkBridge.active:
+				break
+			if dbx6._cur.get("type", "") == "choices":
+				dbx6._pick(0)
+			else:
+				dbx6._advance()
+			await get_tree().process_frame
+		res13.append(["ajudar Odile conta como tarefa (+1 ponto)", str(NarrativeState.get_flag("veyr.acampamento", "")) == "ajudou" and Atributos.pontos == 1, "%s, %d" % [NarrativeState.get_flag("veyr.acampamento", ""), Atributos.pontos]])
+		Atributos.silencioso = false
+		# o mirante: a vista abre sozinha
+		var mp: Vector2 = EVr.mirante()
+		aren.revive(Vector3(mp.x, EVr.height(mp.x, mp.y) + 1.2, mp.y))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(2.5).timeout
+		var view_open: bool = NarrativeState.get_flag("veyr.mirante", false)
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_mirante.png"))
+		await get_tree().create_timer(6.0).timeout
+		res13.append(["o mirante abre a vista do vale (uma vez)", view_open, ""])
+		var des := 0
+		for nm in ["DesertorVeyr0", "DesertorVeyr1", "DesertorVeyr2"]:
+			if find_child(nm, true, false) != null:
+				des += 1
+		res13.append(["três desertores no caminho (um, depois dois)", des == 3, "%d" % des])
+		aren.scripted = false
+		var ok13 := 0
+		for r13 in res13:
+			print("VEYR %s  %s  %s" % ["OK    " if r13[1] else "FALHA ", r13[0], r13[2]])
+			ok13 += 1 if r13[1] else 0
+		print("VEYR resultado: %d ok, %d falhas" % [ok13, res13.size() - ok13])
 	if "--attr-test" in args:
 		# atributos: as três fontes de pontos, o painel da fogueira e os efeitos
 		var res12 := []

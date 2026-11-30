@@ -22,6 +22,8 @@ const Salmar := preload("res://world/stream/salmar.gd")
 const SalmarMap := preload("res://world/stream/salmar_map.gd")
 const EstradaAntiga := preload("res://world/stream/estrada_antiga.gd")
 const SideStories := preload("res://world/stream/side_stories.gd")
+const EstradaVeyr := preload("res://world/greybox/estrada_veyr.gd")
+const VeyrMap := preload("res://world/greybox/estrada_veyr_map.gd")
 const CutsceneScript := preload("res://world/cinematics/cutscene.gd")
 const WATER_SHADER := preload("res://world/props/water.gdshader")
 const CinzasMap := preload("res://world/stream/estrada_cinzas_map.gd")
@@ -56,7 +58,9 @@ var _climb := false            # id -> Node (personagens da estrada, na thread p
 func _region_and_places(p: Vector2) -> void:
 	# três mapas: Ponte de Arken (x < 40), Estrada das Cinzas, Lúmen (dentro das muralhas)
 	var want := ""
-	if p.x < Gen.X0 - 1.0:
+	if p.y > 38.5 and p.x < Gen.X0 - 1.0:
+		want = VeyrMap.REGIAO
+	elif p.x < Gen.X0 - 1.0:
 		want = "ponte_arken"
 	elif p.x > Gen.COAST_X0 and p.y < -108.0:
 		want = SalmarMap.REGIAO
@@ -72,6 +76,8 @@ func _region_and_places(p: Vector2) -> void:
 		match want:
 			"ponte_arken":
 				Cartography.set_region(load("res://world/greybox/ponte_arken_map.gd"))
+			VeyrMap.REGIAO:
+				Cartography.set_region(VeyrMap)
 			CinzasMap.REGIAO:
 				Cartography.set_region(CinzasMap)
 				if not _announced:
@@ -87,6 +93,16 @@ func _region_and_places(p: Vector2) -> void:
 			PortoMap.REGIAO:
 				Cartography.set_region(PortoMap)
 				Events.place_discovered.emit("trilha_rio", "Porto Velho")
+	if Cartography.regiao == VeyrMap.REGIAO:
+		for pl in EstradaVeyr.places():
+			if p.distance_to(pl.p) < 7.0:
+				Events.place_discovered.emit(pl.id, pl.nome)
+		# o mirante: a primeira vez lá em cima, a câmera abre para o vale
+		var mp := EstradaVeyr.mirante()
+		if p.distance_to(mp) < 3.0 and not NarrativeState.get_flag("veyr.mirante", false) and not InkBridge.active:
+			NarrativeState.set_flag("veyr.mirante", true)
+			_mirante_view()
+		return
 	if Cartography.regiao == SalmarMap.REGIAO:
 		for pl in Salmar.places() + EstradaAntiga.places():
 			if p.distance_to(pl.p) < 7.0:
@@ -365,6 +381,18 @@ func _on_dialogue_ended_salmar(k: String) -> void:
 		_npcs.erase("Mara")
 	var hp := Vector3(Salmar.MARA_HOUSE.x + 0.8, Gen.height(Salmar.MARA_HOUSE.x, Salmar.MARA_HOUSE.y) + 1.2, Salmar.MARA_HOUSE.y)
 	_npc(self, "Mara", hp, 0.0, "cap6_mara", "falar com Mara", Salmar.mara_look())
+
+## O mirante da Estrada de Veyr: a câmera sobe e mostra o vale para o norte,
+## até a ravina e os campos.
+func _mirante_view() -> void:
+	var cs: Node = CutsceneScript.new()
+	add_child(cs)
+	var z := EstradaVeyr.MIRANTE_Z - 34.0
+	await cs.play([
+		{"at": Vector3(EstradaVeyr.road_x(z), 0.0, z), "size": 34.0, "pitch": 26.0, "dur": 3.0, "hold": 3.5,
+			"line": ["", "Lá embaixo, depois da ravina, os Campos de Veyr. A guerra acabou há dois anos. O campo ainda não sabe."]},
+	])
+	cs.queue_free()
 
 func _mara_to_top() -> void:
 	if _npcs.has("Mara") and is_instance_valid(_npcs["Mara"]):
