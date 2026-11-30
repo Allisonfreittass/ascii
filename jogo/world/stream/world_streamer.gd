@@ -733,7 +733,7 @@ func _grass(root: Node3D, r: Rect2, key: Vector2i) -> void:
 	g.set_script(GrassField)
 	g.name = "Grama"
 	g.area = r
-	g.density = 16.0
+	g.density = 26.0
 	g.trample = false
 	g.seed = hash(key) & 0xFFFF
 	g.height_fn = func(p: Vector2) -> float: return Gen.grass_height(p)

@@ -239,3 +239,17 @@ Referência: um vídeo em que "só se vê que é ASCII prestando atenção". O f
 - O tamanho visível da câmera não muda com a célula (a célula só define o passo de encaixe).
 - **Materiais 25..31:** o estado por célula guarda `material×80 + nível×5 + aresta` em float16; até 24 é exato. Os materiais 25 a 31 usam o lado negativo (`state_encode` em `ascii_common.gdshaderinc`). O 25 é o **penhasco** (rocha em estratos, tom de arenito, arestas nas saliências).
 - **Poça × pedra:** a poça usa só `.,~` e tom azul forte; a pedra usa `-:+=*`. Antes as duas tinham `-` e `=` e se confundiam.
+
+## 15. Grama, chão, nuvens e névoa pelas referências (pedido do usuário)
+
+Referências em `producao/referencias/` (`ref-*.webp/jpg/png`, quadros do vídeo em `video/` e `video-contato.jpg`); comparação em `antes-depois-grama.jpg` e `antes-depois-agua.jpg`.
+
+- **Cor da grama em sRGB.** A lâmina é `unshaded`: a cor vai direto para a tela depois da conversão linear → sRGB. As cores eram escritas como se fossem de tela e saíam claras e "menta". Agora a paleta padrão (`grass_field.gd`, `DEFAULT_COLORS`) é escrita em sRGB e convertida com `srgb_to_linear()` no build; verdes saturados como os das referências.
+- **Ponto só no orvalho e nas flores.** Antes toda lâmina tinha ponto na ponta e o campo parecia alfinetes (ou chuva). Agora a lâmina comum é só o traço (`INSTANCE_CUSTOM.a = 0`); ~9% têm ponto: orvalho branco e, às vezes, pétalas amarelas, laranja ou lilás. O caule dessas continua verde (`grass.gdshader`).
+- **Mais densa e mais curta:** densidade padrão 52/m² (chunks e Estrada de Veyr: 26), lâminas de 0,22 a 0,52 m, traço de 1,3 px, base mais escura (profundidade).
+- **Sombras de nuvem** na grama: manchas grandes e suaves de ruído andando com o tempo (`cloud_shadow` em `grass.gdshader`), como o "fake shadows" do vídeo.
+- **Chão verde-escuro** sob a grama (era quase preto): `Color(0.03, 0.065, 0.045)` no terreno contínuo, na Estrada de Veyr, nos Campos e no prólogo.
+- **Paleta da vegetação:** o material 5 passava 20% para a paleta da região (azul à noite); agora 6%.
+- **Nuvens no reflexo** (`world/props/mist.gd`, `mist.gdshader`): uma camada de nuvens a 30 m que segue Aren e só a câmera do reflexo vê (`LAYER_SO_REFLEXO`): a água mostra nuvens passando pela lua.
+- **Névoa baixa** sobre o rio, o lago e a lagoa: bancos translúcidos de ruído que andam devagar (material 1, névoa).
+- Custo medido: pior quadro igual (22 ms no `--stream-test`); anexar um chunk subiu de 3,6 para 8,6 ms (mais grama), abaixo do limite de 12 ms.

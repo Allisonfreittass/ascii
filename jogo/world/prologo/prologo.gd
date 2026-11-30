@@ -333,7 +333,7 @@ func _static(parent: Node, pos: Vector3, size: Vector3) -> void:
 
 func _terrain(w: Node3D) -> void:
 	# campo (chão escuro sob a grama, como na ponte) e a estrada de terra
-	_box(w, Vector3(0, -0.29, 8), Vector3(70, 0.58, 40), Color(0.02, 0.03, 0.03), M.VEGETACAO)
+	_box(w, Vector3(0, -0.29, 8), Vector3(70, 0.58, 40), Color(0.03, 0.065, 0.045), M.VEGETACAO)
 	_static(w, Vector3(0, -0.5, 8), Vector3(70, 1, 40))
 	_box(w, Vector3(0, -0.005, 8), Vector3(3.0, 0.02, 34), Color(0.3, 0.25, 0.18), M.MADEIRA)
 	_box(w, Vector3(7.7, -0.004, 1.0), Vector3(18.6, 0.02, 2.6), Color(0.3, 0.25, 0.18), M.MADEIRA)
@@ -357,7 +357,7 @@ func _terrain(w: Node3D) -> void:
 	var rock := Color(0.3, 0.29, 0.28)
 	# faixas de terreno alto em estratos, com a grama do campo por cima
 	var strata := Color(0.56, 0.51, 0.44)
-	var ground := Color(0.02, 0.03, 0.03)
+	var ground := Color(0.03, 0.065, 0.045)
 	_ridges.append(Borders.ridge(w, Vector3(-35, 0, 28), Vector3(-35, 0, -10), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 21))
 	_ridges.append(Borders.ridge(w, Vector3(35, 0, -10), Vector3(35, 0, 28), Vector3(1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 23))
 	# na praia, até o mar, só rocha

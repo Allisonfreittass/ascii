@@ -12,11 +12,11 @@ const TRAIL_RES := 6.0
 ## Retângulos (x/z) sem grama: caminhos, base da ponte.
 @export var exclude: Array[Rect2] = []
 ## Lâminas por metro quadrado.
-@export var density := 26.0
+@export var density := 52.0
 @export var chunk_size := 8.0
 ## Blocos além desta distância da câmera não são desenhados.
 @export var cut_distance := 42.0
-@export var blade_length := Vector2(0.28, 0.62)
+@export var blade_length := Vector2(0.22, 0.52)
 ## Inclinação máxima em radianos.
 @export var max_lean := 0.55
 ## Segundos para a grama pisada se levantar pela metade.
@@ -36,9 +36,13 @@ var _trail_rect := Rect2()
 @export var clear_target: Node3D
 @export var seed := 11
 
+## Verdes saturados (referências: producao/referencias/ref-8.webp, video-contato.jpg):
+## a maioria verde-folha, alguns verde-azulados e um verde-amarelado.
+## Cores como aparecem na tela (sRGB); o build converte para linear (a lâmina é
+## unshaded: sem a conversão, o verde virava menta claro).
 const DEFAULT_COLORS := [
-	Color(0.20, 0.55, 0.50), Color(0.25, 0.62, 0.42), Color(0.45, 0.62, 0.32),
-	Color(0.18, 0.46, 0.58), Color(0.30, 0.66, 0.58),
+	Color(0.16, 0.45, 0.24), Color(0.24, 0.53, 0.28), Color(0.12, 0.39, 0.30),
+	Color(0.32, 0.50, 0.22), Color(0.15, 0.46, 0.37), Color(0.10, 0.34, 0.20),
 ]
 
 ## Cores das lâminas (vazio = verdes-azulados padrão).
@@ -49,9 +53,11 @@ const DEFAULT_COLORS := [
 ## Cores das flores (vazio = branco).
 @export var flower_colors: Array[Color] = []
 ## Fração de lâminas com flor (ponto branco maior na ponta).
-@export var flower_ratio := 0.035
+@export var flower_ratio := 0.09
 
-const FLOWER := Color(0.86, 0.9, 0.95)
+const FLOWER := Color(0.9, 0.93, 0.95)
+## Pétalas: de vez em quando uma flor colorida no meio do orvalho branco.
+const PETALS := [Color(0.95, 0.85, 0.45), Color(0.9, 0.42, 0.25), Color(0.75, 0.6, 0.95)]
 
 var instance_count := 0
 var _burn_frames := 0
@@ -70,7 +76,7 @@ func _ready() -> void:
 ## nó entrar na árvore (streaming de chunks, world/stream/world_streamer.gd).
 func build() -> void:
 	_built = true
-	var palette: Array = colors if not colors.is_empty() else DEFAULT_COLORS
+	var palette: Array = colors if not colors.is_empty() else DEFAULT_COLORS.map(func(c): return (c as Color).srgb_to_linear())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var mesh := _blade_mesh()
@@ -103,11 +109,19 @@ func build() -> void:
 				xf.append(Transform3D(b, Vector3(p.x - r.get_center().x, gy, p.y - r.get_center().y)))
 				var c: Color
 				if rng.randf() < flower_ratio:
-					c = (flower_colors[rng.randi() % flower_colors.size()] if not flower_colors.is_empty() else FLOWER) * rng.randf_range(0.8, 1.0)
-					c.a = 1.3  # ponto maior
+					# orvalho e flores: só estas têm ponto na ponta
+					if not flower_colors.is_empty():
+						c = flower_colors[rng.randi() % flower_colors.size()]
+					elif rng.randf() < 0.18:
+						c = (PETALS[rng.randi() % PETALS.size()] as Color).srgb_to_linear()
+					else:
+						c = FLOWER
+					c *= rng.randf_range(0.75, 1.0)
+					c.a = rng.randf_range(0.8, 1.3)
 				else:
-					c = palette[rng.randi() % palette.size()] * rng.randf_range(0.45, 1.0)
-					c.a = 1.0
+					# lâmina comum: só o traço, sem ponto (senão o campo vira alfinetes)
+					c = palette[rng.randi() % palette.size()] * rng.randf_range(0.5, 1.0)
+					c.a = 0.0
 				cols.append(c)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D

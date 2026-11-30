@@ -374,6 +374,12 @@ func _ready() -> void:
 	_soldier(world)
 	_grass(world, aren)
 	_ambience(world)
+	# nuvens que a água reflete e névoa baixa sobre o rio, o lago e a lagoa
+	var Mist := load("res://world/props/mist.gd")
+	Mist.clouds(world, aren)
+	Mist.bank(world, Rect2(-40, -6.5, 80, 13), WATER_Y + 0.35, 0.38)
+	Mist.bank(world, LAKE.grow(2.0), WATER_Y + 0.4, 0.3)
+	Mist.bank(world, POND.grow(1.0), 0.35, 0.22)
 	var rig := CameraRig.new()
 	rig.name = "CameraRig"
 	rig.target = aren
@@ -534,7 +540,7 @@ func _terrain(w: Node3D) -> void:
 	# a base das margens fica no nível da água: o que está abaixo do plano
 	# apareceria no reflexo planar (render-ascii.md §7)
 	# margem sul em quatro pedaços, com o buraco da lagoa
-	var near := Color(0.02, 0.03, 0.03)
+	var near := Color(0.03, 0.065, 0.045)
 	_bank(w, Rect2(-40, 7, POND.position.x + 40, 30), near, M.VEGETACAO)
 	_bank(w, Rect2(POND.end.x, 7, 40 - POND.end.x, 30), near, M.VEGETACAO)
 	_bank(w, Rect2(POND.position.x, 7, POND.size.x, POND.position.y - 7), near, M.VEGETACAO)
@@ -1188,7 +1194,7 @@ func _bounds(w: Node3D) -> void:
 	var rock := Color(0.27, 0.28, 0.31)
 	# oeste e leste: faixas de terreno alto em estratos, com a grama do campo
 	# por cima (ground_height) e a serra atrás; sobre o rio, só rocha (garganta)
-	var ground := Color(0.02, 0.03, 0.03)
+	var ground := Color(0.03, 0.065, 0.045)
 	var strata := Color(0.56, 0.51, 0.44)     # pedra clara em camadas (as referências)
 	_ridges.append(Borders.ridge(w, Vector3(-40, 0, 37), Vector3(-40, 0, 7.4), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 31))
 	_ridges.append(Borders.ridge(w, Vector3(-40, 0, -7.4), Vector3(-40, 0, -37), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 33))
@@ -1552,7 +1558,7 @@ func _mill_ruins(w: Node3D) -> void:
 
 func _plateau(w: Node3D) -> void:
 	var rock := Color(0.56, 0.51, 0.44)
-	var ground := Color(0.02, 0.03, 0.03)
+	var ground := Color(0.03, 0.065, 0.045)
 	var outline := plateau_outline()
 	var tops := PackedFloat32Array()
 	for i in outline.size():
@@ -2469,11 +2475,15 @@ func _shot_harness() -> void:
 		# a aldeia
 		var al: Vector2 = CL.lm("aldeia")
 		await go.call(al + Vector2(0, 5))
-		await get_tree().create_timer(2.0).timeout
 		var people := 0
-		for nm in ["MoradoraAldeia", "HomemEnxada", "Menina"]:
-			if st10._npcs.has(nm) and is_instance_valid(st10._npcs[nm]):
-				people += 1
+		for t in 48:
+			people = 0
+			for nm in ["MoradoraAldeia", "HomemEnxada", "Menina"]:
+				if st10._npcs.has(nm) and is_instance_valid(st10._npcs[nm]):
+					people += 1
+			if people == 3:
+				break
+			await get_tree().create_timer(0.25).timeout
 		InkBridge.run("cap2_aldeia_moradora")
 		await finish7.call()
 		var e_al: MapEntry = Cartography.entries.get(&"aldeia")

@@ -24,6 +24,21 @@ global uniform vec4 ascii_shadow;
 
 // Sombra das copas sobre a grama: elipses suaves deslocadas pela direção da
 // luz, balançando com o vento como as copas (foliage.gdshader).
+float hash21(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float cloud_shadow(vec2 p) {
+	vec2 q = p * 0.045 + TIME * vec2(0.018, 0.007);
+	float n = vnoise(q) * 0.65 + vnoise(q * 2.3 + 7.1) * 0.35;
+	return smoothstep(0.48, 0.72, n);
+}
+
 float canopy_shadow(vec2 p) {
 	float sh = 0.0;
 	for (int i = 0; i < 64; i++) {
@@ -40,7 +55,7 @@ float canopy_shadow(vec2 p) {
 	return sh * ascii_shadow.z;
 }
 
-uniform float line_px = 1.1;
+uniform float line_px = 1.3;
 uniform float dot_px = 3.0;
 uniform float clear_radius = 0.3;
 uniform float clear_soft = 0.25;
@@ -83,7 +98,9 @@ void vertex() {
 	vec3 p;
 	if (UV2 == vec2(0.0)) {
 		p = mix(bv, tv, UV.y) + vec3(perp * UV.x * line_px * ascii_px_world * 0.5, 0.0);
-		tint = INSTANCE_CUSTOM.rgb * mix(0.55, 1.0, UV.y);
+		// lâmina com orvalho/flor (a > 0): o caule é verde; só o ponto tem a cor dela
+		vec3 stem = INSTANCE_CUSTOM.a > 0.0 ? vec3(0.03, 0.16, 0.06) * (0.8 + 0.4 * fract(phase)) : INSTANCE_CUSTOM.rgb;
+		tint = stem * mix(0.38, 1.05, UV.y);
 	} else {
 		p = tv + vec3(UV2 * dot_px * INSTANCE_CUSTOM.a * ascii_px_world * 0.5 * k, 0.002);
 		tint = INSTANCE_CUSTOM.rgb * 1.25;
@@ -97,6 +114,9 @@ void vertex() {
 		tint = mix(tint, vec3(1.0, 0.42, 0.1) * 1.6 * flick, lit);
 	}
 	tint *= 1.0 - 0.18 * ascii_rain;
+	// sombras de nuvem: manchas grandes e suaves correndo com o vento
+	// (referência "fake shadows": o campo nunca fica de uma cor só)
+	tint *= 1.0 - 0.5 * cloud_shadow(base.xz);
 	tint *= 1.0 - canopy_shadow(base.xz) * 0.85;
 	// gotas na ponta das lâminas: pontos azuis piscando com a chuva
 	if (UV2 != vec2(0.0) && ascii_rain > 0.01) {

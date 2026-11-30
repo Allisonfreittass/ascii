@@ -63,8 +63,8 @@ script = ExtResource("2_def")
 name = "vegetação rasteira (grama, chão)"
 mode = 1
 ramp = " .,'"
-gain = 1.0
-palette_strength = 0.2
+gain = 1.05
+palette_strength = 0.06
 edges = false
 
 [sub_resource type="Resource" id="m6"]

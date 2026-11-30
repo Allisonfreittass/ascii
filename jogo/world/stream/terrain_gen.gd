@@ -17,7 +17,7 @@ const CHUNK := 32.0
 ## Canto do domínio: chunk (i, k) cobre x em [X0 + 32i, +32] e z em [Z0 - 32k - 32, Z0 - 32k].
 const X0 := 40.0
 const Z0 := -7.0
-const GROUND := Color(0.02, 0.03, 0.03)
+const GROUND := Color(0.03, 0.065, 0.045)
 const ROCK := Color(0.56, 0.51, 0.44)
 const ROAD := Color(0.36, 0.29, 0.2)
 const ASH := Color(0.13, 0.125, 0.12)

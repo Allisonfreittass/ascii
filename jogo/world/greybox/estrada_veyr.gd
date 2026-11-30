@@ -41,7 +41,7 @@ const ABRIGO_Z := 292.0
 const DEFESA_Z := 70.0
 const MIRANTE_H := 4.5
 
-const GROUND := Color(0.02, 0.03, 0.03)
+const GROUND := Color(0.03, 0.065, 0.045)
 const ROCK := Color(0.56, 0.51, 0.44)
 const WOOD := Color(0.36, 0.27, 0.18)
 const CLOTH := Color(0.42, 0.14, 0.11)
