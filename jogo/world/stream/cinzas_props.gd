@@ -61,13 +61,13 @@ static func _wall_piece(root: Node3D, c: Vector2, size: Vector3, rot: float, see
 static func dead_tree(root: Node3D, p: Vector2, rng: RandomNumberGenerator) -> void:
 	var y := _ground(p.x, p.y)
 	var h := rng.randf_range(2.5, 4.5)
-	_mesh(root, LowPoly.drums(0.16, h, CHAR, rng.randi()), Vector3(p.x, y + h * 0.5, p.y), M_DARK, rng.randf() * TAU)
+	_mesh(root, LowPoly.drums(0.16, h, CHAR.lightened(0.12), rng.randi()), Vector3(p.x, y + h * 0.5, p.y), M_WOOD, rng.randf() * TAU)
 	for k in 2:
 		var b := MeshInstance3D.new()
 		b.mesh = _box_mesh(Vector3(0.08, rng.randf_range(0.8, 1.4), 0.08), CHAR)
 		b.position = Vector3(p.x, y + h * rng.randf_range(0.55, 0.85), p.y)
 		b.rotation = Vector3(rng.randf_range(-0.9, 0.9), rng.randf() * TAU, rng.randf_range(0.5, 1.0) * (1.0 if k == 0 else -1.0))
-		b.set_meta("ascii_material", M_DARK)
+		b.set_meta("ascii_material", M_WOOD)
 		root.add_child(b)
 	_solid(root, Vector3(p.x, y + 1.0, p.y), Vector3(0.35, 2.0, 0.35))
 

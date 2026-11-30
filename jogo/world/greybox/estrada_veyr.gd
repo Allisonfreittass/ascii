@@ -304,14 +304,14 @@ func _cart(root: Node3D) -> void:
 func _horse(root: Node3D) -> void:
 	var p := Vector2(road_x(CARROCA_Z - 14.0) - 11.0, CARROCA_Z - 14.0)
 	var y := _ground(p.x, p.y)
-	Props._mesh(root, LowPoly.drums(0.42, 1.6, Color(0.24, 0.17, 0.12), 4701, 8), Vector3(p.x, y + 0.3, p.y), 9).rotation.z = PI * 0.5
-	Props._mesh(root, LowPoly.rock(0.3, Color(0.22, 0.16, 0.11), 4702, 0.7), Vector3(p.x + 0.95, y + 0.25, p.y + 0.1), 9)
+	Props._mesh(root, LowPoly.drums(0.42, 1.6, Color(0.24, 0.17, 0.12), 4701, 8), Vector3(p.x, y + 0.3, p.y), 7).rotation.z = PI * 0.5
+	Props._mesh(root, LowPoly.rock(0.3, Color(0.22, 0.16, 0.11), 4702, 0.7), Vector3(p.x + 0.95, y + 0.25, p.y + 0.1), 7)
 	Props._mesh(root, Props._box_mesh(Vector3(0.4, 0.3, 0.25), Color(0.32, 0.24, 0.15)), Vector3(p.x - 0.2, y + 0.55, p.y + 0.35), 16)
 	# pegadas entre a estrada e o cavalo
 	var a := Vector2(road_x(CARROCA_Z - 6.0) - 1.0, CARROCA_Z - 6.0)
 	for k in 9:
 		var q := a.lerp(p + Vector2(1.0, 0.8), (k + 0.5) / 9.0) + Vector2(0.18 * (1 if k % 2 == 0 else -1), 0)
-		var fp := Props._mesh(root, Props._box_mesh(Vector3(0.12, 0.01, 0.2), Color(0.05, 0.045, 0.04)), Vector3(q.x, _ground(q.x, q.y) + 0.02, q.y), 9)
+		var fp := Props._mesh(root, Props._box_mesh(Vector3(0.12, 0.01, 0.2), Color(0.16, 0.12, 0.08)), Vector3(q.x, _ground(q.x, q.y) + 0.02, q.y), 2)
 		fp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_interact(root, "veyr_cavalo", "examinar o alforje", Vector3(p.x, y + 0.8, p.y + 1.0))
 

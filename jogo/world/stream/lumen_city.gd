@@ -106,10 +106,51 @@ static func _pavement(root: Node3D, r: Rect2) -> void:
 		if q.size.x <= 0.0 or q.size.y <= 0.0:
 			continue
 		var mi := MeshInstance3D.new()
-		mi.mesh = LowPoly.planks(Vector3(q.size.x, 0.04, q.size.y), PAVE, int(q.position.x * 3 + q.position.y), 1.1)
-		mi.position = Vector3(q.get_center().x, 0.02, q.get_center().y)
+		mi.mesh = cobbles(q)
 		mi.set_meta("ascii_material", M_STONE)
 		root.add_child(mi)
+
+## Calçada de paralelepípedos: pedras de ~45 cm em fileiras desencontradas,
+## cada uma com o seu tom (cinza, ocre, azulado), juntas escuras entre elas e
+## algumas pedras faltando (o barro aparece). Em coordenadas de mundo.
+static func cobbles(q: Rect2) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cell := 0.5
+	var gap := 0.07
+	var joint := Color(0.16, 0.15, 0.14)
+	# fundo (as juntas)
+	_quad(st, Vector3(q.position.x, 0.015, q.position.y), Vector3(q.end.x, 0.015, q.end.y), joint)
+	var row := 0
+	var z := q.position.y
+	while z < q.end.y - 0.01:
+		var off := cell * 0.5 if row % 2 == 1 else 0.0
+		var x := q.position.x - off
+		while x < q.end.x - 0.01:
+			var x0 := maxf(x + gap * 0.5, q.position.x)
+			var x1 := minf(x + cell - gap * 0.5, q.end.x)
+			var z0 := z + gap * 0.5
+			var z1 := minf(z + cell - gap * 0.5, q.end.y)
+			if x1 > x0 + 0.05 and z1 > z0 + 0.05:
+				var hv := Gen._hash(int(floor(x * 2.0)), int(floor(z * 2.0)), 91)
+				if hv > 0.05:
+					var col := Color(0.52, 0.5, 0.46).lerp(Color(0.38, 0.38, 0.42), hv)
+					col = col.lerp(Color(0.56, 0.47, 0.34), Gen._hash(int(floor(x * 2.0)), int(floor(z * 2.0)), 93) * 0.4)
+					var y := 0.03 + Gen._hash(int(floor(x * 2.0)), int(floor(z * 2.0)), 95) * 0.025
+					_quad(st, Vector3(x0, y, z0), Vector3(x1, y, z1), col)
+			x += cell
+		z += cell
+		row += 1
+	var m := st.commit()
+	m.surface_set_material(0, LowPoly.material())
+	return m
+
+static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, col: Color) -> void:
+	var p := [Vector3(a.x, a.y, a.z), Vector3(b.x, a.y, a.z), Vector3(b.x, a.y, b.z), Vector3(a.x, a.y, b.z)]
+	for i in [0, 2, 1, 0, 3, 2]:
+		st.set_color(col)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(p[i])
 
 ## Casas geminadas ao longo das ruas, dos dois lados; atrás delas, quintais e
 ## mais casas até a serra. Pula as ruas e os lotes das cenas.

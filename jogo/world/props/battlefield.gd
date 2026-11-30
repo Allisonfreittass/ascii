@@ -36,22 +36,9 @@ static func build(root: Node3D, area: Rect2, seed: int) -> Array[Rect2]:
 		if not _free(c):
 			continue
 		var r := rng.randf_range(1.4, 2.6)
-		var disc := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = r
-		cm.bottom_radius = r
-		cm.height = 0.02
-		cm.radial_segments = 12
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.16, 0.13, 0.1)   # carvão e cinza (preto puro lia como buraco)
-		cm.material = m
-		disc.mesh = cm
-		disc.position = Vector3(c.x, 0.012, c.y)
-		disc.scale = Vector3(1.0, 1.0, rng.randf_range(0.6, 1.0))
-		disc.rotation.y = rng.randf() * TAU
-		disc.set_meta("ascii_material", M_DARK)
-		root.add_child(disc)
-		scorch.append(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0))
+		_crater(root, c, r, rng)
+		# a grama só some dentro da cratera (a borda fica coberta de capim)
+		scorch.append(Rect2(c - Vector2(r, r) * 0.6, Vector2(r, r) * 1.2))
 		# no meio da queimada, uma carroça carbonizada
 		if rng.randf() < 0.5:
 			_burnt_cart(root, c, rng)
@@ -110,11 +97,69 @@ static func build(root: Node3D, area: Rect2, seed: int) -> Array[Rect2]:
 	_mass_grave(root, Vector2(-10.0, 31.0), rng)
 	return scorch
 
+const WATER_SHADER := preload("res://world/props/water.gdshader")
+
+## Cratera de uma bala de pedra / queimada antiga (no lugar da mancha preta, que
+## o filtro lia como um buraco no mundo): fundo de lama escura com textura,
+## anel de terra revirada e torrões em volta, e uma poça parada no fundo que
+## reflete o céu (material de poça). Às vezes, sem água: só lama e cinza.
+static func _crater(root: Node3D, c: Vector2, r: float, rng: RandomNumberGenerator) -> void:
+	var sq := rng.randf_range(0.65, 1.0)
+	var rot := rng.randf() * TAU
+	var mud := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r * 0.92
+	cm.height = 0.05
+	cm.radial_segments = 14
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.3, 0.23, 0.16)
+	m.roughness = 0.95
+	cm.material = m
+	mud.mesh = cm
+	mud.position = Vector3(c.x, 0.0, c.y)
+	mud.scale = Vector3(1.0, 1.0, sq)
+	mud.rotation.y = rot
+	mud.set_meta("ascii_material", M_STONE)
+	root.add_child(mud)
+	# anel de terra revirada: torrões de terra e cinza em volta da borda
+	var n := int(r * 4.5)
+	for k in n:
+		var a := k * TAU / n + rng.randf_range(-0.2, 0.2)
+		var rr := r * rng.randf_range(0.88, 1.12)
+		var lp := Vector2(cos(a) * rr, sin(a) * rr * sq).rotated(-rot)
+		var sz := rng.randf_range(0.18, 0.42)
+		var col := Color(0.44, 0.34, 0.24).lerp(Color(0.42, 0.4, 0.37), rng.randf())
+		var clod := Props._mesh(root, LowPoly.rock(sz, col, rng.randi(), 0.55), Vector3(c.x + lp.x, sz * 0.15, c.y + lp.y), M_STONE)
+		clod.rotation.y = rng.randf() * TAU
+	# a poça no fundo (água parada que reflete o céu e a lua)
+	if rng.randf() < 0.7:
+		var pw := MeshInstance3D.new()
+		var pm := CylinderMesh.new()
+		pm.top_radius = r * rng.randf_range(0.35, 0.6)
+		pm.bottom_radius = pm.top_radius
+		pm.height = 0.01
+		pm.radial_segments = 12
+		pw.mesh = pm
+		var sm := ShaderMaterial.new()
+		sm.shader = WATER_SHADER
+		sm.set_shader_parameter("flow", Vector2.ZERO)
+		sm.set_shader_parameter("sparkle_density", 0.1)
+		pw.material_override = sm
+		pw.position = Vector3(c.x + rng.randf_range(-0.3, 0.3), 0.04, c.y + rng.randf_range(-0.3, 0.3))
+		pw.scale = Vector3(1.0, 1.0, sq * rng.randf_range(0.7, 1.0))
+		pw.rotation.y = rot
+		pw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pw.set_meta("ascii_material", 22)
+		pw.set_meta("raio", pm.top_radius)
+		pw.add_to_group("poca")
+		root.add_child(pw)
+
 static func _burnt_cart(root: Node3D, c: Vector2, rng: RandomNumberGenerator) -> void:
 	var rot := rng.randf() * TAU
-	var bed := Props._mesh(root, LowPoly.planks(Vector3(2.2, 0.1, 1.3), Color(0.12, 0.1, 0.08), rng.randi()), Vector3(c.x, 0.35, c.y), M_DARK, rot)
+	var bed := Props._mesh(root, LowPoly.planks(Vector3(2.2, 0.1, 1.3), Color(0.2, 0.15, 0.11), rng.randi()), Vector3(c.x, 0.35, c.y), M_WOOD, rot)
 	bed.rotation.z = 0.35
-	var wheel := Props._mesh(root, Props._box_mesh(Vector3(0.9, 0.9, 0.08), Color(0.1, 0.08, 0.07)), Vector3(c.x + 0.6, 0.45, c.y + 0.7), M_DARK, rot)
+	var wheel := Props._mesh(root, Props._box_mesh(Vector3(0.9, 0.9, 0.08), Color(0.18, 0.13, 0.1)), Vector3(c.x + 0.6, 0.45, c.y + 0.7), M_WOOD, rot)
 	wheel.rotation.x = 0.2
 	Props._solid(root, Vector3(c.x, 0.4, c.y), Vector3(2.0, 0.8, 1.2), rot)
 

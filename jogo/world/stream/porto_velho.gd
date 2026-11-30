@@ -84,7 +84,7 @@ static func build(root: Node3D, r: Rect2) -> void:
 		if not r.has_point(q) or q.x >= r.end.x or absf(q.y - Gen.PORTO_ROAD_Z) < 2.2:
 			continue
 		var s := rng.randf_range(0.7, 1.1)
-		Props._mesh(root, LowPoly.planks(Vector3(s, s, s), WOOD.darkened(rng.randf_range(0.0, 0.2)), rng.randi(), 0.18), Vector3(q.x, s * 0.5, q.y), M_WOOD, rng.randf() * TAU)
+		Props._mesh(root, LowPoly.planks(Vector3(s, s, s), WOOD.lightened(rng.randf_range(0.1, 0.3)), rng.randi(), 0.18), Vector3(q.x, s * 0.5, q.y), M_WOOD, rng.randf() * TAU)
 		Props._solid(root, Vector3(q.x, s * 0.5, q.y), Vector3(s, s, s))
 
 ## Armazém militar: pedra escura, telhado baixo, portão grande virado para o cais.
@@ -94,7 +94,11 @@ static func _warehouse(root: Node3D, c: Vector2, rng: RandomNumberGenerator) -> 
 	var roof := Props._mesh(root, LowPoly.gable_roof(Vector3(12.0, 2.2, 8.0), Color(0.28, 0.26, 0.24), rng.randi()), Vector3(c.x, 7.1, c.y), M_WALL)
 	roof.rotation.y = 0.0
 	Props._solid(root, Vector3(c.x, 3.0, c.y), size)
-	Props._mesh(root, Props._box_mesh(Vector3(3.6, 3.8, 0.1), Color(0.08, 0.06, 0.05)), Vector3(c.x, 1.9, c.y + 4.05), M_DARK)
+	# portão de tábuas, uma folha entreaberta (o escuro de dentro aparece só na fresta)
+	Props._mesh(root, Props._box_mesh(Vector3(3.0, 3.6, 0.1), Color(0.04, 0.035, 0.03)), Vector3(c.x, 1.8, c.y + 4.0), M_DARK)
+	Props._mesh(root, LowPoly.planks(Vector3(1.8, 3.7, 0.12), Color(0.3, 0.22, 0.15), int(c.x) * 7), Vector3(c.x - 0.9, 1.85, c.y + 4.1), M_WOOD)
+	var leaf := Props._mesh(root, LowPoly.planks(Vector3(1.8, 3.7, 0.12), Color(0.27, 0.2, 0.14), int(c.x) * 7 + 1), Vector3(c.x + 1.55, 1.85, c.y + 4.75), M_WOOD)
+	leaf.rotation.y = 1.0
 	# a marca da ocupação: a cruz da cruzada pintada e riscada por cima
 	var mark := Props._mesh(root, Props._box_mesh(Vector3(0.25, 1.6, 0.04), Color(0.55, 0.14, 0.12)), Vector3(c.x + 3.5, 4.0, c.y + 4.08), M_CLOTH)
 	Props._mesh(root, Props._box_mesh(Vector3(1.0, 0.25, 0.04), Color(0.55, 0.14, 0.12)), Vector3(c.x + 3.5, 4.3, c.y + 4.08), M_CLOTH)

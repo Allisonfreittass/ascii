@@ -625,6 +625,10 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 	g.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var k := SurfaceTool.new()
 	k.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# calçamento das cidades: malha própria no material de pedra (vira glifo)
+	var pv := SurfaceTool.new()
+	pv.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pn := 0
 	var gn := 0
 	var kn := 0
 	for iz in n - 1:
@@ -670,13 +674,38 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 				else:
 					for v in [a, c, b]:
 						var gc := Gen.GROUND.lerp(Gen.ASH, Gen.ash(v.x, v.z))
+						var tx := (a.x + b.x + c.x) / 3.0
+						var tz := (a.z + b.z + c.z) / 3.0
 						if v.x > Gen.COAST_X0 and v.z < Gen.SEA_Z + 5.0:
-							gc = Color(0.5, 0.45, 0.33)   # areia da praia de Salmar
+							# areia da praia de Salmar, com ondulações do vento e
+							# a faixa molhada (mais escura) perto da água
+							gc = Color(0.56, 0.5, 0.37)
+							gc = gc.darkened(0.08 * (0.5 + 0.5 * sin(tx * 1.7 + sin(tz * 0.6) * 2.0)))
+							gc = gc.darkened(0.28 * smoothstep(Gen.SEA_Z + 2.5, Gen.SEA_Z - 0.5, tz))
 						elif (v.x > Gen.LUMEN_X + 0.5 and v.x < 356.0) or (v.x > Gen.PORTO_X0 - 8.0 and v.z > -110.0):
-							gc = Color(0.3, 0.27, 0.22)   # terra batida (cidade, porto)
-						g.set_color(gc)
-						g.set_normal(Gen.normal(v.x, v.z))
-						g.add_vertex(v)
+							# calçamento de pedra irregular (cidade, porto): cada
+							# pedra (meio metro) com o seu tom, juntas mais escuras
+							# lajes de 1 m (os dois triângulos do quadrado com a mesma cor)
+							var sx := floori(tx)
+							var sz := floori(tz)
+							var hv := Gen._hash(sx, sz, 81)
+							gc = Color(0.5, 0.46, 0.4).lerp(Color(0.3, 0.3, 0.31), hv).lerp(Color(0.52, 0.44, 0.33), Gen._hash(sx, sz, 83) * 0.35)
+							if hv < 0.08:
+								gc = gc.darkened(0.35)   # laje quebrada
+							# junta: a borda de cada laje mais escura (meio-fio entre as pedras)
+							var fx := tx - floorf(tx)
+							var fz := tz - floorf(tz)
+							if fx < 0.18 or fz < 0.18:
+								gc = gc.darkened(0.25)
+							var dirt := Gen._vnoise(tx * 0.12, tz * 0.12, 85)
+							gc = gc.lerp(Color(0.28, 0.24, 0.19), smoothstep(0.55, 0.8, dirt) * 0.7)   # barro
+						var town: bool = not (v.x > Gen.COAST_X0 and v.z < Gen.SEA_Z + 5.0) and ((tx > Gen.LUMEN_X + 0.5 and tx < 356.0) or (tx > Gen.PORTO_X0 - 8.0 and tz > -110.0))
+						var st2: SurfaceTool = pv if town else g
+						st2.set_color(gc)
+						st2.set_normal(Gen.normal(v.x, v.z))
+						st2.add_vertex(v)
+						if town:
+							pn += 1
 					gn += 1
 	if gn > 0:
 		var mi := MeshInstance3D.new()
@@ -688,6 +717,14 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 		# Halven, porto), a câmera do reflexo olha de baixo e ele taparia tudo
 		mi.layers = 1 << (AsciiView.LAYER_SEM_REFLEXO - 1)
 		root.add_child(mi)
+	if pn > 0:
+		var mp := MeshInstance3D.new()
+		var mpm := pv.commit()
+		mpm.surface_set_material(0, LowPoly.material())
+		mp.mesh = mpm
+		mp.set_meta("ascii_material", MID_STONE)
+		mp.layers = 1 << (AsciiView.LAYER_SEM_REFLEXO - 1)
+		root.add_child(mp)
 	if kn > 0:
 		var mk := MeshInstance3D.new()
 		var mm := k.commit()

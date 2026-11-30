@@ -39,7 +39,8 @@ script = ExtResource("2_def")
 name = "madeira"
 ramp = " .:-=+xzX%#"
 black = 0.015
-white = 0.3
+white = 0.34
+min_value = 0.24
 tint = Color(0.5, 0.44, 0.38, 1)
 tint_strength = 0.5
 gain = 1.8
