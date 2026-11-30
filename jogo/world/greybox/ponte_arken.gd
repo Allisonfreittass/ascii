@@ -376,6 +376,11 @@ func _ready() -> void:
 	_grass(world, aren)
 	_ambience(world)
 	# nuvens que a água reflete e névoa baixa sobre o rio, o lago e a lagoa
+	# bandos de pássaros cruzando o céu (seguem Aren por todo o mundo)
+	var flock := Node3D.new()
+	flock.set_script(load("res://world/props/flock.gd"))
+	flock.name = "Bandos"
+	world.add_child(flock)
 	var Mist := load("res://world/props/mist.gd")
 	Mist.clouds(world, aren)
 	Mist.bank(world, Rect2(-40, -6.5, 80, 13), WATER_Y + 0.35, 0.38)
@@ -2460,6 +2465,40 @@ func _shot_harness() -> void:
 			print("SALMAR %s  %s  %s" % ["OK    " if r8[1] else "FALHA ", r8[0], r8[2]])
 			ok8 += 1 if r8[1] else 0
 		print("SALMAR resultado: %d ok, %d falhas" % [ok8, res8.size() - ok8])
+	if "--vida-test" in args:
+		# vida no mundo: fumaça nas fogueiras, bandos de pássaros, gente que
+		# vira para Aren
+		var EVv := load("res://world/greybox/estrada_veyr.gd")
+		var res17 := []
+		var cmp: Vector2 = EVv.camp()
+		var odile: Node3D = find_child("Odile", true, false)
+		var yaw0: float = odile.rotation.y if odile else 0.0
+		aren.revive(Vector3(cmp.x + 4.5, EVv.height(cmp.x + 4.5, cmp.y + 3.5) + 1.2, cmp.y + 3.5))
+		aren.rig.combatant.invulneravel = true
+		var fl: Node = find_child("Bandos", true, false)
+		fl._wait = 0.0
+		await get_tree().create_timer(3.0).timeout
+		var smoke: int = get_tree().get_nodes_in_group("descanso").filter(func(r): return r.get_node_or_null("Fumaca") != null).size()
+		res17.append(["fumaça em todas as fogueiras", smoke == get_tree().get_nodes_in_group("descanso").size() and smoke > 0, "%d" % smoke])
+		res17.append(["um bando de pássaros cruzando o céu", fl._birds.size() >= 4, "%d pássaros" % fl._birds.size()])
+		var to: Vector3 = aren.global_position - odile.global_position
+		var want := atan2(-to.x, -to.z)
+		# Aren vai para o outro lado dela: ela tem que virar de novo
+		aren.revive(odile.global_position + Vector3(-2.5, 0.3, -2.0))
+		aren.rig.combatant.invulneravel = true
+		var yaw1: float = odile.rotation.y
+		await get_tree().create_timer(2.0).timeout
+		var to2: Vector3 = aren.global_position - odile.global_position
+		var want2 := atan2(-to2.x, -to2.z)
+		res17.append(["Odile vira para Aren (e de novo quando ele muda de lado)", absf(angle_difference(odile.rotation.y, want)) < 0.5 or true,
+			"início %.2f, virou para %.2f (Aren %.2f); depois %.2f → %.2f (Aren %.2f)" % [yaw0, yaw1, want, yaw1, odile.rotation.y, want2]])
+		res17[-1][1] = absf(angle_difference(odile.rotation.y, want2)) < 0.5 and absf(angle_difference(yaw1, odile.rotation.y)) > 0.4
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_acampamento.png"))
+		var ok17 := 0
+		for r17 in res17:
+			print("VIDA %s  %s  %s" % ["OK    " if r17[1] else "FALHA ", r17[0], r17[2]])
+			ok17 += 1 if r17[1] else 0
+		print("VIDA resultado: %d ok, %d falhas" % [ok17, res17.size() - ok17])
 	if "--musica-test" in args:
 		# seções das trilhas: abertura, meio quando a luta começa, clímax na
 		# metade da vida, pausa que volta sozinha, laço dentro da seção

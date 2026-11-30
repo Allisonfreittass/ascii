@@ -28,6 +28,7 @@ const PointWalker := preload("res://world/props/point_walker.gd")
 const RoadWalker := preload("res://world/props/road_walker.gd")
 const Brain := preload("res://actors/enemies/desertor/brain.gd")
 const Bush := preload("res://world/props/bush.gd")
+const NpcLife := preload("res://world/props/npc_life.gd")
 const EstradaVeyr := preload("res://world/greybox/estrada_veyr.gd")
 const VeyrMap := preload("res://world/greybox/estrada_veyr_map.gd")
 const CutsceneScript := preload("res://world/cinematics/cutscene.gd")
@@ -337,6 +338,10 @@ func _npc(root: Node3D, nm: String, pos: Vector3, rot: float, knot: String, prom
 	# justamente a segunda visita a Neris)
 	talk.once = false
 	s.add_child(talk)
+	# vira para Aren quando ele chega perto (world/props/npc_life.gd)
+	var life := Node.new()
+	life.set_script(NpcLife)
+	s.add_child(life)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(s, 6)
 	_npcs[nm] = s
