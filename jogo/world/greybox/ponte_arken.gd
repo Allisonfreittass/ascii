@@ -2400,6 +2400,135 @@ func _shot_harness() -> void:
 			print("SALMAR %s  %s  %s" % ["OK    " if r8[1] else "FALHA ", r8[0], r8[2]])
 			ok8 += 1 if r8[1] else 0
 		print("SALMAR resultado: %d ok, %d falhas" % [ok8, res8.size() - ok8])
+	if "--porto-vida-test" in args:
+		# Porto Velho com gente: o bairro, as crianças (menores, de pé no chão),
+		# os operários indo e voltando, o braseiro, os desertores dos túneis, o barco
+		var st11: Node = find_child("Mundo_Continuo", true, false)
+		var PL := load("res://world/stream/porto_life.gd")
+		var res15 := []
+		for e in get_tree().get_nodes_in_group("cerebro_inimigo"):
+			e.process_mode = Node.PROCESS_MODE_DISABLED
+		var b: Vector2 = PL.BAIRRO
+		aren.revive(Vector3(b.x, 1.2, b.y + 6.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(4.0).timeout
+		var got := 0
+		for nm in ["Peixeira", "MeninoCruzado", "Crianca2", "Crianca3", "Operario", "Operario2"]:
+			if st11._npcs.has(nm) and is_instance_valid(st11._npcs[nm]):
+				got += 1
+		res15.append(["o bairro: seis pessoas", got == 6, "%d" % got])
+		var kid: Node = st11._npcs.get("MeninoCruzado")
+		var feet_ok: bool = kid != null and absf(kid.model.root.scale.x - 0.66) < 0.01 and kid.global_position.y < 1.2
+		res15.append(["as crianças são menores e de pé no chão", feet_ok, "y %.2f" % (kid.global_position.y if kid else -1.0)])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_bairro.png"))
+		var op: Node = st11._npcs.get("Operario")
+		var p0: Vector3 = op.global_position if op else Vector3.ZERO
+		var far := 0.0
+		for i in 40:
+			await get_tree().create_timer(0.25).timeout
+			if op:
+				far = maxf(far, op.global_position.distance_to(p0))
+		res15.append(["os operários levam madeira até a casa nova (vão e voltam)", op != null and far > 3.0, "%.1f m" % far])
+		res15.append(["o braseiro de descanso", find_child("DescansoPorto", true, false) != null, ""])
+		aren.revive(Vector3(476.0, 1.2, -44.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(3.0).timeout
+		res15.append(["os desertores na entrada dos túneis", find_child("SaqueadorPorto0", true, false) != null and find_child("SaqueadorPorto1", true, false) != null, ""])
+		aren.revive(Vector3(418.0, 1.2, -13.5))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(2.5).timeout
+		res15.append(["o barco afundado na beira do cais", find_child("Ver_cap4_barco", true, false) != null, ""])
+		var ok15 := 0
+		for r15 in res15:
+			print("PORTOV %s  %s  %s" % ["OK    " if r15[1] else "FALHA ", r15[0], r15[2]])
+			ok15 += 1 if r15[1] else 0
+		print("PORTOV resultado: %d ok, %d falhas" % [ok15, res15.size() - ok15])
+	if "--cinzas-vida-test" in args:
+		# a Estrada das Cinzas com gente: a aldeia, o posto (Cena 3), os
+		# viajantes andando, o abrigo na tempestade (Cena 4), os saqueadores que
+		# ficam mortos
+		var st10: Node = find_child("Mundo_Continuo", true, false)
+		var CL := load("res://world/stream/cinzas_life.gd")
+		var res14 := []
+		var dbx7: Node = find_child("Dialogo", true, false)
+		var finish7 := func() -> void:
+			for i in 200:
+				if not InkBridge.active:
+					break
+				if dbx7._cur.get("type", "") == "choices":
+					dbx7._pick(0)
+				else:
+					dbx7._advance()
+				await get_tree().process_frame
+		var go := func(q: Vector2) -> void:
+			aren.revive(Vector3(q.x, TerrainGen.height(q.x, q.y) + 1.2, q.y))
+			aren.rig.combatant.invulneravel = true
+			await get_tree().create_timer(2.0).timeout
+		for e in get_tree().get_nodes_in_group("cerebro_inimigo"):
+			e.process_mode = Node.PROCESS_MODE_DISABLED
+		# a aldeia
+		var al: Vector2 = CL.lm("aldeia")
+		await go.call(al + Vector2(0, 5))
+		await get_tree().create_timer(2.0).timeout
+		var people := 0
+		for nm in ["MoradoraAldeia", "HomemEnxada", "Menina"]:
+			if st10._npcs.has(nm) and is_instance_valid(st10._npcs[nm]):
+				people += 1
+		InkBridge.run("cap2_aldeia_moradora")
+		await finish7.call()
+		var e_al: MapEntry = Cartography.entries.get(&"aldeia")
+		res14.append(["a aldeia: três pessoas; registrar 'Pouso' muda o mapa", people == 3 and e_al != null and e_al.nome == "Pouso" and not e_al.no_mapa_antigo, "%d pessoas, %s" % [people, e_al.nome if e_al else "-"]])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_aldeia.png"))
+		# o posto: as três coisas
+		var po: Vector2 = CL.lm("posto")
+		await go.call(po + Vector2(0, 6))
+		var its := 0
+		for kn in ["cap2_posto_mapas", "cap2_posto_registro", "cap2_posto_mesa"]:
+			if find_child("Ver_" + kn, true, false) != null:
+				its += 1
+			InkBridge.run(kn)
+			await finish7.call()
+		var sq := 0
+		for nm in ["Saqueador1", "Saqueador2"]:
+			if find_child(nm, true, false) != null:
+				sq += 1
+		res14.append(["o posto: três coisas para olhar, dois saqueadores; grava os mapas", its == 3 and sq == 2 and NarrativeState.get_flag("cap2.mapas", false), "%d coisas, %d saqueadores" % [its, sq]])
+		# um saqueador morto não volta quando o chunk é montado de novo
+		var s1: Node = find_child("Saqueador1", true, false)
+		if s1:
+			Events.actor_died.emit(s1)
+		res14.append(["saqueador morto fica marcado", NarrativeState.get_flag("cinzas.morto.Saqueador1", false), ""])
+		# os viajantes andam pela estrada
+		var mid: float = (CL.WALK_X.x + CL.WALK_X.y) * 0.5
+		await go.call(Vector2(mid, TerrainGen.road_z(mid) + 6.0))
+		var vj: Node = st10._npcs.get("Viajante")
+		var x0: float = vj.global_position.x if vj else 0.0
+		await get_tree().create_timer(4.0).timeout
+		var moved: float = absf(vj.global_position.x - x0) if vj else 0.0
+		res14.append(["os viajantes andam pela estrada", vj != null and moved > 1.0, "andou %.1f m" % moved])
+		# o abrigo: a tempestade e o velho falando sozinho
+		var sh: Vector2 = CL.shelter()
+		var clima := find_child("Clima", false, false)
+		await go.call(sh + Vector2(10.0, 8.0))
+		var storm: bool = clima.estado == 3
+		aren.revive(Vector3(sh.x + 1.5, TerrainGen.height(sh.x + 1.5, sh.y + 1.5) + 1.2, sh.y + 1.5))
+		aren.rig.combatant.invulneravel = true
+		var t14 := 0.0
+		while t14 < 6.0 and not (InkBridge.active and InkBridge.current == "cap2_abrigo"):
+			await get_tree().create_timer(0.2).timeout
+			t14 += 0.2
+		var talked := InkBridge.active and InkBridge.current == "cap2_abrigo"
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_abrigo.png"))
+		await finish7.call()
+		var rpc := find_child("DescansoCinzas", true, false)
+		res14.append(["o abrigo: a tempestade, o velho fala sozinho, a fogueira de descanso", storm and talked and rpc != null and NarrativeState.get_flag("cap2.abrigo", false), "tempestade %s, conversa %s" % [storm, talked]])
+		clima.set_estado(0)
+		aren.scripted = false
+		var ok14 := 0
+		for r14 in res14:
+			print("CINZASV %s  %s  %s" % ["OK    " if r14[1] else "FALHA ", r14[0], r14[2]])
+			ok14 += 1 if r14[1] else 0
+		print("CINZASV resultado: %d ok, %d falhas" % [ok14, res14.size() - ok14])
 	if "--veyr-test" in args:
 		# a Estrada de Veyr: o começo, o caminho inteiro até a ponte natural e os
 		# Campos (sem cair, sem parede), o acampamento, o mirante e os encontros

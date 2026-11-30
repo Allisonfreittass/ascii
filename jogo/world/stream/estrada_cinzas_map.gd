@@ -83,6 +83,15 @@ func entries() -> Array[MapEntry]:
 	var mina := _e(&"mina", "Mina inundada", &"mina", rect(Rect2(mi - Vector2(4, 4), Vector2(8, 7))), cell(mi.x - 4, mi.y - 7), true)
 	mina.antigo_nome = "Mina de ferro"
 	L.append(mina)
+	# Cena 2: a aldeia que não está no mapa antigo; o nome é o que Aren registrou
+	var al := _lm("aldeia")
+	var nome_al := "A aldeia"
+	match str(NarrativeState.get_flag("cap2.aldeia", "")):
+		"novo":
+			nome_al = "Pouso"
+		"dois":
+			nome_al = "Pouso (Ardel)"
+	L.append(_e(&"aldeia", nome_al, &"povoado", rect(Rect2(al - Vector2(8, 7), Vector2(16, 12))), cell(al.x - 8, al.y - 9), false))
 	var ja := _lm("janelas")
 	L.append(_e(&"janelas", "A casa das janelas acesas", &"abrigo", rect(Rect2(ja - Vector2(3, 2), Vector2(6, 4))), cell(ja.x - 6, ja.y - 5), true))
 	var lumen := _e(&"lumen", "Lúmen", &"muralha", rect(Rect2(Gen.LUMEN_X - 1, Gen.NORTH_Z, 3, Gen.Z0 - Gen.NORTH_Z)), cell(Gen.LUMEN_X - 14, -40), true)

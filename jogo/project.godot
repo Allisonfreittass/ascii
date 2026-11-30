@@ -150,3 +150,7 @@ ascii_wetness={
 "type": "float",
 "value": 0.0
 }
+
+[rendering]
+
+limits/global_shader_variables/buffer_size=262144

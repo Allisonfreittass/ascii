@@ -113,6 +113,69 @@ func _init() -> void:
 		check("Cap. 8 %d só uma lembrança" % pick, r8.lines.filter(func(l): return l.begins_with("Da última vez")).size() == 1)
 		check("Cap. 8 %d chega ao final" % pick, r8.tags.has("cena:final"))
 		check("Cap. 8 %d círculo coerente com o prólogo" % pick, r8.lines.has("Você deixou um.") == (pick % 2 == 1))
+	# ---- Cap. 2, a Estrada das Cinzas: aldeia, mapas queimados, abrigo, viajantes, mina
+	var cfiles := ["res://narrative/ink/prologo.ink", "res://narrative/ink/cap1.ink", "res://narrative/ink/cap2.ink", "res://narrative/ink/cap4.ink",
+		"res://narrative/ink/estrada_veyr.ink", "res://narrative/ink/cap2_estrada.ink"]
+	var cz := InkStory.new()
+	cz.load_files(cfiles)
+	check("cap2 estrada sem erros de leitura", cz.errors().is_empty(), str(cz.errors()))
+	cz.start("cap2_posto_mapas")
+	check("posto: só os mapas não fecham a cena", run(cz, []).lines.size() >= 2 and cz.get_variable("cap2_mapas") == false)
+	cz.start("cap2_posto_registro")
+	run(cz, [])
+	cz.start("cap2_posto_mesa")
+	var rmesa := run(cz, [0])
+	check("posto: as três coisas levam ao entendimento e gravam cap2_mapas", cz.get_variable("cap2_mapas") == true and rmesa.lines.any(func(l): return l.contains("PORTO")) and rmesa.lines.has("Alguém usou."))
+	cz.variables["cap4_seris"] = "derrotou"
+	cz.start("cap4_depois")
+	check("eco no Cap. 4: Seris ouve dos mapas", run(cz, [0]).lines.any(func(l): return l.contains("mapas da ocupação")))
+	for pick in 3:
+		var al := InkStory.new()
+		al.load_files(cfiles)
+		al.start("cap2_aldeia_moradora")
+		var ral := run(al, [pick])
+		check("aldeia %d: o nome é de quem mora" % pick, al.get_variable("cap2_aldeia") == ["novo", "dois", "nenhum"][pick] and ral.lines.has("Agora pertence a quem mora."))
+	var ab := InkStory.new()
+	ab.load_files(cfiles)
+	ab.start("cap2_abrigo")
+	var rab := run(ab, [])
+	check("abrigo: a cena do roteiro e o fim sem conclusão", ab.get_variable("cap2_abrigo") == true and rab.lines.has("Então talvez esteja indo para o lugar errado."))
+	ab.start("cap2_abrigo")
+	check("abrigo: depois, uma linha", run(ab, []).lines.size() == 1)
+	for case in [["", "Ainda não. Tem um homem nela."], ["morreu", "Abriu."]]:
+		var vj := InkStory.new()
+		vj.load_files(cfiles)
+		vj.variables["cap1_garran_fim"] = case[0]
+		vj.start("cap2_viajantes")
+		var rvj := run(vj, [1])
+		check("viajantes: a ponte (%s) e o aviso" % case[1], rvj.lines.has(case[1]) and vj.get_variable("cap2_viajantes") == "aviso")
+	var mn := InkStory.new()
+	mn.load_files(cfiles)
+	mn.start("cap2_mina")
+	check("mina: a caixa dá pão e um ponto", run(mn, []).tags.has("ponto:cinzas_mina"))
+	# ---- Porto Velho com gente
+	var pfiles := ["res://narrative/ink/prologo.ink", "res://narrative/ink/cap4.ink", "res://narrative/ink/cap4_porto.ink"]
+	var pk := InkStory.new()
+	pk.load_files(pfiles)
+	check("porto com gente sem erros de leitura", pk.errors().is_empty(), str(pk.errors()))
+	for case in [["", "Ela não morde. Corta."], ["derrotou", "Dormiu"]]:
+		var px := InkStory.new()
+		px.load_files(pfiles)
+		px.variables["cap4_seris"] = case[0]
+		px.start("cap4_peixeira")
+		check("peixeira: antes e depois de Seris (%s)" % case[0], run(px, []).lines.any(func(l): return l.contains(case[1])))
+	for pick in 3:
+		var ck := InkStory.new()
+		ck.load_files(pfiles)
+		ck.start("cap4_criancas")
+		run(ck, [pick])
+		check("crianças %d grava" % pick, ck.get_variable("cap4_criancas") == ["caiu", "corrigiu", "passou"][pick])
+		ck.start("cap4_criancas")
+		check("crianças %d: a volta é uma linha" % pick, run(ck, []).lines.size() == 1)
+	pk.start("cap4_operarios")
+	check("operários: ninguém morreu aqui", run(pk, []).lines.has("Ninguém morreu aqui. A gente perguntou."))
+	pk.start("cap4_barco")
+	check("barco: o bilhete e um ponto", run(pk, []).tags.has("ponto:porto_barco"))
 	# ---- Estrada de Veyr (o caminho até a ponte)
 	var vfiles := ["res://narrative/ink/prologo.ink", "res://narrative/ink/cap1.ink", "res://narrative/ink/estrada_veyr.ink"]
 	var vk := InkStory.new()

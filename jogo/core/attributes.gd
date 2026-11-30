@@ -19,11 +19,11 @@ const BOSSES := ["garran", "seris", "santo", "homem_que_voltou"]
 ## flag → id da tarefa (vale quando a flag fica verdadeira ou com texto)
 const TASK_FLAGS := {
 	"cap1.soldado": "soldado_ferido", "sec.entrega_fim": "entrega", "sec.ponte": "ponte", "sec.cartografo": "cartografo",
-	"sec.janelas": "janelas", "sec.soldado": "soldado", "veyr.acampamento": "acampamento",
+	"sec.janelas": "janelas", "sec.soldado": "soldado", "veyr.acampamento": "acampamento", "cap2.viajantes": "viajantes", "cap4.criancas": "criancas",
 }
 const PLACES_PER_POINT := 4
 ## respostas que não contam como ajuda (passar reto ou tomar à força)
-const NAO_CONTA := ["ignorou", "seguiu", "tomou"]
+const NAO_CONTA := ["ignorou", "seguiu", "tomou", "passou", "corrigiu"]
 
 var pontos := 0                 # para distribuir
 var niveis := {"forca": 0, "destreza": 0, "velocidade": 0, "folego": 0}

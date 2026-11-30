@@ -22,6 +22,11 @@ const Salmar := preload("res://world/stream/salmar.gd")
 const SalmarMap := preload("res://world/stream/salmar_map.gd")
 const EstradaAntiga := preload("res://world/stream/estrada_antiga.gd")
 const SideStories := preload("res://world/stream/side_stories.gd")
+const CinzasLife := preload("res://world/stream/cinzas_life.gd")
+const PortoLife := preload("res://world/stream/porto_life.gd")
+const PointWalker := preload("res://world/props/point_walker.gd")
+const RoadWalker := preload("res://world/props/road_walker.gd")
+const Brain := preload("res://actors/enemies/desertor/brain.gd")
 const EstradaVeyr := preload("res://world/greybox/estrada_veyr.gd")
 const VeyrMap := preload("res://world/greybox/estrada_veyr_map.gd")
 const CutsceneScript := preload("res://world/cinematics/cutscene.gd")
@@ -52,7 +57,8 @@ var _announced := false
 var _npcs := {}
 var _barricade_started := false
 var _npc_queue: Array = []   # [chunk, nome, posição, rotação, nó, prompt, aparência]
-var _climb := false            # id -> Node (personagens da estrada, na thread principal)
+var _climb := false
+var _storm := false            # id -> Node (personagens da estrada, na thread principal)
 
 ## Mapa da região (Cartography troca de mapa ao cruzar x = 40) e nomes dos lugares.
 func _region_and_places(p: Vector2) -> void:
@@ -122,7 +128,7 @@ func _region_and_places(p: Vector2) -> void:
 				Events.place_discovered.emit(pl.id, pl.nome)
 		return
 	if Cartography.regiao == PortoMap.REGIAO:
-		for pl in PortoVelho.places():
+		for pl in PortoVelho.places() + PortoLife.places():
 			if p.distance_to(pl.p) < 8.0:
 				Events.place_discovered.emit(pl.id, pl.nome)
 		# a cena da barricada começa sozinha ao chegar perto (uma vez)
@@ -142,6 +148,15 @@ func _region_and_places(p: Vector2) -> void:
 	for lm in Gen.LANDMARKS:
 		if p.distance_to(Gen.landmark_pos(lm)) < float(lm.r) + 3.0:
 			Events.place_discovered.emit(lm.id, lm.nome)
+	for pl in CinzasLife.places():
+		if p.distance_to(pl.p) < 6.0:
+			Events.place_discovered.emit(pl.id, pl.nome)
+	# Cena 4: chegando ao abrigo pela primeira vez, a tempestade
+	if not NarrativeState.get_flag("cap2.abrigo", false) and not _storm and p.distance_to(CinzasLife.shelter()) < 16.0:
+		_storm = true
+		var clima := get_tree().current_scene.find_child("Clima", false, false) if get_tree().current_scene else null
+		if clima and clima.has_method("set_estado"):
+			clima.set_estado(3)
 	if p.x > Gen.LUMEN_X - 30.0:
 		Events.place_discovered.emit("lumen", "Lúmen")
 
@@ -191,7 +206,12 @@ func _process(_delta: float) -> void:
 	while not _npc_queue.is_empty():
 		var it: Array = _npc_queue.pop_front()
 		if is_instance_valid(it[0]):
-			_npc(it[0], it[1], it[2], it[3], it[4], it[5], it[6])
+			if it.size() == 4:
+				_enemy(it[0], it[1], it[2])
+			else:
+				var made := _npc(it[0], it[1], it[2], it[3], it[4], it[5], it[6])
+				if it.size() > 7:
+					_npc_extra(made, it[7])
 			break
 	# 2) pôr na árvore no máximo um pronto por quadro
 	_mutex.lock()
@@ -259,6 +279,15 @@ func _spawn_npcs(root: Node3D, key: Vector2i) -> void:
 			var gy := Gen.height(q.x, q.y) if q.x < Gen.LUMEN_X - 1.0 else 0.0
 			# um por quadro: montar o modelo de cada pessoa custa caro
 			_npc_queue.append([root, n.nome, Vector3(q.x, gy + 1.2, q.y), n.rot, n.knot, n.prompt, n.look])
+	# a gente e os saqueadores da Estrada das Cinzas (um por quadro)
+	for n in CinzasLife.npcs() + PortoLife.npcs():
+		if r.has_point(n.p):
+			var q2: Vector2 = n.p
+			_npc_queue.append([root, n.nome, Vector3(q2.x, Gen.height(q2.x, q2.y) + 1.2, q2.y), n.rot, n.knot, n.prompt, n.look, n])
+	for e in CinzasLife.enemies() + PortoLife.enemies():
+		if r.has_point(e.p) and not NarrativeState.get_flag("cinzas.morto." + e.nome, false):
+			var q3: Vector2 = e.p
+			_npc_queue.append([root, e.nome, Vector3(q3.x, Gen.height(q3.x, q3.y) + 1.2, q3.y), "inimigo"])
 	var gz := Gen.road_z(Gen.LUMEN_X)
 	if r.has_point(Vector2(Gen.LUMEN_X - 2.0, gz)):
 		var gate := Node3D.new()
@@ -328,6 +357,54 @@ func _mara_npc(root: Node3D, at_top: bool) -> CharacterBody3D:
 		m.get_node("Falar").reach = 2.6
 	return m
 
+## Extras das pessoas da Estrada das Cinzas: quem anda pela estrada; o velho
+## do abrigo fala sozinho na primeira vez.
+func _npc_extra(npc: CharacterBody3D, n: Dictionary) -> void:
+	if n.has("anda"):
+		var w := Node.new()
+		w.set_script(RoadWalker)
+		w.xa = CinzasLife.WALK_X.x
+		w.xb = CinzasLife.WALK_X.y
+		w.lag = n.anda
+		w.side = 0.6 if n.anda == 0.0 else -0.4
+		npc.add_child(w)
+	if n.has("vai"):
+		var pw := Node.new()
+		pw.set_script(PointWalker)
+		pw.a = n.vai[0]
+		pw.b = n.vai[1]
+		pw.knot = n.knot
+		npc.add_child(pw)
+	if n.has("escala"):
+		# criança: o modelo menor; a cápsula sobe para o pé ficar no chão
+		var e: float = n.escala
+		npc.model.root.scale = Vector3.ONE * e
+		for ch in npc.get_children():
+			if ch is CollisionShape3D:
+				(ch as CollisionShape3D).position.y += 0.88 * (1.0 - e)
+	if n.get("abrigo", false) and not NarrativeState.get_flag("cap2.abrigo", false):
+		npc.get_node("Falar").auto = true
+		npc.get_node("Falar").reach = 3.0
+
+## Saqueador da Estrada das Cinzas (os mortos ficam mortos).
+func _enemy(root: Node3D, nm: String, pos: Vector3) -> void:
+	var sc := get_tree().current_scene
+	if sc == null or not sc.has_method("_fighter"):
+		return
+	var look := {"material": 18, "cruz": false, "carta": false, "escudo_costas": false, "elmo": "chapeu",
+		"capa_comprimento": [0.3, 0.28, 0.22, 0.16],
+		"cores": {"WHITE": Color(0.34, 0.31, 0.26), "CAPE": Color(0.24, 0.22, 0.18), "PLATE": Color(0.3, 0.29, 0.27)}}
+	var d: CharacterBody3D = sc._fighter(root, nm, pos, look, ["desertor_corte", "desertor_estocada", "desertor_chute"],
+		{"vida_max": 80.0, "equilibrio_max": 35.0, "estamina_max": 0.0})
+	d.rotation.y = randf() * TAU
+	var b := Node.new()
+	b.set_script(Brain)
+	b.name = "Cerebro"
+	b.add_to_group("cerebro_inimigo")
+	d.add_child(b)
+	if view and view.has_method("_make_id_twins"):
+		view._make_id_twins(d, 18)
+
 ## A guarda abre o portão quando a conversa termina ("Ela abre caminho.").
 ## A luta com Seris (Chefe 2) fica num nó próprio, fora dos chunks.
 var seris_fight: Node3D
@@ -346,6 +423,14 @@ func _ready() -> void:
 	figura_fight.name = "LutaFigura"
 	add_child(figura_fight)
 	Events.dialogue_ended.connect(_on_dialogue_ended_salmar)
+	Events.actor_died.connect(func(a):
+		if a and str(a.name).begins_with("Saqueador"):
+			NarrativeState.set_flag("cinzas.morto." + str(a.name), true))
+	Events.dialogue_ended.connect(func(k):
+		if k == "cap2_abrigo" and _npcs.has("VelhoAbrigo") and is_instance_valid(_npcs["VelhoAbrigo"]):
+			_npcs["VelhoAbrigo"].get_node("Falar").auto = false
+		elif k == "cap2_aldeia_moradora" and Cartography.regiao == CinzasMap.REGIAO:
+			Cartography.set_region(CinzasMap))   # o nome novo da aldeia no mapa
 	Events.story_event.connect(func(k, v): if k == "cena" and v == "noite_mapas": _night_maps())
 	# Cap. 7 → 8: depois da estrada antiga, Mara espera no alto do farol
 	Events.story_event.connect(func(k, v): if k == "cena" and v == "volta_farol": _mara_to_top.call_deferred())
@@ -462,6 +547,8 @@ func _build(key: Vector2i) -> void:
 		Salmar.build(root, r)
 		EstradaAntiga.build(root, r)
 	SideStories.build(root, r)
+	CinzasLife.build(root, r)
+	PortoLife.build(root, r)
 	_grass(root, r, key)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(root, MID_GROUND)

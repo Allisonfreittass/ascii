@@ -454,13 +454,13 @@ func spawn_people(w: Node3D, scene: Node, streamer: Node) -> void:
 		["Calo", c + Vector2(-1.8, 1.0), 2.0, "veyr_calo", "falar com o desertor", _civ(Color(0.4, 0.36, 0.3), true)],
 	]
 	if not after:
-		people.append(["Brenna", c + Vector2(0.4, -1.8), PI, "veyr_brenna", "falar com a mulher", _civ(Color(0.45, 0.32, 0.3))])
+		people.append(["Brenna", c + Vector2(0.4, -1.8), PI, "veyr_brenna", "falar com a mulher", _civ(Color(0.4, 0.24, 0.22))])
 	for p in people:
 		var q: Vector2 = p[1]
 		streamer._npc(w, p[0], Vector3(q.x, height(q.x, q.y) + 1.2, q.y), p[2], p[3], p[4], p[5])
 	if after:
 		# a ponte está livre: Brenna atravessa (mudança visível depois do chefe)
-		streamer._npc(w, "Brenna", Vector3(0.6, 0.3 + 1.2, -2.0), PI, "veyr_brenna", "falar com a mulher", _civ(Color(0.45, 0.32, 0.3)))
+		streamer._npc(w, "Brenna", Vector3(0.6, 0.3 + 1.2, -2.0), PI, "veyr_brenna", "falar com a mulher", _civ(Color(0.4, 0.24, 0.22)))
 	# desertores: um sozinho, depois dois
 	var desertor := {
 		"material": 18, "cruz": false, "carta": false, "escudo_costas": false, "elmo": "chapeu",
