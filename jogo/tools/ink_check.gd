@@ -113,6 +113,25 @@ func _init() -> void:
 		check("Cap. 8 %d só uma lembrança" % pick, r8.lines.filter(func(l): return l.begins_with("Da última vez")).size() == 1)
 		check("Cap. 8 %d chega ao final" % pick, r8.tags.has("cena:final"))
 		check("Cap. 8 %d círculo coerente com o prólogo" % pick, r8.lines.has("Você deixou um.") == (pick % 2 == 1))
+	# ---- Os finais (§24–27) e a última cena (§29)
+	var ffiles := files + ["res://narrative/ink/finais.ink"]
+	var last_line := {"final_I": "Também.", "final_II": "Você sempre gostou de registrar caminhos.", "final_III": "Decidindo o que eu deveria sentir.",
+		"final_IV": "Posso prometer que não vou usar essa promessa para decidir por você."}
+	for kn in ["final_I", "final_II", "final_II_luz", "final_III", "final_III_aurora", "final_IV"]:
+		var fs := InkStory.new()
+		fs.load_files(ffiles)
+		check("finais sem erros de leitura", fs.errors().is_empty(), str(fs.errors()))
+		fs.variables["prologo_gesto"] = "bussola"
+		fs.start(kn)
+		var rr := run(fs, [])
+		check("%s chega ao fim (cena:final_fim)" % kn, rr.tags.has("cena:final_fim") and rr.lines.size() >= 2)
+		if last_line.has(kn):
+			check("%s tem a fala do roteiro" % kn, rr.lines.has(last_line[kn]))
+	var us := InkStory.new()
+	us.load_files(ffiles)
+	us.start("ultima_cena")
+	var ru := run(us, [])
+	check("última cena: o espaço em branco e os créditos", ru.lines.has("Deixa o espaço em branco.") and ru.tags.has("cena:creditos"))
 	# ---- Cap. 3: guarda e Neris
 	var files3 := files + ["res://narrative/ink/cap3.ink", "res://narrative/ink/cap6.ink"]
 	var procura := ["mara", "casa", "nao_sei", "entender"]

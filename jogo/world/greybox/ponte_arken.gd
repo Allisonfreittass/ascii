@@ -2368,6 +2368,88 @@ func _shot_harness() -> void:
 			print("SALMAR %s  %s  %s" % ["OK    " if r8[1] else "FALHA ", r8[0], r8[2]])
 			ok8 += 1 if r8[1] else 0
 		print("SALMAR resultado: %d ok, %d falhas" % [ok8, res8.size() - ok8])
+	if "--final-test" in args:
+		# Cap. 8: Mara volta ao alto do farol depois da estrada antiga; a última
+		# conversa começa sozinha; cada um dos quatro finais com a sua direção,
+		# a última cena (a mesa dos mapas) e os créditos
+		var st8: Node = find_child("Mundo_Continuo", true, false)
+		var en: Node = find_child("Finais", true, false)
+		var SalmarRef2 := load("res://world/stream/salmar.gd")
+		var res10 := []
+		var dbx4: Node = find_child("Dialogo", true, false)
+		var seen := []
+		Events.dialogue_ended.connect(func(k): seen.append(k))
+		for kf in ["cap6.vida", "cap6.carta", "cap6.aren", "cap6.noite", "cap6.fim", "cap7.inicio", "cap7.fim"]:
+			NarrativeState.set_flag(kf, true)
+		NarrativeState.set_flag("cap6.farol", "verdade")
+		NarrativeState.set_flag("cap6.passado", "x")
+		en.test_mode = true
+		var fv: Vector2 = TerrainGen.FAROL
+		aren.revive(Vector3(fv.x - 6.0, TerrainGen.height(fv.x - 6.0, fv.y + 5.0) + 1.2, fv.y + 5.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(2.0).timeout
+		Events.story_event.emit("cena", "volta_farol")
+		await get_tree().create_timer(0.5).timeout
+		var m8: Node = st8._npcs.get("Mara")
+		res10.append(["depois da estrada antiga, Mara está no alto do farol", m8 != null and m8.global_position.y > TerrainGen.height(fv.x, fv.y) + 8.0 and m8.get_node("Falar").knot == "cap8_ultima", ""])
+		for fin in ["IV", "III", "II", "I"]:
+			NarrativeState.set_flag("cap8.decisao", "")
+			en.stage = ""
+			en.force = fin
+			seen.clear()
+			if fin != "IV":
+				st8._mara_to_top()
+				for lb in get_tree().get_nodes_in_group("luz_habitada"):
+					lb.visible = true
+			var top8: Vector3 = SalmarRef2.top()
+			aren.visible = true
+			aren.revive(top8 + Vector3(-1.0, 1.2, 0.8))
+			aren.rig.combatant.invulneravel = true
+			var t8 := 0.0
+			while t8 < 6.0 and not (InkBridge.active and InkBridge.current == "cap8_ultima"):
+				await get_tree().create_timer(0.2).timeout
+				t8 += 0.2
+			var started := InkBridge.active and InkBridge.current == "cap8_ultima"
+			var shot_f := false
+			var shot_m := false
+			for i in 400:
+				if en.stage == "fim":
+					break
+				if InkBridge.active:
+					if dbx4._cur.get("type", "") == "choices":
+						dbx4._pick(0)
+					else:
+						dbx4._advance()
+				if InkBridge.active and InkBridge.current == "final_" + fin and not shot_f:
+					shot_f = true
+					await get_tree().create_timer(1.2).timeout
+					get_viewport().get_texture().get_image().save_png(path.replace(".png", "_final%s.png" % fin))
+				if fin == "IV" and InkBridge.active and InkBridge.current == "ultima_cena" and not shot_m:
+					shot_m = true
+					await get_tree().create_timer(1.5).timeout
+					get_viewport().get_texture().get_image().save_png(path.replace(".png", "_mapa.png"))
+				await get_tree().create_timer(0.15).timeout
+			var extra := ""
+			var ok_dir := true
+			match fin:
+				"II":
+					ok_dir = seen.has("final_II_luz")
+				"III":
+					var lit := false
+					for lb in get_tree().get_nodes_in_group("luz_habitada"):
+						if lb.get("owner_id") == "farol_salmar" and lb.visible:
+							lit = true
+					ok_dir = seen.has("final_III_aurora") and not lit
+					extra = "farol apagado %s" % (not lit)
+			res10.append(["final %s: a conversa começa sozinha, o final, a última cena e os créditos" % fin,
+				started and seen.count("cap8_ultima") == 1 and seen.has("final_" + fin) and seen.has("ultima_cena") and en.stage == "fim" and ok_dir and str(NarrativeState.get_flag("jogo.final", "")) == fin,
+				"%s %s" % [str(seen), extra]])
+		aren.scripted = false
+		var ok10 := 0
+		for r10 in res10:
+			print("FINAL8 %s  %s  %s" % ["OK    " if r10[1] else "FALHA ", r10[0], r10[2]])
+			ok10 += 1 if r10[1] else 0
+		print("FINAL8 resultado: %d ok, %d falhas" % [ok10, res10.size() - ok10])
 	if "--figura-test" in args:
 		# Cap. 7: a introdução com Mara, a estrada antiga, a placa e os passos, a
 		# figura sem reflexo, o estilo pela telemetria, a parada no meio da luta,

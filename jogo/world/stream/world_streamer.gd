@@ -92,7 +92,7 @@ func _region_and_places(p: Vector2) -> void:
 		# a subida do farol é silenciosa: a música some e as faixas de cinema
 		# entram até a primeira conversa com Mara
 		var pl3 := get_tree().get_first_node_in_group("jogador") as Node3D
-		if pl3 and str(NarrativeState.get_flag("cap6.farol", "")) == "" and p.distance_to(Gen.FAROL) < Salmar.TOWER_R + 2.5 \
+		if pl3 and _mara_at_top() and p.distance_to(Gen.FAROL) < Salmar.TOWER_R + 2.5 \
 				and pl3.global_position.y > Gen.height(Gen.FAROL.x, Gen.FAROL.y) + 2.0 and not _climb:
 			_climb = true
 			Sound.music_hold = true
@@ -219,14 +219,12 @@ func _spawn_npcs(root: Node3D, key: Vector2i) -> void:
 				"cores": {"WHITE": Color(0.42, 0.36, 0.28), "MAIL": Color(0.4, 0.37, 0.33), "PLATE": Color(0.28, 0.22, 0.16)}})
 	# Mara: no topo do farol até a Cena 1 (conversa sozinha ao chegar perto);
 	# depois, na casa dela
+	# Cap. 8: depois da estrada antiga, ela está de novo no alto, ao pôr do sol
 	if not _npcs.has("Mara") or not is_instance_valid(_npcs["Mara"]):
-		var at_top := str(NarrativeState.get_flag("cap6.farol", "")) == ""
+		var at_top := _mara_at_top()
 		var mp: Vector3 = Salmar.top() + Vector3(1.0, 1.2, 1.2) if at_top else Vector3(Salmar.MARA_HOUSE.x + 0.8, Gen.height(Salmar.MARA_HOUSE.x, Salmar.MARA_HOUSE.y) + 1.2, Salmar.MARA_HOUSE.y)
 		if r.has_point(Vector2(mp.x, mp.z)):
-			var m := _npc(root, "Mara", mp, PI if at_top else 0.0, "cap6_farol" if at_top else "cap6_mara", "falar com Mara", Salmar.mara_look())
-			if at_top:
-				m.get_node("Falar").auto = true
-				m.get_node("Falar").reach = 2.6
+			_mara_npc(root, at_top)
 	for n in LumenCity.npcs() + PortoVelho.npcs() + Halven.npcs() + Salmar.npcs():
 		if n.nome == "Seris" and str(NarrativeState.get_flag("cap4.seris", "")) != "":
 			continue   # depois do confronto, Seris não volta para a barricada
@@ -286,6 +284,22 @@ func _npc(root: Node3D, nm: String, pos: Vector3, rot: float, knot: String, prom
 	_npcs[nm] = s
 	return s
 
+## Mara no alto do farol: na chegada (Cap. 6, Cena 1) e na última conversa (Cap. 8).
+func _mara_at_top() -> bool:
+	if str(NarrativeState.get_flag("cap6.farol", "")) == "":
+		return true
+	return NarrativeState.get_flag("cap7.fim", false) and str(NarrativeState.get_flag("cap8.decisao", "")) == ""
+
+func _mara_npc(root: Node3D, at_top: bool) -> CharacterBody3D:
+	var first := str(NarrativeState.get_flag("cap6.farol", "")) == ""
+	var mp: Vector3 = Salmar.top() + Vector3(1.0, 1.2, 1.2) if at_top else Vector3(Salmar.MARA_HOUSE.x + 0.8, Gen.height(Salmar.MARA_HOUSE.x, Salmar.MARA_HOUSE.y) + 1.2, Salmar.MARA_HOUSE.y)
+	var knot := ("cap6_farol" if first else "cap8_ultima") if at_top else "cap6_mara"
+	var m := _npc(root, "Mara", mp, PI if at_top else 0.0, knot, "falar com Mara", Salmar.mara_look())
+	if at_top:
+		m.get_node("Falar").auto = true
+		m.get_node("Falar").reach = 2.6
+	return m
+
 ## A guarda abre o portão quando a conversa termina ("Ela abre caminho.").
 ## A luta com Seris (Chefe 2) fica num nó próprio, fora dos chunks.
 var seris_fight: Node3D
@@ -305,6 +319,12 @@ func _ready() -> void:
 	add_child(figura_fight)
 	Events.dialogue_ended.connect(_on_dialogue_ended_salmar)
 	Events.story_event.connect(func(k, v): if k == "cena" and v == "noite_mapas": _night_maps())
+	# Cap. 7 → 8: depois da estrada antiga, Mara espera no alto do farol
+	Events.story_event.connect(func(k, v): if k == "cena" and v == "volta_farol": _mara_to_top.call_deferred())
+	var ending := Node.new()
+	ending.set_script(load("res://world/cinematics/ending.gd"))
+	ending.name = "Finais"
+	add_child(ending)
 	Events.dialogue_ended.connect(func(k):
 		if k == "cap3_guarda" and _npcs.has("Guarda") and is_instance_valid(_npcs["Guarda"]):
 			var g: Node = _npcs["Guarda"].get_meta("portao")
@@ -314,6 +334,14 @@ func _ready() -> void:
 
 ## Depois da Cena 1: a música volta devagar e Mara desce para a casa.
 func _on_dialogue_ended_salmar(k: String) -> void:
+	if k == "cap8_ultima":
+		_climb = false   # os finais seguram a música e a câmera daqui em diante
+		# a última conversa não recomeça: Mara não tem mais o que pedir
+		if _npcs.has("Mara") and is_instance_valid(_npcs["Mara"]):
+			var talk: Node = _npcs["Mara"].get_node_or_null("Falar")
+			if talk:
+				talk.queue_free()
+		return
 	if k != "cap6_farol":
 		return
 	if _climb:
@@ -325,6 +353,12 @@ func _on_dialogue_ended_salmar(k: String) -> void:
 		_npcs.erase("Mara")
 	var hp := Vector3(Salmar.MARA_HOUSE.x + 0.8, Gen.height(Salmar.MARA_HOUSE.x, Salmar.MARA_HOUSE.y) + 1.2, Salmar.MARA_HOUSE.y)
 	_npc(self, "Mara", hp, 0.0, "cap6_mara", "falar com Mara", Salmar.mara_look())
+
+func _mara_to_top() -> void:
+	if _npcs.has("Mara") and is_instance_valid(_npcs["Mara"]):
+		_npcs["Mara"].queue_free()
+		_npcs.erase("Mara")
+	_mara_npc(self, true)
 
 ## Cena 6: a noite e a câmera sobre os dois mapas.
 func _night_maps() -> void:
