@@ -134,6 +134,10 @@ ascii_rain={
 "type": "float",
 "value": 0.0
 }
+ascii_daylight={
+"type": "float",
+"value": 0.0
+}
 ascii_trees={
 "type": "sampler2D",
 "value": ""

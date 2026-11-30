@@ -72,6 +72,8 @@ func clock_text() -> String:
 func _apply(force: bool, delta := 0.0) -> void:
 	var dl := daylight()
 	var tw := twilight()
+	# a grama é desenhada sem luz: ela clareia com o dia por este global
+	RenderingServer.global_shader_parameter_set("ascii_daylight", dl * (1.0 - overcast * 0.4))
 	if light:
 		# sol: arco de leste (6 h) a oeste (18 h); lua: fixa atrás da cidade
 		var sun_t := clampf((hour - 6.0) / 12.0, 0.0, 1.0)

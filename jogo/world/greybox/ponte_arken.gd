@@ -333,6 +333,7 @@ func _ready() -> void:
 	_bridge(world)
 	_city(world)
 	_trees(world)
+	_bushes(world)
 	_rocks(world)
 	_puddles(world)
 	_bounds(world)
@@ -540,7 +541,7 @@ func _terrain(w: Node3D) -> void:
 	# a base das margens fica no nível da água: o que está abaixo do plano
 	# apareceria no reflexo planar (render-ascii.md §7)
 	# margem sul em quatro pedaços, com o buraco da lagoa
-	var near := Color(0.03, 0.065, 0.045)
+	var near := Color(0.05, 0.1, 0.065)
 	_bank(w, Rect2(-40, 7, POND.position.x + 40, 30), near, M.VEGETACAO)
 	_bank(w, Rect2(POND.end.x, 7, 40 - POND.end.x, 30), near, M.VEGETACAO)
 	_bank(w, Rect2(POND.position.x, 7, POND.size.x, POND.position.y - 7), near, M.VEGETACAO)
@@ -668,6 +669,23 @@ func _waterfall(w: Node3D) -> void:
 	mp.initial_velocity_min = 0.2
 	mp.initial_velocity_max = 0.5
 	mp.gravity = Vector3.ZERO
+	# brilhos (referência "Waterfall test"): pontos que acendem e apagam na
+	# frente da queda e na espuma da base, como luz batendo nas gotas
+	var glit := _particles(w, "BrilhoQueda", 90, 0.9, Vector3(cx, (top + WATER_Y) * 0.5, face_z + 0.6), Vector3(2.4, (top - WATER_Y) * 0.5, 0.6),
+		Color(1.0, 1.0, 1.0), 0.07, false)
+	var gm := glit.process_material as ParticleProcessMaterial
+	gm.gravity = Vector3(0, -1.5, 0)
+	gm.initial_velocity_min = 0.0
+	gm.initial_velocity_max = 0.3
+	glit.set_meta("ascii_material", M.CACHOEIRA)
+	# espuma: um anel claro e mexido onde a queda bate na água
+	var foam := _particles(w, "Espuma", 70, 1.6, Vector3(cx, WATER_Y + 0.08, face_z + 0.9), Vector3(2.4, 0.05, 0.7),
+		Color(0.9, 0.95, 1.0, 0.5), 0.6, true)
+	var fo := foam.process_material as ParticleProcessMaterial
+	fo.gravity = Vector3.ZERO
+	fo.direction = Vector3(0, 0, 1)
+	fo.initial_velocity_min = 0.1
+	fo.initial_velocity_max = 0.5
 
 ## Ponte e arena de Garran. A ponte (4,4 m) alarga no meio numa plataforma de
 ## 12 × 9 m sobre o rio: espaço para um chefe pesado e para ler os avisos dele
@@ -868,6 +886,29 @@ func _trees(w: Node3D) -> void:
 
 const FOLHAGEM_CLARA := 21
 
+## Moitas (densidade: a beira do rio, a lagoa e as bordas do campo com tufos
+## verdes vivos, como as referências).
+func _bushes(w: Node3D) -> void:
+	var Bush := load("res://world/props/bush.gd")
+	var brng := RandomNumberGenerator.new()
+	brng.seed = 9101
+	var placed := 0
+	for i in 160:
+		if placed >= 48:
+			break
+		var p := Vector2(brng.randf_range(-38.0, 38.0), brng.randf_range(7.8, 35.0))
+		# perto da água e das bordas, longe da estrada e da arena
+		var near_bank := p.y < 9.5
+		var near_pond := POND.grow(2.2).has_point(p) and not POND.grow(0.4).has_point(p)
+		var edge := absf(p.x) > 30.0
+		if not (near_bank or near_pond or edge or brng.randf() < 0.18):
+			continue
+		if absf(p.x) < 3.2 or PLATEAU.grow(1.0).has_point(p) or RAMP.grow(1.0).has_point(p) or Rect2(-9, 8, 6, 5).has_point(p) \
+				or Rect2(CHAPEL.x - 3.5, CHAPEL.z - 3.5, 7, 7).has_point(p):
+			continue
+		Bush.build(w, Vector3(p.x, ground_height(p) if ground_height(p) >= 0.0 else 0.0, p.y), brng.randf_range(0.7, 1.3), brng)
+		placed += 1
+
 func _trunk(t: Node3D, h: float, r: float) -> void:
 	var bark := Color(0.22, 0.17, 0.12)
 	var trunk := MeshInstance3D.new()
@@ -912,12 +953,13 @@ func _branch(t: Node3D, from: Vector3, to: Vector3, r: float) -> void:
 	b.set_meta("ascii_material", M.MADEIRA)
 	t.add_child(b)
 
-func _crown(t: Node3D, mesh: PrimitiveMesh, pos: Vector3, c: Color, sway: float, mid := M.FOLHAGEM) -> void:
+func _crown(t: Node3D, mesh: PrimitiveMesh, pos: Vector3, c: Color, sway: float, mid := M.FOLHAGEM, c2 := Color(0, 0, 0)) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	var sm := ShaderMaterial.new()
 	sm.shader = FOLIAGE_SHADER
 	sm.set_shader_parameter("albedo", c)
+	sm.set_shader_parameter("albedo2", c2)
 	sm.set_shader_parameter("sway", sway)
 	mi.material_override = sm
 	mi.position = pos
@@ -957,14 +999,21 @@ func _broadleaf(w: Node3D, p: Vector3, r: float) -> void:
 	w.add_child(t)
 	var th := 2.4
 	_trunk(t, th, 0.28)
-	var dark := Color(0.08, 0.15, 0.11)
-	var light := Color(0.15, 0.27, 0.18)
+	# copas com cor (referência: a árvore vermelha do vídeo): verde, outono
+	# vermelho ou ocre; cada uma com um tom claro para as folhas de cima
+	var pals := [[Color(0.1, 0.24, 0.12), Color(0.2, 0.42, 0.2), Color(0.42, 0.62, 0.28)],
+		[Color(0.3, 0.06, 0.05), Color(0.55, 0.12, 0.08), Color(0.85, 0.32, 0.14)],
+		[Color(0.3, 0.2, 0.06), Color(0.55, 0.38, 0.1), Color(0.85, 0.66, 0.22)]]
+	var pal: Array = pals[0] if rng.randf() < 0.55 else (pals[1] if rng.randf() < 0.6 else pals[2])
+	var dark: Color = pal[0]
+	var light: Color = pal[1]
+	var hi: Color = pal[2]
 	var core := SphereMesh.new()
 	core.radius = r * 0.9
 	core.height = r * 1.5
 	core.radial_segments = 12
 	core.rings = 6
-	_crown(t, core, Vector3(0, th + r * 0.55, 0), dark, 0.08)
+	_crown(t, core, Vector3(0, th + r * 0.55, 0), dark, 0.08, M.FOLHAGEM, light)
 	var n := 5
 	for k in n:
 		var a := k * TAU / n + rng.randf_range(-0.3, 0.3)
@@ -977,11 +1026,11 @@ func _broadleaf(w: Node3D, p: Vector3, r: float) -> void:
 		sm.height = rr * 1.6
 		sm.radial_segments = 10
 		sm.rings = 5
-		_crown(t, sm, tip + Vector3(0, rr * 0.3, 0), light.lightened(rng.randf_range(0.0, 0.1)), 0.13, FOLHAGEM_CLARA)
+		_crown(t, sm, tip + Vector3(0, rr * 0.3, 0), light.lightened(rng.randf_range(0.0, 0.1)), 0.13, FOLHAGEM_CLARA, hi)
 	var top := SphereMesh.new()
 	top.radius = r * 0.55
 	top.height = r * 0.9
-	_crown(t, top, Vector3(0, th + r * 1.2, 0), light.lightened(0.08), 0.16, FOLHAGEM_CLARA)
+	_crown(t, top, Vector3(0, th + r * 1.2, 0), light.lightened(0.08), 0.16, FOLHAGEM_CLARA, hi)
 
 ## Poças: aparecem com o chão molhado (clima.wetness) e refletem como a água
 ## (material 22: reflexo planar deslocado para a altura do chão).
@@ -1109,9 +1158,9 @@ func _ambience(w: Node3D) -> void:
 	var sm := SphereMesh.new()
 	sm.radius = 1.3
 	sm.height = 2.6
-	var mm := StandardMaterial3D.new()
-	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mm.albedo_color = Color(0.85, 0.9, 1.0)
+	# a lua com mares e crateras (referência: a lua refletida do vídeo, com textura)
+	var mm := ShaderMaterial.new()
+	mm.shader = load("res://world/props/moon.gdshader")
 	sm.material = mm
 	moon.mesh = sm
 	var d := 60.0
@@ -1194,7 +1243,7 @@ func _bounds(w: Node3D) -> void:
 	var rock := Color(0.27, 0.28, 0.31)
 	# oeste e leste: faixas de terreno alto em estratos, com a grama do campo
 	# por cima (ground_height) e a serra atrás; sobre o rio, só rocha (garganta)
-	var ground := Color(0.03, 0.065, 0.045)
+	var ground := Color(0.05, 0.1, 0.065)
 	var strata := Color(0.56, 0.51, 0.44)     # pedra clara em camadas (as referências)
 	_ridges.append(Borders.ridge(w, Vector3(-40, 0, 37), Vector3(-40, 0, 7.4), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 31))
 	_ridges.append(Borders.ridge(w, Vector3(-40, 0, -7.4), Vector3(-40, 0, -37), Vector3(-1, 0, 0), strata, PENHASCO, ground, M.VEGETACAO, 33))
@@ -1558,7 +1607,7 @@ func _mill_ruins(w: Node3D) -> void:
 
 func _plateau(w: Node3D) -> void:
 	var rock := Color(0.56, 0.51, 0.44)
-	var ground := Color(0.03, 0.065, 0.045)
+	var ground := Color(0.05, 0.1, 0.065)
 	var outline := plateau_outline()
 	var tops := PackedFloat32Array()
 	for i in outline.size():
@@ -3355,6 +3404,16 @@ func _shot_harness() -> void:
 		_key(KEY_F9)
 		for i in 5:
 			await get_tree().process_frame
+	# mundo contínuo: espera os chunks em volta de Aren (senão a captura sai sem chão)
+	var stw: Node = find_child("Mundo_Continuo", true, false)
+	if stw and TerrainGen.in_domain(aren.global_position.x, aren.global_position.z):
+		var calm := 0
+		for i in 600:
+			calm = calm + 1 if (stw._pending.is_empty() and stw._ready_q.is_empty()) else 0
+			if calm > 30:
+				break
+			await get_tree().process_frame
+		await get_tree().create_timer(0.5).timeout
 	get_viewport().get_texture().get_image().save_png(path)
 	if "--debug" in args:
 		var v := _view()

@@ -24,7 +24,7 @@ edges = false
 [sub_resource type="Resource" id="m2"]
 script = ExtResource("2_def")
 name = "pedra"
-ramp = " .-:+=*"
+ramp = " .:;cvxzX8%#@$"
 black = 0.012
 white = 0.3
 gamma = 1.15
@@ -37,7 +37,7 @@ palette_strength = 0.45
 [sub_resource type="Resource" id="m3"]
 script = ExtResource("2_def")
 name = "madeira"
-ramp = " .-:+=x"
+ramp = " .:-=+xzX%#"
 black = 0.015
 white = 0.3
 tint = Color(0.5, 0.44, 0.38, 1)
@@ -47,12 +47,12 @@ gain = 1.8
 [sub_resource type="Resource" id="m4"]
 script = ExtResource("2_def")
 name = "água"
-ramp = " .-~="
+ramp = " .-~=+zx%#@$"
 black = 0.02
-white = 0.5
-gamma = 0.85
+white = 0.85
+gamma = 2.4
 tint = Color(0.22, 0.45, 0.56, 1)
-tint_strength = 0.45
+tint_strength = 0.3
 gain = 1.8
 palette_strength = 0.3
 edges = false
@@ -124,22 +124,22 @@ edges = false
 [sub_resource type="Resource" id="m10"]
 script = ExtResource("2_def")
 name = "folhagem (copas, miolo escuro)"
-ramp = " .,':;"
+ramp = " .,:;cvxw*%&"
 black = 0.01
 white = 0.25
 min_value = 0.14
 tint = Color(0.2, 0.38, 0.34, 1)
-tint_strength = 0.55
-gain = 1.5
-palette_strength = 0.25
+tint_strength = 0.12
+gain = 1.7
+palette_strength = 0.08
 
 [sub_resource type="Resource" id="m11"]
 script = ExtResource("2_def")
 name = "pedra maciça (muralha, casas)"
 cell_size = 2
-ramp = " .:-+=*#%@"
+ramp = " .:-+=*#%@BMW"
 black = 0.006
-white = 0.2
+white = 0.34
 gamma = 0.75
 tint = Color(0.45, 0.5, 0.58, 1)
 tint_strength = 0.6
@@ -276,15 +276,15 @@ glow = Color(0.45, 0.3, 0.2, 1)
 [sub_resource type="Resource" id="m21"]
 script = ExtResource("2_def")
 name = "folhagem clara (pontas das copas)"
-ramp = " .,:;+*%"
+ramp = " .,:;+*vxa%&8$"
 black = 0.01
 white = 0.22
 gamma = 0.85
 min_value = 0.3
 tint = Color(0.4, 0.62, 0.46, 1)
-tint_strength = 0.55
-gain = 1.8
-palette_strength = 0.2
+tint_strength = 0.12
+gain = 2.0
+palette_strength = 0.08
 
 [sub_resource type="Resource" id="m22"]
 script = ExtResource("2_def")
@@ -357,7 +357,7 @@ colors = PackedColorArray(0.015, 0.02, 0.025, 1, 0.12, 0.15, 0.18, 1, 0.38, 0.44
 [sub_resource type="Resource" id="m25"]
 script = ExtResource("2_def")
 name = "penhasco (rocha em estratos)"
-ramp = " .:-=+#%@"
+ramp = " .:;-=+zxX#%&8@$"
 black = 0.01
 white = 0.4
 gamma = 0.8

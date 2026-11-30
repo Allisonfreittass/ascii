@@ -253,3 +253,15 @@ Referências em `producao/referencias/` (`ref-*.webp/jpg/png`, quadros do vídeo
 - **Nuvens no reflexo** (`world/props/mist.gd`, `mist.gdshader`): uma camada de nuvens a 30 m que segue Aren e só a câmera do reflexo vê (`LAYER_SO_REFLEXO`): a água mostra nuvens passando pela lua.
 - **Névoa baixa** sobre o rio, o lago e a lagoa: bancos translúcidos de ruído que andam devagar (material 1, névoa).
 - Custo medido: pior quadro igual (22 ms no `--stream-test`); anexar um chunk subiu de 3,6 para 8,6 ms (mais grama), abaixo do limite de 12 ms.
+
+## 16. Densidade e personalidade, 2ª passada (pedido do usuário)
+
+- **Atlas com 60 glifos** (`tools/build_atlas.py`, agora sem numpy, gerado com Menlo): além dos de antes, `$ 8 B M W N Q X z c v u n r m s w a e Z h k d p q t 1 i ? < > ( )`. As rampas de pedra, madeira, copas, alvenaria, penhasco e água em `materials.tres` usam esses glifos: as massas viram texto variado (`$%&8@`) em vez de fileiras de `+` ou `=`. Depois de refazer o atlas, rodar `godot --headless --import` (senão o Godot usa a importação antiga com o layout novo e os glifos saem trocados).
+- **Textura nas massas** (`ascii_screen.gdshader`, `texture_amount = 0.2`): a escolha do glifo numa face lisa varia por célula e em manchas, preso ao mundo (não pisca com o tempo); o personagem fica limpo.
+- **Copas com cor e folhas** (`foliage.gdshader`): duas cores misturadas por ruído preso ao mundo (folhas), mais claras em cima, com brilho fraco para não sumirem à noite. As árvores de folha larga dos Campos sorteiam verde, outono vermelho ou ocre (a árvore vermelha do vídeo). Os materiais de copa (10 e 21) quase não tingem mais (`tint_strength 0.12`, paleta 8%): a cor da copa passa.
+- **Moitas** (`world/props/bush.gd`): bolas de folhas verdes vivas (às vezes floridas ou de outono) na beira do rio, da lagoa, nas bordas dos Campos, na Estrada de Veyr e nos chunks.
+- **Cachoeira:** brilhos que acendem e apagam na frente da queda e espuma onde ela bate na água.
+- **Lua com mares e crateras** (`world/props/moon.gdshader`); a água usa uma rampa mais rica e uma curva mais fechada (só o reflexo da lua e das nuvens claras vira glifo cheio).
+- **Grama de dia:** global `ascii_daylight` (de `sky_cycle.gd`); a grama, desenhada sem luz, clareia com o dia e a base da lâmina fica menos escura.
+- **Correção: o chão do mundo contínuo estava virado para baixo.** Os triângulos do chão e da rocha dos chunks (e da Estrada de Veyr) tinham a face da frente para baixo; o material desenha os dois lados, mas o lado de trás usa a normal invertida e não recebe o sol. Todo o mundo contínuo (Cinzas, Lúmen, Porto Velho, Halven, Salmar) era iluminado só pelo ambiente e parecia quase preto. Agora a ordem dos vértices é `a, c, b`.
+- **Capturas** (`--shot`): esperam os chunks em volta de Aren terminarem (senão a captura saía sem chão).

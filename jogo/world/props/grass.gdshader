@@ -17,6 +17,8 @@ global uniform sampler2D ascii_trail : filter_linear, repeat_disable;
 global uniform vec4 ascii_trail_rect;
 // chuva (weather.gd): grama molhada fica mais escura
 global uniform float ascii_rain;
+// dia (sky_cycle.gd): 0 à noite, 1 ao meio-dia
+global uniform float ascii_daylight;
 // árvores (x, z, raio, altura) e sombra (direção por metro de altura, força)
 global uniform sampler2D ascii_trees : filter_nearest;
 global uniform int ascii_tree_count;
@@ -100,7 +102,8 @@ void vertex() {
 		p = mix(bv, tv, UV.y) + vec3(perp * UV.x * line_px * ascii_px_world * 0.5, 0.0);
 		// lâmina com orvalho/flor (a > 0): o caule é verde; só o ponto tem a cor dela
 		vec3 stem = INSTANCE_CUSTOM.a > 0.0 ? vec3(0.03, 0.16, 0.06) * (0.8 + 0.4 * fract(phase)) : INSTANCE_CUSTOM.rgb;
-		tint = stem * mix(0.38, 1.05, UV.y);
+		// a base da lâmina é mais escura (profundidade); de dia, menos
+		tint = stem * mix(mix(0.38, 0.62, ascii_daylight), 1.05, UV.y);
 	} else {
 		p = tv + vec3(UV2 * dot_px * INSTANCE_CUSTOM.a * ascii_px_world * 0.5 * k, 0.002);
 		tint = INSTANCE_CUSTOM.rgb * 1.25;
@@ -114,6 +117,8 @@ void vertex() {
 		tint = mix(tint, vec3(1.0, 0.42, 0.1) * 1.6 * flick, lit);
 	}
 	tint *= 1.0 - 0.18 * ascii_rain;
+	// de dia a grama acende (verde vivo); de noite fica como está
+	tint *= mix(0.92, 1.45, ascii_daylight);
 	// sombras de nuvem: manchas grandes e suaves correndo com o vento
 	// (referência "fake shadows": o campo nunca fica de uma cor só)
 	tint *= 1.0 - 0.5 * cloud_shadow(base.xz);

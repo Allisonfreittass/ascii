@@ -27,6 +27,7 @@ const PortoLife := preload("res://world/stream/porto_life.gd")
 const PointWalker := preload("res://world/props/point_walker.gd")
 const RoadWalker := preload("res://world/props/road_walker.gd")
 const Brain := preload("res://actors/enemies/desertor/brain.gd")
+const Bush := preload("res://world/props/bush.gd")
 const EstradaVeyr := preload("res://world/greybox/estrada_veyr.gd")
 const VeyrMap := preload("res://world/greybox/estrada_veyr_map.gd")
 const CutsceneScript := preload("res://world/cinematics/cutscene.gd")
@@ -571,6 +572,8 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 			var p10 := Vector3(r.position.x + ix + 1, hs[iz * n + ix + 1], r.position.y + iz)
 			var p01 := Vector3(r.position.x + ix, hs[(iz + 1) * n + ix], r.position.y + iz + 1)
 			var p11 := Vector3(r.position.x + ix + 1, hs[(iz + 1) * n + ix + 1], r.position.y + iz + 1)
+			# a face da frente aponta para cima (o material desenha os dois
+			# lados, mas o de trás usa a normal invertida e não recebe o sol)
 			for tri in [[p00, p01, p10], [p10, p01, p11]]:
 				var a: Vector3 = tri[0]
 				var b: Vector3 = tri[1]
@@ -582,13 +585,13 @@ func _terrain(root: Node3D, r: Rect2, hs: PackedFloat32Array, n: int) -> void:
 					# rocha: faixas pela altura (estratos) e mais escura embaixo
 					var band := fposmod(floor((a.y + b.y + c.y) / 3.0 / 0.7), 3.0)
 					var col := Gen.ROCK.darkened(0.08 * band + 0.25 * (1.0 - clampf(a.y / 8.0, 0.0, 1.0)))
-					for v in [a, b, c]:
+					for v in [a, c, b]:
 						k.set_color(col)
 						k.set_normal(nrm)
 						k.add_vertex(v)
 					kn += 1
 				else:
-					for v in [a, b, c]:
+					for v in [a, c, b]:
 						var gc := Gen.GROUND.lerp(Gen.ASH, Gen.ash(v.x, v.z))
 						if v.x > Gen.COAST_X0 and v.z < Gen.SEA_Z + 5.0:
 							gc = Color(0.5, 0.45, 0.33)   # areia da praia de Salmar
@@ -697,6 +700,8 @@ func _scatter(root: Node3D, r: Rect2, rng: RandomNumberGenerator) -> void:
 			b.add_child(cs)
 			b.position = mi.position + Vector3(0, 1.0, 0)
 			root.add_child(b)
+		elif roll >= 0.5 and roll < 0.66 and not near_cam:
+			Bush.build(root, Vector3(p.x, h, p.y), rng.randf_range(0.7, 1.3), rng)
 		elif roll < 0.5:
 			var rk := MeshInstance3D.new()
 			var rad := rng.randf_range(0.3, 0.9)

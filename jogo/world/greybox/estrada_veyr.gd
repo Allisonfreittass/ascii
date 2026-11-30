@@ -41,7 +41,7 @@ const ABRIGO_Z := 292.0
 const DEFESA_Z := 70.0
 const MIRANTE_H := 4.5
 
-const GROUND := Color(0.03, 0.065, 0.045)
+const GROUND := Color(0.05, 0.1, 0.065)
 const ROCK := Color(0.56, 0.51, 0.44)
 const WOOD := Color(0.36, 0.27, 0.18)
 const CLOTH := Color(0.42, 0.14, 0.11)
@@ -180,13 +180,13 @@ func _strip(root: Node3D, z0: float, z1: float) -> void:
 				if nrm.y < 0.8:
 					var band := fposmod(floor((a.y + b.y + c.y) / 3.0 / 0.7), 3.0)
 					var col := ROCK.darkened(0.08 * band + 0.3 * (1.0 - clampf((a.y + 8.0) / 16.0, 0.0, 1.0)))
-					for v in [a, b, c]:
+					for v in [a, c, b]:
 						k.set_color(col)
 						k.set_normal(nrm)
 						k.add_vertex(v)
 					kn += 1
 				else:
-					for v in [a, b, c]:
+					for v in [a, c, b]:
 						g.set_color(GROUND)
 						g.set_normal(_grid_normal(hs, nx, nz, int(round(v.x + X_HALF)), int(round(v.z - z0))))
 						g.add_vertex(v)
@@ -436,7 +436,10 @@ func _trees(root: Node3D) -> void:
 			mi.rotation.y = rng.randf() * TAU
 			Props._solid(root, Vector3(x, h + 1.0, z), Vector3(0.5, 2.0, 0.5))
 		else:
-			Props._mesh(root, LowPoly.rock(rng.randf_range(0.3, 0.8), Color(0.45, 0.43, 0.4), rng.randi(), 0.35), Vector3(x, h - 0.05, z), 2)
+			if rng.randf() < 0.6:
+				load("res://world/props/bush.gd").build(root, Vector3(x, h, z), rng.randf_range(0.7, 1.4), rng)
+			else:
+				Props._mesh(root, LowPoly.rock(rng.randf_range(0.3, 0.8), Color(0.45, 0.43, 0.4), rng.randi(), 0.35), Vector3(x, h - 0.05, z), 2)
 
 # ------------------------------------------------------------------ pessoas
 

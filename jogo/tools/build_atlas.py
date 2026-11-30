@@ -2,8 +2,7 @@
 Uso: python3 tools/build_atlas.py <fonte.ttf>
 Saída: render/ascii/glyph_atlas.png, render/ascii/ramp_lut.png, render/ascii/glyphs.json"""
 import sys, json
-from PIL import Image, ImageDraw, ImageFont
-import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageStat
 FONT = sys.argv[1] if len(sys.argv) > 1 else '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
 CW, CH = 24, 42           # célula do atlas (3x a célula de tela 8x14)
 COLS = 16
@@ -20,17 +19,19 @@ RAMPS = {
     8: " .:!|I#",           # metal
 }
 EDGES = "|_/\\-"
+# glifos extras (referências: as massas de texto das pedras e copas, "$&8%@zxcvn")
+EXTRA = "$8BMWNQXzcvunrmswaeZhkdpqt1i?<>()"
 SPECIAL = "*"
 font = ImageFont.truetype(FONT, 34)
 def ink(c):
     im = Image.new('L', (CW*2, CH*2)); ImageDraw.Draw(im).text((CW//2, CH//4), c, fill=255, font=font)
-    return np.asarray(im).mean()
+    return ImageStat.Stat(im).mean[0]
 # rampas reordenadas por tinta medida (mantendo o espaço primeiro)
 ramps = {}
 for m, s in RAMPS.items():
     chars = [c for c in dict.fromkeys(s) if c != ' ']
     ramps[m] = [' '] + sorted(chars, key=ink)
-glyphs = list(dict.fromkeys([' '] + [c for r in ramps.values() for c in r] + list(EDGES) + [SPECIAL]))
+glyphs = list(dict.fromkeys([' '] + [c for r in ramps.values() for c in r] + list(EDGES) + [SPECIAL] + list(EXTRA)))
 rows = (len(glyphs) + COLS - 1) // COLS
 atlas = Image.new('L', (COLS*CW, rows*CH), 0)
 d = ImageDraw.Draw(atlas)
@@ -42,11 +43,11 @@ for i, c in enumerate(glyphs):
 atlas.save('render/ascii/glyph_atlas.png')
 # LUT: 16 passos x 16 materiais, valor = índice do glifo
 STEPS = 16
-lut = np.zeros((16, STEPS), np.uint8)
+lut = Image.new('L', (STEPS, 16), 0)
 for m, r in ramps.items():
     for s in range(STEPS):
-        lut[m, s] = glyphs.index(r[min(len(r)-1, int(s/STEPS*len(r)))])
-Image.fromarray(lut, 'L').save('render/ascii/ramp_lut.png')
+        lut.putpixel((s, m), glyphs.index(r[min(len(r)-1, int(s/STEPS*len(r)))]))
+lut.save('render/ascii/ramp_lut.png')
 json.dump({'cols': COLS, 'rows': rows, 'glyphs': ''.join(glyphs),
            'edges': {c: glyphs.index(c) for c in EDGES}, 'star': glyphs.index(SPECIAL),
            'ramps': {m: ''.join(r) for m, r in ramps.items()}}, open('render/ascii/glyphs.json', 'w'), ensure_ascii=False, indent=1)

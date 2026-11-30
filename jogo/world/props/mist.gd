@@ -17,7 +17,7 @@ static func clouds(parent: Node, target: Node3D, height := 30.0) -> Node3D:
 	n.name = "NuvensDoReflexo"
 	n.follow = target
 	parent.add_child(n)
-	n._make(Vector2(160, 160), height, Color(0.62, 0.68, 0.78), 0.8, 0.03, Vector2(0.012, 0.004), 0.56, 0.16, AsciiView.LAYER_SO_REFLEXO)
+	n._make(Vector2(160, 160), height, Color(0.5, 0.55, 0.64), 0.7, 0.03, Vector2(0.012, 0.004), 0.58, 0.16, AsciiView.LAYER_SO_REFLEXO)
 	return n
 
 ## Névoa baixa sobre a água (rect em x/z, altura do plano).

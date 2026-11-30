@@ -36,6 +36,8 @@ uniform float glow_strength = 0.22;
 uniform int halo_count = 0;
 uniform vec4 halo_boxes[8];
 uniform float small_ink = 2.6;
+// quanto as massas (pedra, copas, madeira) variam de glifo dentro da mesma face
+uniform float texture_amount = 0.2;
 
 // luzes habitadas: célula na tela, um único caractere âmbar com anel vazio
 uniform int glyph_star = 7;
@@ -197,7 +199,18 @@ void fragment() {
 			v = max(v, is_char ? 0.95 : edge_min);  // contorno do personagem claro
 			idx = e == 1 ? glyph_vbar : (e == 2 ? glyph_hbar : (e == 3 ? glyph_bslash : glyph_slash));
 		} else {
+			// textura das massas (referências: pedras e copas são "$%&8@" misturados,
+			// não uma fileira do mesmo glifo): ruído preso ao mundo, por célula e em
+			// manchas; o personagem fica limpo
 			float jitter = (hash(wcell) - 0.5) * 0.04; // preso ao mundo, não ao tempo
+			if (!is_char) {
+				vec2 q = wcell * 0.3;
+				vec2 qi = floor(q);
+				vec2 qf = fract(q);
+				qf = qf * qf * (3.0 - 2.0 * qf);
+				float patch = mix(mix(hash(qi), hash(qi + vec2(1.0, 0.0)), qf.x), mix(hash(qi + vec2(0.0, 1.0)), hash(qi + vec2(1.0, 1.0)), qf.x), qf.y);
+				jitter = (hash(wcell) - 0.5) * texture_amount + (patch - 0.5) * texture_amount * 0.9;
+			}
 			int step_i = int(clamp(v + jitter, 0.0, 0.999) * LEVELS);
 			idx = int(round(texelFetch(ramp_lut, ivec2(step_i, mp), 0).r * 255.0));
 		}
