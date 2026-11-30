@@ -43,6 +43,8 @@ var _trail_rect := Rect2()
 const DEFAULT_COLORS := [
 	Color(0.16, 0.45, 0.24), Color(0.24, 0.53, 0.28), Color(0.12, 0.39, 0.30),
 	Color(0.32, 0.50, 0.22), Color(0.15, 0.46, 0.37), Color(0.10, 0.34, 0.20),
+	# verde-azulado apagado (ref-vegetacao-3: o campo à noite)
+	Color(0.2, 0.36, 0.34), Color(0.26, 0.42, 0.38),
 ]
 
 ## Cores das lâminas (vazio = verdes-azulados padrão).
@@ -56,6 +58,12 @@ const DEFAULT_COLORS := [
 @export var flower_ratio := 0.09
 
 const FLOWER := Color(0.9, 0.93, 0.95)
+## Tufos altos e claros (capim seco, verde-amarelado) e canteiros de rosas.
+const TALL := [Color(0.62, 0.66, 0.38), Color(0.7, 0.68, 0.42), Color(0.5, 0.6, 0.34)]
+const ROSES := [Color(0.85, 0.16, 0.2), Color(0.95, 0.42, 0.5), Color(0.7, 0.1, 0.16)]
+## Manchas de vegetação (tufos altos, grama escura, rosas) e poças sem grama.
+@export var patches := true
+@export var puddle_gaps := true
 ## Pétalas: de vez em quando uma flor colorida no meio do orvalho branco.
 const PETALS := [Color(0.95, 0.85, 0.45), Color(0.9, 0.42, 0.25), Color(0.75, 0.6, 0.95)]
 
@@ -95,6 +103,21 @@ func build() -> void:
 				var p := r.position + Vector2(rng.randf() * r.size.x, rng.randf() * r.size.y)
 				if _excluded(p):
 					continue
+				# manchas de vegetação (referências ref-vegetacao-*.jpg): presas ao
+				# mundo, as mesmas em qualquer chunk
+				var zone := 0   # 0 comum, 1 tufo alto e claro, 2 baixa e escura, 3 canteiro de rosas
+				if patches:
+					var pt := _vn(p * 0.11, 3)
+					var pr := _vn(p * 0.07 + Vector2(40.0, 13.0), 9)
+					if pr > 0.84:
+						zone = 3
+					elif pt > 0.6:
+						zone = 1
+					elif pt < 0.36:
+						zone = 2
+					# poças: manchas pequenas sem grama (o chão escuro aparece)
+					if puddle_gaps and _vn(p * 0.19 + Vector2(7.0, 91.0), 5) > 0.86:
+						continue
 				var gy := 0.0
 				if height_fn.is_valid():
 					gy = height_fn.call(p)
@@ -104,11 +127,24 @@ func build() -> void:
 				# eixo Y da instância = lâmina (direção e comprimento)
 				var lean := rng.randf_range(-max_lean, max_lean)
 				var tilt := rng.randf_range(-max_lean, max_lean) * 0.5
-				var up := Vector3(sin(lean), cos(lean), sin(tilt)).normalized() * rng.randf_range(blade_length.x, blade_length.y)
+				var blen := rng.randf_range(blade_length.x, blade_length.y)
+				if zone == 1:
+					blen *= 1.9
+					lean *= 0.6
+				elif zone == 2:
+					blen *= 0.65
+				var up := Vector3(sin(lean), cos(lean), sin(tilt)).normalized() * blen
 				var b := Basis(Vector3(0.05, 0, 0), up, Vector3(0, 0, 0.05))
 				xf.append(Transform3D(b, Vector3(p.x - r.get_center().x, gy, p.y - r.get_center().y)))
 				var c: Color
-				if rng.randf() < flower_ratio:
+				if zone == 3 and rng.randf() < 0.22:
+					# rosa: ponto vermelho ou rosado grande, no caule verde
+					c = (ROSES[rng.randi() % ROSES.size()] as Color).srgb_to_linear() * rng.randf_range(0.8, 1.0)
+					c.a = rng.randf_range(1.1, 1.6)
+				elif zone == 1:
+					c = (TALL[rng.randi() % TALL.size()] as Color).srgb_to_linear() * rng.randf_range(0.7, 1.0)
+					c.a = 0.9 if rng.randf() < 0.25 else 0.0   # sementes na ponta
+				elif rng.randf() < flower_ratio:
 					# orvalho e flores: só estas têm ponto na ponta
 					if not flower_colors.is_empty():
 						c = flower_colors[rng.randi() % flower_colors.size()]
@@ -121,6 +157,8 @@ func build() -> void:
 				else:
 					# lâmina comum: só o traço, sem ponto (senão o campo vira alfinetes)
 					c = palette[rng.randi() % palette.size()] * rng.randf_range(0.5, 1.0)
+					if zone == 2:
+						c *= 0.55
 					c.a = 0.0
 				cols.append(c)
 			var mm := MultiMesh.new()
@@ -141,6 +179,20 @@ func build() -> void:
 			mmi.set_meta("ascii_no_twin", true)
 			mmi.custom_aabb = AABB(Vector3(-r.size.x * 0.5 - 1, -0.1, -r.size.y * 0.5 - 1), Vector3(r.size.x + 2, 1.2 + top_y, r.size.y + 2))
 			add_child(mmi)
+
+## Ruído de valor preso ao mundo (puro: roda em qualquer thread).
+static func _h(ix: int, iz: int, sd: int) -> float:
+	var n := (ix * 374761393 + iz * 668265263 + sd * 982451653) & 0x7fffffff
+	n = (n ^ (n >> 13)) * 1274126177 & 0x7fffffff
+	return float(n & 0xffff) / 65535.0
+
+static func _vn(q: Vector2, sd: int) -> float:
+	var i := Vector2i(floori(q.x), floori(q.y))
+	var f := q - Vector2(i)
+	f = f * f * (Vector2(3, 3) - 2.0 * f)
+	var a := lerpf(_h(i.x, i.y, sd), _h(i.x + 1, i.y, sd), f.x)
+	var b := lerpf(_h(i.x, i.y + 1, sd), _h(i.x + 1, i.y + 1, sd), f.x)
+	return lerpf(a, b, f.y)
 
 func _excluded(p: Vector2) -> bool:
 	for e in exclude:

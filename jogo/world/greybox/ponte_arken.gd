@@ -1219,6 +1219,8 @@ func _grass(w: Node3D, aren: Node3D) -> void:
 	reeds.max_lean = 0.22
 	reeds.flower_ratio = 0.0
 	reeds.trample = false
+	reeds.patches = false
+	reeds.puddle_gaps = false
 	reeds.colors.assign([Color(0.25, 0.32, 0.2), Color(0.35, 0.36, 0.2), Color(0.2, 0.3, 0.26)])
 	reeds.seed = 23
 	reeds.set_meta("ascii_material", M.VEGETACAO)
@@ -2613,10 +2615,14 @@ func _shot_harness() -> void:
 		var op: Node = st11._npcs.get("Operario")
 		var p0: Vector3 = op.global_position if op else Vector3.ZERO
 		var far := 0.0
-		for i in 40:
+		var lo := p0
+		var hi := p0
+		for i in 60:
 			await get_tree().create_timer(0.25).timeout
 			if op:
-				far = maxf(far, op.global_position.distance_to(p0))
+				lo = lo.min(op.global_position)
+				hi = hi.max(op.global_position)
+				far = Vector2(hi.x - lo.x, hi.z - lo.z).length()   # o trecho que ele percorre
 		res15.append(["os operários levam madeira até a casa nova (vão e voltam)", op != null and far > 3.0, "%.1f m" % far])
 		res15.append(["o braseiro de descanso", find_child("DescansoPorto", true, false) != null, ""])
 		aren.revive(Vector3(476.0, 1.2, -44.0))

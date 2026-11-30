@@ -21,6 +21,10 @@ func _process(delta: float) -> void:
 		return
 	if body.scripted_dir.length() > 0.01:
 		return   # está andando (quem anda tem o próprio script)
+	for ch in body.get_children():
+		var sc: Script = ch.get_script()
+		if sc and (sc.resource_path.ends_with("point_walker.gd") or sc.resource_path.ends_with("road_walker.gd")):
+			return   # quem vai e volta não vira
 	var pl := get_tree().get_first_node_in_group("jogador") as Node3D
 	var goal := _home_yaw
 	if pl:

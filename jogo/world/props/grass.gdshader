@@ -122,6 +122,9 @@ void vertex() {
 	// sombras de nuvem: manchas grandes e suaves correndo com o vento
 	// (referência "fake shadows": o campo nunca fica de uma cor só)
 	tint *= 1.0 - 0.5 * cloud_shadow(base.xz);
+	// a rajada clareia a grama (as lâminas deitam e mostram o lado de cima,
+	// mais claro): faixas claras atravessando o campo (ref-vegetacao-3.jpg)
+	tint *= 1.0 + 0.3 * wind_gust(base.xz) * UV.y;
 	tint *= 1.0 - canopy_shadow(base.xz) * 0.85;
 	// gotas na ponta das lâminas: pontos azuis piscando com a chuva
 	if (UV2 != vec2(0.0) && ascii_rain > 0.01) {
