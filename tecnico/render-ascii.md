@@ -284,3 +284,23 @@ Regra: cada ambiente segue a descrição do roteiro, com o máximo de detalhe on
 - **Salmar (Cap. 6, §20 "falésias, praias rochosas e um farol"):** pedras roladas na linha da água (as de baixo, molhadas, mais escuras), faixa de algas da maré, poças de maré cercadas de pedra (grupo `poca`); sob o farol o relevo cai em falésia direto no mar (`TerrainGen.cliff_k`), com blocos caídos e espuma no pé e rochedos de pedras empilhadas na água. Pedras da costa ficam fora do reflexo (`LAYER_SEM_REFLEXO`): o reflexo de pedra na beira parecia pedra voando.
 - **Mar agitado em Salmar** (`world/props/surf.gd`, nó "Ondas"; pedido do usuário: "ondas fortes batendo nas pedras"): só roda com Aren na costa. Frentes de espuma vêm do largo em linha torta e rendada (pedaços com largura própria e vãos); no largo não aparecem (só a crista dos últimos ~6 m), quebram, sobem a areia, param e escorrem de volta. Ao passar por uma pedra do mar (grupo `rocha_mar`, meta = raio) ou bater na falésia, o mar explode em respingo (MultiMesh de gotas com gravidade). Som: o laço `mar` (área até a linha da praia, mais alto com chuva), o estrondo `onda` onde a onda quebra mais perto de Aren e `onda_pedra` no respingo (`Synth.wave_crash`). O clima manda: calmo uma onda a cada ~8,5 s; na tempestade a cada ~3,8 s, mais rápidas, sobem mais e o respingo é maior. Teste: `--ondas-test`.
 - **Grama sem grade** (pedido do usuário: "parece que a grama segue uma grade"): eram três fontes. (1) A zona da lâmina (capim alto, baixo, rosas, poça) era decidida por célula de meio metro com limiar seco: agora o ruído fica em cache por célula, mas a célula é escolhida com o ponto sacudido (±0,45 m) e o limiar varia por lâmina, então a borda da mancha sai esfarrapada (`grass_field._zone_noise`). (2) O ruído de valor puro deixa manchas alinhadas a x/z: as coordenadas das manchas de grama e das manchas de cinza (`TerrainGen.ash`) são giradas e entortadas por outro ruído; a borda da cinza ondula bem mais. (3) A grama sumia em encosta por célula de 1 m do chunk: agora a inclinação é a do ponto e o limite ondula. A beira da praia de Salmar também ondula (não é mais um z fixo).
+
+## 18. Tempo por lugar (pedido do usuário: tempo ligado ao lugar e ao roteiro)
+
+`world/ambience/weather.gd`, `PERFIS`: cada região sorteia o seu céu (pesos de limpo, nublado, chuva e tempestade) e anda um passo por troca até ele, com vento, névoa baixa em volta de Aren e cinza no ar próprios.
+
+| Região | Céu | Vento | Névoa | Cinza |
+|---|---|---|---|---|
+| Ponte de Arken | pesado (nublado e chuva) | 1,0 | leve | pouca (fogueiras do campo de batalha) |
+| Estrada de Veyr | misto | 1,0 | leve | quase nada |
+| Estrada das Cinzas | seco, nublado | 1,2 | — | muita, sempre (a chuva lava) |
+| Lúmen | aberto | 0,8 | — | — |
+| Porto Velho | garoa | 0,9 | do rio | — |
+| Halven | nunca abre | 0,6 | na baixada | do incêndio |
+| Salmar | aberto, vento do mar | 1,7 | — | — |
+
+- Ao mudar de região o tempo vai para o do lugar em 15 a 35 s. O roteiro manda na primeira chegada: Salmar abre o céu ("o ambiente muda"), Halven nunca chega limpo. A tempestade do abrigo (Cap. 2) continua forçada.
+- Tempo pedido de fora (`set_estado`: história, teste, tecla K) fica 2 min sem o lugar mexer.
+- Névoa: um plano de névoa (material 1) que segue Aren, rente ao chão onde ele pisa. Cinza: partículas de flocos girando com turbulência.
+
+Teste: `--tempo-test`.

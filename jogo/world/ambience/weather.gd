@@ -15,6 +15,26 @@ const OVERCAST := [0.0, 0.45, 0.75, 1.0]
 const RAIN := [0.0, 0.0, 0.6, 1.0]
 const WIND := [1.0, 1.3, 1.7, 2.6]
 
+## Tempo de cada lugar (pedido do usuário: "tempo ligado ao lugar e ao
+## roteiro"). pesos: chance de cada estado (limpo, nublado, chuva, tempestade);
+## vento: multiplica o vento; nevoa: névoa baixa em volta de Aren; cinza:
+## flocos de cinza no ar (a chuva lava).
+const PERFIS := {
+	# campo de batalha recente: céu pesado, fumaça e cinza das fogueiras
+	"ponte_arken": {"pesos": [0.25, 0.45, 0.25, 0.05], "vento": 1.0, "nevoa": 0.08, "cinza": 0.15},
+	"estrada_veyr": {"pesos": [0.35, 0.4, 0.2, 0.05], "vento": 1.0, "nevoa": 0.08, "cinza": 0.05},
+	# terra queimada: seca, cinza no ar o tempo todo (a tempestade do abrigo é forçada)
+	"estrada_cinzas": {"pesos": [0.35, 0.5, 0.12, 0.03], "vento": 1.2, "nevoa": 0.0, "cinza": 0.7},
+	"lumen": {"pesos": [0.5, 0.35, 0.15, 0.0], "vento": 0.8, "nevoa": 0.0, "cinza": 0.0},
+	# beira-rio úmida: garoa e neblina do rio
+	"porto_velho": {"pesos": [0.25, 0.4, 0.35, 0.0], "vento": 0.9, "nevoa": 0.12, "cinza": 0.0},
+	# a igreja inundada: sem sol, névoa na baixada, cinza do incêndio
+	"halven": {"pesos": [0.05, 0.55, 0.4, 0.0], "vento": 0.6, "nevoa": 0.2, "cinza": 0.2},
+	# roteiro §20: "o ambiente muda", "o trecho mais aberto": céu aberto, vento do mar
+	"salmar": {"pesos": [0.6, 0.25, 0.1, 0.05], "vento": 1.7, "nevoa": 0.0, "cinza": 0.0},
+}
+const PERFIL_PADRAO := {"pesos": [0.4, 0.35, 0.2, 0.05], "vento": 1.0, "nevoa": 0.0, "cinza": 0.0}
+
 @export var estado: Estado = Estado.LIMPO
 ## Troca automática de clima (segundos entre trocas). 0 desliga.
 @export var change_every := Vector2(120, 300)
@@ -37,6 +57,14 @@ var _next_change := 0.0
 var _next_bolt := 0.0
 var _flash_t := -1.0
 var _rng := RandomNumberGenerator.new()
+var _regiao := ""
+var _region_t := 0.0
+var _nevoa: Node3D
+var _cinza_fx: GPUParticles3D
+var nevoa := 0.0           # névoa do lugar, agora (0..1)
+var cinza := 0.0           # cinza no ar, agora (0..1)
+var _held := 0.0           # segundos em que o lugar não mexe no tempo pedido de fora
+var _chegou := {}          # lugares onde o roteiro já pediu o tempo da chegada
 
 const FLASH_KEYS := [[0.0, 1.0], [0.06, 0.15], [0.11, 0.85], [0.18, 0.3], [0.6, 0.0]]
 
@@ -47,22 +75,58 @@ func _ready() -> void:
 		_wind_base = Vector2(wind.strength, wind.gust_strength)
 	_rain_fx = _make_rain()
 	_splash_fx = _make_splashes()
+	_cinza_fx = _make_ash()
 	_next_change = _rng.randf_range(change_every.x, change_every.y)
 	_next_bolt = _rng.randf_range(lightning_every.x, lightning_every.y)
 	rain = RAIN[estado]
 	overcast = OVERCAST[estado]
 
-func set_estado(e: int) -> void:
+## hold: quem pede o tempo de fora (história, testes, tecla K) segura ele por
+## uns minutos antes de o lugar voltar a mandar.
+func set_estado(e: int, hold := true) -> void:
 	estado = posmod(e, 4) as Estado
+	if hold:
+		_held = 120.0
+		_next_change = maxf(_next_change, _rng.randf_range(change_every.x, change_every.y))
 
 func nome() -> String:
 	return NOMES[estado]
+
+func perfil() -> Dictionary:
+	return PERFIS.get(_regiao, PERFIL_PADRAO)
+
+## Mudou de região: o tempo vai para o do lugar logo (não na hora: uns segundos).
+## Na primeira chegada a alguns lugares o roteiro manda no céu.
+func _on_region(r: String) -> void:
+	_regiao = r
+	if _held > 0.0:
+		return
+	_next_change = minf(_next_change, _rng.randf_range(15.0, 35.0))
+	if _chegou.has(r):
+		return
+	_chegou[r] = true
+	match r:
+		"salmar":
+			set_estado(Estado.LIMPO, false)  # "o ambiente muda": a costa abre
+		"halven":
+			set_estado(maxi(int(estado), Estado.NUBLADO), false)
 
 func _process(delta: float) -> void:
 	# transições suaves (~6 s)
 	rain = move_toward(rain, RAIN[estado], delta / 6.0)
 	overcast = move_toward(overcast, OVERCAST[estado], delta / 6.0)
-	_wind_mult = move_toward(_wind_mult, WIND[estado], delta / 5.0)
+	_region_t -= delta
+	_held -= delta
+	if _region_t <= 0.0:
+		_region_t = 1.0
+		var cr: String = Cartography.regiao if Cartography else ""
+		if cr != _regiao:
+			_on_region(cr)
+	var pf := perfil()
+	_wind_mult = move_toward(_wind_mult, WIND[estado] * float(pf.vento), delta / 5.0)
+	nevoa = move_toward(nevoa, float(pf.nevoa) * (1.0 + 0.5 * overcast), delta / 10.0)
+	cinza = move_toward(cinza, float(pf.cinza) * (1.0 - rain), delta / 6.0)
+	_update_place_fx()
 	if change_every.y > 0.0:
 		_next_change -= delta
 		if _next_change <= 0.0:
@@ -108,14 +172,79 @@ func _process(delta: float) -> void:
 		sky.flash = f
 
 func _pick_next() -> void:
-	# o tempo muda aos poucos: vizinhos são mais prováveis
-	var r := _rng.randf()
+	# sorteia o tempo que o lugar pede e anda um passo até ele (o tempo muda
+	# aos poucos: de limpo não vai direto para tempestade)
+	var w: Array = perfil().pesos
+	var r := _rng.randf() * (float(w[0]) + float(w[1]) + float(w[2]) + float(w[3]))
+	var alvo := 0
+	for i in 4:
+		r -= float(w[i])
+		if r <= 0.0:
+			alvo = i
+			break
 	var e := int(estado)
-	if r < 0.45:
+	if alvo > e:
 		e += 1
-	elif r < 0.85:
+	elif alvo < e:
 		e -= 1
-	set_estado(clampi(e, 0, 3))
+	set_estado(e, false)
+
+## Névoa baixa e cinza no ar, em volta de Aren.
+func _update_place_fx() -> void:
+	if player == null:
+		return
+	if _nevoa == null and nevoa > 0.01:
+		var Mist := load("res://world/props/mist.gd")
+		_nevoa = Node3D.new()
+		_nevoa.set_script(Mist)
+		_nevoa.name = "NevoaDoLugar"
+		_nevoa.follow = player
+		add_child(_nevoa)
+		_nevoa._make(Vector2(90, 90), 0.6, Color(0.78, 0.8, 0.84), 0.0, 0.07, Vector2(0.03, 0.01), 0.52, 0.3, 1)
+	if _nevoa:
+		_nevoa.visible = nevoa > 0.01
+		(_nevoa._plane.material_override as ShaderMaterial).set_shader_parameter("density", nevoa)
+		# rente ao chão onde Aren pisa (o corpo fica ~0,9 m acima do pé)
+		_nevoa._plane.position.y = player.global_position.y - 0.9 + 0.5
+	var p := player.global_position
+	_cinza_fx.global_position = Vector3(p.x - 2.0, p.y + 7.0, p.z - 3.0)
+	_cinza_fx.amount_ratio = cinza
+	_cinza_fx.emitting = cinza > 0.02
+
+## Flocos de cinza caindo devagar, girando com o vento.
+func _make_ash() -> GPUParticles3D:
+	var gp := GPUParticles3D.new()
+	gp.name = "Cinza"
+	gp.amount = 500
+	gp.lifetime = 6.0
+	gp.local_coords = false
+	gp.visibility_aabb = AABB(Vector3(-24, -14, -20), Vector3(48, 18, 40))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(18, 2.0, 14)
+	pm.direction = Vector3(0.6, -1, 0.2)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 0.4
+	pm.initial_velocity_max = 1.0
+	pm.gravity = Vector3(0.25, -0.55, 0.08)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.6
+	pm.turbulence_noise_scale = 4.0
+	pm.angular_velocity_min = -90.0
+	pm.angular_velocity_max = 90.0
+	gp.process_material = pm
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.06, 0.01, 0.05)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.55, 0.53, 0.5)
+	bm.material = m
+	gp.draw_pass_1 = bm
+	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gp.set_meta("ascii_material", 1)
+	gp.emitting = false
+	add_child(gp)
+	return gp
 
 static func _flash_curve(t: float) -> float:
 	for i in FLASH_KEYS.size() - 1:

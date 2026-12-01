@@ -2761,6 +2761,7 @@ func _shot_harness() -> void:
 		# tempestade: mais ondas no mesmo tempo
 		cl18.set_estado(3)
 		surf.storm = 1.0
+		surf._wait = 0.0   # a onda que já estava marcada no calmo não conta
 		var w0: int = surf.stats.ondas
 		await get_tree().create_timer(16.0).timeout
 		res18.append(["na tempestade as ondas vêm mais seguidas", surf.stats.ondas - w0 > calm_waves, "%d calmo, %d tempestade" % [calm_waves, surf.stats.ondas - w0]])
@@ -2830,6 +2831,58 @@ func _shot_harness() -> void:
 			print("PORTOV %s  %s  %s" % ["OK    " if r15[1] else "FALHA ", r15[0], r15[2]])
 			ok15 += 1 if r15[1] else 0
 		print("PORTOV resultado: %d ok, %d falhas" % [ok15, res15.size() - ok15])
+	if "--tempo-test" in args:
+		# tempo por lugar: cada região sorteia o seu céu, névoa e cinza no ar
+		var cl21: Node = find_child("Clima", true, false)
+		var res21 := []
+		var sky21: Node = get_tree().get_first_node_in_group("tempo")
+		if sky21:
+			sky21.hour = 11.0
+		var sample := func(reg: String) -> float:
+			cl21._regiao = reg
+			var limpo := 0
+			cl21.estado = 1
+			for i in 400:
+				cl21._pick_next()
+				if cl21.estado == 0:
+					limpo += 1
+			return limpo / 400.0
+		var fs: float = sample.call("salmar")
+		var fh: float = sample.call("halven")
+		res21.append(["Salmar tem mais céu limpo que Halven", fs > fh + 0.2, "%.2f × %.2f" % [fs, fh]])
+		cl21._regiao = ""
+		# Cinzas: cinza no ar
+		aren.revive(Vector3(150.0, TerrainGen.height(150.0, -26.0) + 1.2, -26.0))
+		aren.rig.combatant.invulneravel = true
+		cl21.set_estado(1)
+		await get_tree().create_timer(9.0).timeout
+		res21.append(["na Estrada das Cinzas cai cinza", cl21.cinza > 0.4 and cl21._cinza_fx.emitting, "%.2f" % cl21.cinza])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_cinzas.png"))
+		cl21.set_estado(3)
+		await get_tree().create_timer(9.0).timeout
+		res21.append(["a chuva lava a cinza do ar", cl21.cinza < 0.15, "%.2f" % cl21.cinza])
+		# Halven: névoa na baixada
+		cl21.set_estado(1)
+		aren.revive(Vector3(450.0, TerrainGen.height(450.0, -50.0) + 1.2, -50.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(9.0).timeout
+		res21.append(["em Halven há névoa e o céu não abre", cl21.nevoa > 0.15 and cl21._nevoa != null and cl21._nevoa.visible, "névoa %.2f" % cl21.nevoa])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_halven.png"))
+		# Salmar: na primeira chegada a costa abre; o vento do mar é mais forte
+		cl21._held = 0.0
+		cl21.set_estado(2, false)
+		cl21._chegou.erase("salmar")
+		aren.revive(Vector3(445.0, TerrainGen.height(445.0, -135.0) + 1.2, -135.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(8.0).timeout
+		res21.append(["ao chegar em Salmar o céu abre", cl21.estado == 0, cl21.nome()])
+		res21.append(["o vento do mar é mais forte", cl21._wind_mult > 1.4, "%.2f" % cl21._wind_mult])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_salmar.png"))
+		var ok21 := 0
+		for r21 in res21:
+			print("TEMPO %s  %s  %s" % ["OK    " if r21[1] else "FALHA ", r21[0], r21[2]])
+			ok21 += 1 if r21[1] else 0
+		print("TEMPO resultado: %d ok, %d falhas" % [ok21, res21.size() - ok21])
 	if "--costa-vida-test" in args:
 		# Halven com sinais de vida e a costa de Salmar com gente trabalhando
 		var st20: Node = find_child("Mundo_Continuo", true, false)
