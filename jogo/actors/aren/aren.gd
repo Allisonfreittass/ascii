@@ -855,8 +855,8 @@ func _arm_ik(sh: Node3D, el: Node3D, target_world: Vector3, w: float) -> void:
 		return
 	var parent := sh.get_parent() as Node3D
 	var d := parent.global_transform.affine_inverse() * target_world - sh.position
-	var a := 0.31
-	var b := 0.33
+	var a: float = model.arm_up
+	var b: float = model.arm_low + 0.02
 	var dist := clampf(d.length(), 0.1, a + b - 0.01)
 	var bend := PI - acos(clampf((a * a + b * b - dist * dist) / (2.0 * a * b), -1.0, 1.0))
 	var alpha := asin(clampf(b * sin(bend) / dist, -1.0, 1.0))
@@ -945,6 +945,7 @@ func sever(part: String, push := Vector3.ZERO) -> void:
 	rb.global_transform = gt
 	node.get_parent().remove_child(node)
 	rb.add_child(node)
+	model.sever_piece(node, part)
 	node.transform = Transform3D.IDENTITY
 	var side := global_transform.basis.x * (1.0 if part == "braco" else -0.4)
 	rb.linear_velocity = push + side * 1.8 + Vector3(0, 3.5 if part == "cabeca" else 2.0, 0)
@@ -1021,6 +1022,7 @@ func _try_step(wanted: Vector3, delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_animate(delta)
+	model.sync_bones()
 
 ## Amostra periódica de 8 poses com Catmull-Rom (contínua e suave no laço).
 static func _cycle(keys: Array, p: float) -> float:

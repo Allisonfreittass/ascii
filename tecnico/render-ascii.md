@@ -324,3 +324,22 @@ Pedido do usuário: "Aren parece um monte de círculos; a mão é uma bola" e "o
 - **Fixos**: quem a história define (`"fixo": true`) não varia: Mara (roupa comum, cabelo longo) e Edran (batina longa, careca, barba grisalha, cruz de madeira no peito). Aren jogador nunca varia.
 
 Ver: `--elenco` (fila com a gente da vida do mundo, Mara, Edran e dois desertores; grava a imagem com e sem o filtro).
+
+## 21. Corpo de verdade (caminho B, pedido do usuário: "como o cara do exemplo fez os personagens")
+
+O boneco de cones e caixas deu lugar a modelos humanos com esqueleto, CC0, de Quaternius (`jogo/actors/modelos/`, `LICENCA.txt`): *Universal Base Characters* e *Modular Character Outfits – Fantasy* (versões gratuitas; texturas reduzidas a 1024 px).
+
+- **Roupas:** cavaleiros, Garran e desertores usam o patrulheiro (couro, malha e ombreira) com a nossa sobreveste com a cruz, o elmo, a capa e o escudo por cima; a gente comum, o camponês (homem ou mulher). A textura da roupa vira cinza (`*_cinza.png`) e a cor vem da aparência de cada um (túnica para o camponês, tom da malha para o soldado). Pele no tom sorteado.
+- **Cabeça:** o corpo da roupa não tem cabeça; ela é recortada do corpo-base (triângulos acima do ombro, a mesma pele de ossos). Cabelo (raspado, repartido, longo, coque), barba e sobrancelhas presos ao osso da cabeça, na cor sorteada; o elmo e o chapéu de ferro cobrem o cabelo.
+- **Animação continua por código** (`actors/aren/skinned_body.gd`): os pivôs de `aren_model.gd` ficam nas posições dos ossos; a cada quadro cada osso copia a rotação do seu pivô (com a diferença de repouso guardada no começo; os braços em T são baixados). Coxa e canela agora medem 0,425 e 0,452 m; o IK de duas mãos usa o braço do modelo. Dedos fechados em punho.
+- **Filtro:** o gêmeo de ID e o de raio-x usam a mesma pele e o mesmo esqueleto (`_follow_skin`), senão ficariam na pose de repouso.
+- **Decepar:** o osso da cabeça ou do braço some do corpo (escala ~0) e um pedaço simples voa no lugar.
+- O boneco antigo fica disponível com `"boneco": true` na aparência.
+
+**Roupa da época (pedido do usuário: "vê como os cavaleiros cruzados e o povo daquela época se vestia").** Referência: fim do séc. XII (cruzadas).
+- **Cavaleiro:** cota de malha da cabeça aos pés (o couro e o pano do patrulheiro tingidos no tom da malha; a ombreira de placa e as braçadeiras saíram, placa é do séc. XIV), saia de malha até o joelho, sobreveste branca com a cruz até o meio da canela, aberta na frente e atrás (para montar), cinto por cima; elmo fechado de topo quase plano com o camal (coifa de malha) no pescoço.
+- **Homem do povo:** túnica de lã até o joelho, cinto, meias de lã (calça) e sapato de couro com cores próprias; capuz com gola nos ombros (30% das pessoas), chapéu de palha, gorro ou feltro.
+- **Mulher do povo:** vestido até o tornozelo e véu de linho com a touca sob o queixo, cobrindo o cabelo (lista `MULHERES` em `aren_model.gd`). Mara mantém o cabelo solto (é dela), com o vestido longo.
+- **Edran:** batina até o tornozelo.
+- Cores: lã tingida em tons apagados (as cores de cada aparência).
+- Os modelos são carregados uma vez no começo (`SkinnedBody.warm()`), senão a primeira pessoa de cada tipo travava um quadro.

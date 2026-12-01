@@ -37,9 +37,11 @@ var meshes: Array[MeshInstance3D] = []
 var shield_arm: Node3D
 
 ## Comprimentos da perna (usados pela cinemática em aren.gd).
-const THIGH := 0.44
-const SHIN := 0.42
-const FOOT_H := 0.08
+## (medidas do corpo de verdade, actors/modelos: coxa 0,429 e canela 0,456 m
+## na escala 0,94/0,949)
+const THIGH := 0.425
+const SHIN := 0.4517
+const FOOT_H := 0.94 - THIGH - SHIN
 const HIP_Y := -0.9 + THIGH + SHIN + FOOT_H   # quadril com a perna esticada
 
 ## Pivôs para a animação.
@@ -60,6 +62,12 @@ var sword: Node3D
 var scabbard: Node3D
 var hand_mount: Node3D      # onde a espada fica na mão (filho do antebraço direito)
 const SWORD_IN_HAND := Transform3D(Basis.IDENTITY, Vector3(0, -0.31, 0))
+const SkinnedBody := preload("res://actors/aren/skinned_body.gd")
+## Corpo de verdade (skinned_body.gd); null no boneco antigo ("boneco": true).
+var sk: SkinnedBody
+## Comprimento do braço e do antebraço (o IK de duas mãos usa).
+var arm_up := 0.31
+var arm_low := 0.31
 
 func _opt(k: String, default: Variant) -> Variant:
 	return look.get(k, default)
@@ -71,6 +79,13 @@ func build(body: Node3D, aparencia := {}) -> void:
 	for k in cores:
 		set(k, cores[k])
 	var civil := _civil()
+	if not look.get("boneco", false):
+		_build_skinned(body)
+	else:
+		_build_boneco(body, civil)
+	_build_hand_side(body)
+
+func _build_boneco(body: Node3D, civil: bool) -> void:
 	root = _pivot(body, Vector3.ZERO)
 	pelvis = _pivot(root, Vector3(0, HIP_Y, 0))
 	var wid: float = _opt("largura", 1.0)
@@ -143,10 +158,165 @@ func build(body: Node3D, aparencia := {}) -> void:
 		shoulders.append(sh)
 		elbows.append(el)
 
+## Corpo de verdade: pivôs nas posições dos ossos do modelo, as peças de
+## cruzado (sobreveste, cruz, elmo, capa, escudo) por cima, e o modelo ligado.
+func _build_skinned(body: Node3D) -> void:
+	sk = SkinnedBody.new()
+	sk.prepare(look)
+	var civil := _civil()
+	root = _pivot(body, Vector3.ZERO)
+	var pp := sk.rest_pos("pelvis")
+	pelvis = _pivot(root, pp)
+	var pv := {"pelvis": pelvis}
+	for i in 2:
+		var side := "l" if i == 0 else "r"
+		var tp := sk.rest_pos("thigh_" + side)
+		var thigh := _pivot(pelvis, tp - pp)
+		var knee := _pivot(thigh, Vector3(0, -THIGH, 0))
+		var ankle := _pivot(knee, Vector3(0, -SHIN, 0))
+		thighs.append(thigh)
+		knees.append(knee)
+		ankles.append(ankle)
+		pv["thigh%d" % i] = thigh
+		pv["knee%d" % i] = knee
+		pv["ankle%d" % i] = ankle
+	var sp := sk.rest_pos("spine_01")
+	torso = _pivot(pelvis, sp - pp)
+	pv["torso"] = torso
+	var dy := 0.06 - (sp.y - pp.y)   # as peças foram feitas com o tronco 6 cm acima do quadril
+	var acc := _pivot(torso, Vector3(0, dy, 0))
+	# abas (pivôs que a animação move): pano da sobreveste só no cavaleiro
+	# a saia de pano que a perna empurra (pivôs da animação):
+	#   cavaleiro: sobreveste até o meio da canela, aberta na frente e atrás
+	#   (montaria), por cima da cota de malha que desce até o joelho;
+	#   homem do povo: túnica até o joelho, de lã; mulher: vestido até o tornozelo
+	var woman: bool = civil and (_opt("saia", false) or _opt("mulher", false) or _opt("cabelo_longo", false))
+	for front in [true, false]:
+		var flap := _pivot(pelvis, Vector3(0, 0.04, -0.15 if front else 0.15))
+		if _opt("cruz", true) and not civil:
+			var m := _strip(0.23, 0.15, 0.29, 0.2, 0.7, 110.0, 180.0 if front else 0.0)
+			_mesh(flap, m, Vector3.ZERO, WHITE, PERSONAGEM)
+			var mail := _strip(0.215, 0.14, 0.25, 0.17, 0.42, 150.0, 180.0 if front else 0.0)
+			_mesh(flap, mail, Vector3(0, 0.0, 0.012 if front else -0.012), MAIL, PERSONAGEM)
+		elif civil:
+			var ln := 0.86 if woman or _opt("tunica_longa", false) else 0.44
+			var wid2 := 0.3 if woman else 0.25
+			var tun := _strip(0.2, 0.14, wid2, wid2 * 0.7, ln, 125.0, 180.0 if front else 0.0)
+			_mesh(flap, tun, Vector3.ZERO, WHITE, PERSONAGEM)
+			var hem2 := _strip(wid2, wid2 * 0.7, wid2 + 0.005, wid2 * 0.7 + 0.005, 0.04, 125.0, 180.0 if front else 0.0)
+			_mesh(flap, hem2, Vector3(0, -ln + 0.04, 0), WHITE.darkened(0.3), PERSONAGEM)
+		flaps.append(flap)
+	if not civil and _opt("cruz", true):
+		# sobreveste branca com a cruz por cima do couro, presa no cinto
+		var tab := _cone(acc, 0.24, 0.22, 0.5, Vector3(0, 0.24, 0), WHITE, PERSONAGEM)
+		tab.scale = Vector3(1.0, 1.0, 0.78)
+		for side2 in [-1.0, 1.0]:
+			var z: float = side2 * 0.176
+			_box(acc, Vector3(0.1, 0.42, 0.012), Vector3(0, 0.24, z), RED, INSIGNIA)
+			_box(acc, Vector3(0.32, 0.1, 0.012), Vector3(0, 0.32, z + side2 * 0.004), RED, INSIGNIA)
+		var belt := TorusMesh.new()
+		belt.inner_radius = 0.2
+		belt.outer_radius = 0.255
+		var bl := _mesh(acc, belt, Vector3(0, 0.0, 0), LEATHER, ARMADURA)
+		bl.scale = Vector3(1.0, 0.7, 0.8)
+		_box(acc, Vector3(0.08, 0.065, 0.03), Vector3(0, 0.0, -0.2), STEEL, ARMADURA)
+	if civil:
+		# (o avental de caixa ficava boiando na frente do corpo de verdade: sai)
+		if _opt("cruz", false):
+			_box(acc, Vector3(0.03, 0.12, 0.012), Vector3(0, 0.36, -0.15), Color(0.5, 0.36, 0.2), PERSONAGEM)
+			_box(acc, Vector3(0.08, 0.025, 0.012), Vector3(0, 0.39, -0.15), Color(0.5, 0.36, 0.2), PERSONAGEM)
+	var hp := sk.rest_pos("Head")
+	head = _pivot(torso, hp - sp)
+	pv["head"] = head
+	var hacc := _pivot(head, Vector3(0, -0.04, 0))
+	_head_gear(hacc, civil)
+	for i in 2:
+		var side3 := "l" if i == 0 else "r"
+		var up := sk.rest_pos("upperarm_" + side3)
+		var lo := sk.rest_pos("lowerarm_" + side3)
+		var ha := sk.rest_pos("hand_" + side3)
+		arm_up = up.distance_to(lo)
+		arm_low = lo.distance_to(ha) + 0.07   # até o meio da palma
+		var sh := _pivot(torso, up - sp)
+		var el := _pivot(sh, Vector3(0, -arm_up, 0))
+		shoulders.append(sh)
+		elbows.append(el)
+		pv["sh%d" % i] = sh
+		pv["el%d" % i] = el
+	sk.attach(root, pv)
+	var mid := int(look.material) if look.has("material") else PERSONAGEM
+	for mi in sk.meshes:
+		mi.set_meta("ascii_material", mid)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.layers = 1 | (1 << (LAYER_PERSONAGEM - 1))
+		meshes.append(mi)
+
+## O que vai na cabeça por cima do modelo: elmo fechado, chapéu de ferro ou o
+## chapéu de quem não é soldado.
+func _head_gear(h: Node3D, civil: bool) -> void:
+	var elmo: String = _opt("elmo", "fechado")
+	if elmo == "fechado":
+		# elmo fechado de topo quase plano (fim do séc. XII), sobre o camal
+		_cone(h, 0.142, 0.15, 0.3, Vector3(0, 0.17, 0.01), PLATE, ARMADURA, 0.35)
+		_cone(h, 0.09, 0.142, 0.06, Vector3(0, 0.35, 0.01), PLATE, ARMADURA, 0.35)
+		_cone(h, 0.175, 0.185, 0.12, Vector3(0, -0.04, 0.01), MAIL, PERSONAGEM)   # camal (coifa de malha) no pescoço
+		_box(h, Vector3(0.24, 0.035, 0.02), Vector3(0, 0.22, -0.137), Color.BLACK, SOMBRA)
+		_box(h, Vector3(0.035, 0.12, 0.02), Vector3(0, 0.13, -0.142), Color.BLACK, SOMBRA)
+		_box(h, Vector3(0.025, 0.13, 0.025), Vector3(0, 0.53, 0.01), WHITE, PERSONAGEM)
+		_box(h, Vector3(0.09, 0.025, 0.025), Vector3(0, 0.55, 0.01), WHITE, PERSONAGEM)
+	elif elmo == "chapeu" and not civil:
+		var brim := _cone(h, 0.17, 0.28, 0.05, Vector3(0, 0.25, 0.01), PLATE, ARMADURA)
+		(brim.mesh as CylinderMesh).radial_segments = 10
+		_cone(h, 0.07, 0.17, 0.14, Vector3(0, 0.33, 0.01), PLATE, ARMADURA)
+	elif civil and _opt("mulher", false) and not _opt("cabelo_longo", false):
+		# véu de linho por cima do cabelo e a barbicha (touca) sob o queixo
+		var veil := _sphere(h, 0.155, Vector3(0, 0.2, 0.035), Color(0.88, 0.85, 0.76), PERSONAGEM)
+		veil.scale = Vector3(1.05, 1.0, 1.08)
+		var drape := _cone(h, 0.14, 0.2, 0.3, Vector3(0, 0.02, 0.07), Color(0.88, 0.85, 0.76), PERSONAGEM)
+		drape.scale = Vector3(1.0, 1.0, 0.75)
+		var chin := _cone(h, 0.1, 0.12, 0.1, Vector3(0, 0.05, -0.02), Color(0.9, 0.88, 0.8), PERSONAGEM)
+		chin.scale = Vector3(1.0, 1.0, 0.9)
+	else:
+		if civil and _opt("capuz", false):
+			# capuz de lã com a gola nos ombros (o chaperon dos camponeses)
+			var hood := _sphere(h, 0.16, Vector3(0, 0.2, 0.04), WHITE.darkened(0.3), PERSONAGEM)
+			hood.scale = Vector3(1.05, 1.05, 1.12)
+			var cape2 := _cone(h, 0.12, 0.3, 0.14, Vector3(0, -0.06, 0.02), WHITE.darkened(0.3), PERSONAGEM)
+			cape2.scale = Vector3(1.0, 1.0, 0.85)
+		match String(_opt("chapeu", "")):
+			"palha":
+				var b2 := _cone(h, 0.19, 0.3, 0.03, Vector3(0, 0.27, 0.01), Color(0.78, 0.68, 0.42), PERSONAGEM)
+				(b2.mesh as CylinderMesh).radial_segments = 10
+				_cone(h, 0.1, 0.14, 0.12, Vector3(0, 0.33, 0.01), Color(0.78, 0.68, 0.42), PERSONAGEM)
+			"gorro":
+				var g := _cone(h, 0.05, 0.14, 0.15, Vector3(0, 0.3, 0.03), WHITE.darkened(0.4), PERSONAGEM)
+				g.rotation.x = 0.3
+			"feltro":
+				_cone(h, 0.23, 0.23, 0.025, Vector3(0, 0.27, 0.01), LEATHER.lightened(0.1), PERSONAGEM)
+				_cone(h, 0.11, 0.13, 0.11, Vector3(0, 0.33, 0.01), LEATHER.lightened(0.1), PERSONAGEM)
+
+## Pedaço que voa quando a cabeça ou o braço é decepado (o osso some do corpo).
+func sever_piece(node: Node3D, part: String) -> void:
+	if sk == null:
+		return
+	sk.hide_part(part)
+	var skin: Color = _opt("pele", Color(0.78, 0.62, 0.5))
+	if part == "cabeca":
+		var f := _sphere(node, 0.11, Vector3(0, 0.12, 0), skin, PERSONAGEM)
+		f.scale = Vector3(0.9, 1.15, 1.0)
+	else:
+		_capsule(node, 0.065, arm_up + 0.05, Vector3(0, -arm_up * 0.5, 0), WHITE.darkened(0.3), PERSONAGEM)
+
+## Atualiza os ossos (aren.gd chama depois de animar).
+func sync_bones() -> void:
+	if sk:
+		sk.sync(root)
+
+func _build_hand_side(body: Node3D) -> void:
 	# espada longa na mão direita (ponta para baixo, ao longo de -y do pivô):
 	# pomo de disco, punho enrolado em couro, guarda com quilhões inclinados,
 	# lâmina de seção losango que afina até a ponta, com sulco central escuro
-	hand_mount = _pivot(elbows[1], Vector3(0, -0.31, 0))
+	hand_mount = _pivot(elbows[1], Vector3(0, -arm_low, 0))
 	sword = _pivot(hand_mount, Vector3.ZERO)
 	sword.set_meta("ascii_material", METAL)
 	var pommel := _cone(sword, 0.045, 0.045, 0.03, Vector3(0, 0.15, 0), STEEL, METAL)
@@ -209,7 +379,7 @@ func _letter() -> void:
 		var tip := _box(torso, Vector3(0.12, 0.05, 0.01), Vector3(-0.22, 0.05, -0.17), Color(0.95, 0.92, 0.82), PERSONAGEM)
 		tip.rotation.z = 0.15
 		return
-	var letter := _box(elbows[0], Vector3(0.24, 0.015, 0.18), Vector3(0, -0.34, -0.09), Color(0.95, 0.92, 0.82), PERSONAGEM)
+	var letter := _box(elbows[0], Vector3(0.24, 0.015, 0.18), Vector3(0, -arm_low - 0.03, -0.09), Color(0.95, 0.92, 0.82), PERSONAGEM)
 	letter.rotation.x = -0.4
 
 func _rest_of_build(body: Node3D) -> void:
@@ -453,6 +623,10 @@ static func _blade_mesh(length: float, w: float, t: float) -> ArrayMesh:
 func _civil() -> bool:
 	return int(look.get("material", -1)) == 24 or look.get("roupa", "") == "civil"
 
+## Mulheres da vida do mundo (vestido longo e véu; roteiro: fim do séc. XII).
+const MULHERES := ["Comerciante", "Companheira", "Conselheira", "MaeIvar", "Menina", "MoradoraAldeia", "MulherDoPao",
+	"Peixeira", "Salgadeira", "Seris", "Viajante2", "Moradora", "Odile", "Brenna", "Ysra", "CriancaPraia2", "Crianca2"]
+
 ## Variação por pessoa (pedido do usuário: "diferenciar um do outro"). Sorteada
 ## pelo nome do corpo, sempre a mesma; só preenche o que a aparência não diz.
 func _vary(body: Node3D) -> void:
@@ -466,6 +640,8 @@ func _vary(body: Node3D) -> void:
 		return
 	if not _civil() or body.get("is_player") == true or look.get("fixo", false):
 		return
+	if String(body.name) in MULHERES:
+		look.mulher = true
 	var skins := [Color(0.86, 0.7, 0.58), Color(0.78, 0.62, 0.5), Color(0.68, 0.5, 0.38), Color(0.55, 0.39, 0.28), Color(0.42, 0.29, 0.2)]
 	var hairs := [Color(0.08, 0.06, 0.05), Color(0.18, 0.12, 0.08), Color(0.32, 0.22, 0.13), Color(0.45, 0.24, 0.12), Color(0.55, 0.53, 0.5), Color(0.82, 0.8, 0.76)]
 	if not look.has("pele"):
@@ -477,6 +653,7 @@ func _vary(body: Node3D) -> void:
 	var saia: bool = look.get("saia", false) or look.get("cabelo_longo", false)
 	if not look.has("cabelo_estilo") and not look.get("cabelo_longo", false):
 		look.cabelo_estilo = ["curto", "curto", "careca", "rabo", "coque", "desgrenhado"][rng.randi() % 6]
+	saia = saia or look.get("mulher", false)
 	if not look.has("barba") and not saia:
 		look.barba = rng.randf() < 0.45
 	if not look.has("avental"):
@@ -485,7 +662,7 @@ func _vary(body: Node3D) -> void:
 		look.chapeu = ["palha", "gorro", "feltro"][rng.randi() % 3]
 	elif not look.has("chapeu") and rng.randf() < 0.2:
 		look.chapeu = "gorro"
-	if not look.has("capuz") and not look.has("chapeu") and rng.randf() < 0.12:
+	if not look.has("capuz") and not look.has("chapeu") and rng.randf() < 0.3:
 		look.capuz = true
 	# calça e bota com cor própria (antes a pessoa inteira era de um tom só)
 	if not look.get("cor_unica", false):

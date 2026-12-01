@@ -327,6 +327,7 @@ var _lp_seed := 0
 var _greybox := "--greybox" in OS.get_cmdline_user_args()
 
 func _ready() -> void:
+	preload("res://actors/aren/skinned_body.gd").warm()   # corpos de verdade carregados uma vez
 	rng.seed = 7
 	_environment()
 	var wind := Node.new()
@@ -2267,6 +2268,8 @@ func _shot_harness() -> void:
 		looks.append(["Mara", load("res://world/stream/salmar.gd").mara_look()])
 		for n in load("res://world/stream/halven.gd").npcs():
 			looks.append([n.nome, n.look])
+		looks.append(["ArenCopia", {"carta": false}])
+		looks.append(["Garran", {"material": 20, "carta": false, "cores": {"WHITE": Color(0.3, 0.28, 0.26), "MAIL": Color(0.35, 0.34, 0.33), "PLATE": Color(0.2, 0.2, 0.22)}}])
 		looks.append(["Desertor", load("res://world/stream/world_streamer.gd").enemy_look("espadachim")])
 		looks.append(["Brutamontes", load("res://world/stream/world_streamer.gd").enemy_look("brutamontes")])
 		var i := 0

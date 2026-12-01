@@ -349,6 +349,14 @@ func _resize() -> void:
 ## O material vem do metadado "ascii_material" do nó ou do ancestral mais próximo.
 ## Nós com o metadado "ascii_no_twin" (a grama) ficam de fora: o chão embaixo
 ## deles já dá o ID.
+## Gêmeo de malha com esqueleto (corpo de verdade): usa a mesma pele e o mesmo
+## esqueleto, senão fica parado na pose de repouso.
+static func _follow_skin(src: MeshInstance3D, twin: MeshInstance3D) -> void:
+	if src.skin == null or src.skeleton.is_empty():
+		return
+	twin.skin = src.skin
+	twin.skeleton = NodePath("../" + String(src.skeleton))
+
 func _make_id_twins(node: Node, inherited: int) -> void:
 	var m := inherited
 	if node.has_meta("ascii_material"):
@@ -361,6 +369,7 @@ func _make_id_twins(node: Node, inherited: int) -> void:
 		if src is MeshInstance3D:
 			twin = MeshInstance3D.new()
 			twin.mesh = src.mesh
+			_follow_skin(src as MeshInstance3D, twin as MeshInstance3D)
 		else:
 			twin = MultiMeshInstance3D.new()
 			twin.multimesh = src.multimesh
@@ -374,6 +383,7 @@ func _make_id_twins(node: Node, inherited: int) -> void:
 		if materials.get_def(m).halo and src is MeshInstance3D:
 			var xr := MeshInstance3D.new()
 			xr.mesh = (src as MeshInstance3D).mesh
+			_follow_skin(src as MeshInstance3D, xr)
 			xr.set_meta("ascii_twin", true)
 			xr.layers = 1 << (XRAY_LAYER - 1)
 			xr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
