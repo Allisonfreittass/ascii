@@ -1,4 +1,4 @@
-# Mapas pintados no ChatGPT
+# Mapas pintados (Gemini ou ChatGPT)
 
 Cada região ganha um mapa pintado à mão. No jogo, a imagem fica escondida
 (pergaminho em branco) e vai aparecendo conforme Aren desenha: o que ele só
@@ -9,7 +9,7 @@ nomes em português e o nome só deve aparecer quando Aren conhece o lugar).
 ## Como fazer
 
 1. Comece pela **Ponte de Arken** (`guias/1_ponte_arken.png`).
-2. No ChatGPT, anexe a guia e cole o **prompt base** com o bloco da região.
+2. No Gemini (ou no ChatGPT), anexe a guia e cole o **prompt base** com o bloco da região.
 3. Peça ajustes até gostar. Esse primeiro vira a referência de estilo.
 4. Nas outras regiões, anexe **duas imagens**: a guia da região e o mapa da
    Ponte de Arken pronto, e acrescente ao prompt:
@@ -51,6 +51,7 @@ REGRAS IMPORTANTES
   branco puro = sobra fora da região: pinte como continuação natural do terreno vizinho.
 - Não mova, não espelhe e não acrescente rios, lagos, costas ou estradas que não estão na guia. O norte é para cima.
 - Mesma proporção da imagem-guia.
+- A guia é só a planta: nenhuma área de cor chapada dela pode sobrar no mapa pronto; tudo vira desenho e aquarela sobre o pergaminho.
 
 REGIÃO
 [cole aqui o bloco da região]
