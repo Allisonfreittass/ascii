@@ -2257,6 +2257,48 @@ func _shot_harness() -> void:
 		for i in 12:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_mapa.png"))
+	if "--elenco" in args:
+		# fila de gente lado a lado para comparar os figurinos (polimento, backlog 22)
+		var looks := []
+		for n in load("res://world/stream/porto_life.gd").npcs() + load("res://world/stream/salmar_life.gd").npcs() + load("res://world/stream/halven_life.gd").npcs():
+			looks.append([n.nome, n.look])
+		for n in load("res://world/stream/salmar.gd").npcs():
+			looks.append([n.nome, n.look])
+		looks.append(["Mara", load("res://world/stream/salmar.gd").mara_look()])
+		for n in load("res://world/stream/halven.gd").npcs():
+			looks.append([n.nome, n.look])
+		looks.append(["Desertor", load("res://world/stream/world_streamer.gd").enemy_look("espadachim")])
+		looks.append(["Brutamontes", load("res://world/stream/world_streamer.gd").enemy_look("brutamontes")])
+		var i := 0
+		for lk in looks:
+			var b := CharacterBody3D.new()
+			b.name = lk[0]
+			b.set_script(load("res://actors/aren/aren.gd"))
+			b.is_player = false
+			b.combat_enabled = false
+			b.aparencia = lk[1]
+			b.position = Vector3(-7.5 + (i % 8) * 2.1, 1.2, 16.0 + (i / 8) * 2.6)
+			b.rotation.y = PI   # de frente para a câmera
+			var cs := CollisionShape3D.new()
+			cs.shape = CapsuleShape3D.new()
+			b.add_child(cs)
+			add_child(b)
+			var vw := _view()
+			if vw:
+				vw._make_id_twins(b, 6)
+			i += 1
+		aren.global_position = Vector3(0, 1.2, 23.5)
+		var rz2 := find_child("CameraRig", false, false)
+		if rz2:
+			rz2.size = 11.0
+		await get_tree().create_timer(2.5).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_elenco.png"))
+		_key(KEY_F9)   # a cena crua, sem o filtro
+		for k in 5:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_elenco_cru.png"))
+		get_tree().quit()
+		return
 	if "--mapa-pintado-test" in args:
 		# mapa pintado (cartografia.md §11): a pintura aparece só onde Aren
 		# conhece ou andou; andar revela mais

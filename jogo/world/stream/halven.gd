@@ -25,7 +25,7 @@ static func places() -> Array:
 	]
 
 static func npcs() -> Array:
-	var look := {"material": 24, "elmo": "nenhum", "cruz": true, "carta": false, "escudo_costas": false, "capa": false, "ombreiras": false,
+	var look := {"material": 24, "fixo": true, "tunica_longa": true, "cabelo_estilo": "careca", "barba": true, "cabelo": Color(0.5, 0.48, 0.45), "elmo": "nenhum", "cruz": true, "carta": false, "escudo_costas": false, "capa": false, "ombreiras": false,
 		"cores": {"WHITE": Color(0.2, 0.19, 0.2), "MAIL": Color(0.25, 0.24, 0.26), "PLATE": Color(0.18, 0.17, 0.18)}}
 	return [{"nome": "Edran", "p": ALTAR + Vector2(0.0, 2.2), "rot": 0.0, "knot": "cap5_edran", "prompt": "falar com o capelão", "look": look}]
 

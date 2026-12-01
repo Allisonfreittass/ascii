@@ -65,105 +65,81 @@ func _opt(k: String, default: Variant) -> Variant:
 	return look.get(k, default)
 
 func build(body: Node3D, aparencia := {}) -> void:
-	look = aparencia
+	look = aparencia.duplicate()
+	_vary(body)
 	var cores: Dictionary = look.get("cores", {})
 	for k in cores:
 		set(k, cores[k])
+	var civil := _civil()
 	root = _pivot(body, Vector3.ZERO)
 	pelvis = _pivot(root, Vector3(0, HIP_Y, 0))
+	var wid: float = _opt("largura", 1.0)
 
-	# pernas: coxa de malha (cápsula), joelheira, greva cônica, sapato arredondado
+	# pernas: armadura (coxa de malha, joelheira em placa com asa, greva,
+	# sapato em lâminas) ou roupa comum (calça e bota de couro)
 	for s in [-1.0, 1.0]:
-		var thigh := _pivot(pelvis, Vector3(s * 0.13, 0, 0))
-		_capsule(thigh, 0.105, THIGH + 0.12, Vector3(0, -THIGH * 0.5, 0), MAIL, PERSONAGEM)
+		var thigh := _pivot(pelvis, Vector3(s * 0.13 * wid, 0, 0))
 		var knee := _pivot(thigh, Vector3(0, -THIGH, 0))
-		_sphere(knee, 0.085, Vector3(0, 0, -0.06), PLATE, ARMADURA)
-		_cone(knee, 0.098, 0.075, SHIN, Vector3(0, -SHIN * 0.5, 0), PLATE, ARMADURA)
 		var ankle := _pivot(knee, Vector3(0, -SHIN, 0))
-		var foot := _sphere(ankle, 0.09, Vector3(0, -0.04, -0.07), PLATE, ARMADURA)
-		foot.scale = Vector3(1.0, 0.55, 1.85)
+		if civil:
+			_capsule(thigh, 0.1 * wid, THIGH + 0.12, Vector3(0, -THIGH * 0.5, 0), MAIL, PERSONAGEM)
+			_cone(knee, 0.085, 0.075, SHIN * 0.55, Vector3(0, -SHIN * 0.27, 0), MAIL, PERSONAGEM)
+			var boot := _cone(knee, 0.082, 0.078, SHIN * 0.5, Vector3(0, -SHIN * 0.76, 0), PLATE, PERSONAGEM)
+			boot.scale = Vector3(1.0, 1.0, 0.95)
+			_box(ankle, Vector3(0.11, 0.07, 0.24), Vector3(0, -0.045, -0.055), PLATE, PERSONAGEM)
+		else:
+			_capsule(thigh, 0.105, THIGH + 0.12, Vector3(0, -THIGH * 0.5, 0), MAIL, PERSONAGEM)
+			# joelheira (poleyn): placa curva com a asa do lado de fora
+			var pk := _box(knee, Vector3(0.14, 0.12, 0.05), Vector3(0, 0.01, -0.085), PLATE, ARMADURA)
+			pk.rotation.x = 0.25
+			var wing := _box(knee, Vector3(0.03, 0.1, 0.09), Vector3(s * 0.075, 0.0, -0.05), PLATE, ARMADURA)
+			wing.rotation.y = s * 0.5
+			_cone(knee, 0.098, 0.075, SHIN, Vector3(0, -SHIN * 0.5, 0), PLATE, ARMADURA)
+			# sapato de placa em lâminas que se sobrepõem até o bico
+			_box(ankle, Vector3(0.13, 0.07, 0.13), Vector3(0, -0.045, -0.015), PLATE, ARMADURA)
+			var l1 := _box(ankle, Vector3(0.12, 0.055, 0.09), Vector3(0, -0.055, -0.1), PLATE, ARMADURA)
+			l1.rotation.x = 0.12
+			var toe := _box(ankle, Vector3(0.095, 0.04, 0.08), Vector3(0, -0.065, -0.17), PLATE, ARMADURA)
+			toe.rotation.x = 0.25
 		thighs.append(thigh)
 		knees.append(knee)
 		ankles.append(ankle)
 
-	# abas da sobreveste: faixas curvas na frente e atrás, empurradas pelas coxas
+	# abas: da sobreveste (cavaleiro) ou da túnica (roupa comum)
 	for front in [true, false]:
 		var flap := _pivot(pelvis, Vector3(0, 0.04, -0.17 if front else 0.17))
-		var m := _strip(0.25, 0.17, 0.29, 0.2, 0.52, 110.0, 180.0 if front else 0.0)
+		var long: float = 0.52 if not civil else (0.62 if _opt("tunica_longa", false) else 0.4)
+		var m := _strip(0.25 * wid, 0.17, 0.29 * wid, 0.2, long, 110.0, 180.0 if front else 0.0)
 		_mesh(flap, m, Vector3.ZERO, WHITE, PERSONAGEM)
-		var hem := _strip(0.29, 0.2, 0.295, 0.205, 0.05, 110.0, 180.0 if front else 0.0)
-		_mesh(flap, hem, Vector3(0, -0.47, 0), RED, INSIGNIA)
+		var hem := _strip(0.29 * wid, 0.2, 0.295 * wid, 0.205, 0.05, 110.0, 180.0 if front else 0.0)
+		_mesh(flap, hem, Vector3(0, -long + 0.05, 0), RED if not civil else WHITE.darkened(0.35), INSIGNIA if not civil else PERSONAGEM)
 		flaps.append(flap)
 
-	# tronco em barril: malha, sobreveste por cima, cruz grande, cinto (toro) com fivela
 	torso = _pivot(pelvis, Vector3(0, 0.06, 0))
-	var chest := _cone(torso, 0.27, 0.22, 0.58, Vector3(0, 0.27, 0), MAIL, PERSONAGEM)
-	chest.scale = Vector3(1.0, 1.0, 0.68)
-	var tab := _cone(torso, 0.285, 0.245, 0.52, Vector3(0, 0.25, 0), WHITE, PERSONAGEM)
-	tab.scale = Vector3(1.0, 1.0, 0.7)
-	for side in ([-1.0, 1.0] if _opt("cruz", true) else []):
-		var z: float = side * 0.193
-		var v := _box(torso, Vector3(0.11, 0.46, 0.012), Vector3(0, 0.25, z), RED, INSIGNIA)
-		v.rotation.x = side * 0.05
-		_box(torso, Vector3(0.36, 0.11, 0.012), Vector3(0, 0.33, z + side * 0.004), RED, INSIGNIA)
-	var belt := TorusMesh.new()
-	belt.inner_radius = 0.22
-	belt.outer_radius = 0.285
-	var bl := _mesh(torso, belt, Vector3(0, 0.0, 0), LEATHER, ARMADURA)
-	bl.scale = Vector3(1.0, 0.7, 0.72)
-	var buckle := _sphere(torso, 0.05, Vector3(0, 0.0, -0.2), STEEL, ARMADURA)
-	buckle.scale = Vector3(1.2, 1.0, 0.4)
-	# camal de malha e manto branco sobre os ombros
-	_cone(torso, 0.15, 0.25, 0.18, Vector3(0, 0.6, 0), MAIL, PERSONAGEM)
-	var mantle := SphereMesh.new()
-	mantle.radius = 0.36
-	mantle.height = 0.3
-	var mt := _mesh(torso, mantle, Vector3(0, 0.52, 0.03), WHITE, PERSONAGEM)
-	mt.scale = Vector3(1.2, 0.6, 0.85)
-	# ombreiras de placa em camadas arredondadas
-	for s in ([-1.0, 1.0] if _opt("ombreiras", true) else []):
-		var pd := _sphere(torso, 0.17, Vector3(s * 0.34, 0.52, 0), PLATE, ARMADURA)
-		pd.scale = Vector3(1.0, 0.78, 1.1)
-		var lame := _sphere(torso, 0.15, Vector3(s * 0.39, 0.42, 0), PLATE, ARMADURA)
-		lame.scale = Vector3(0.9, 0.4, 1.05)
-		lame.rotation.z = s * -0.45
-
-	# elmo pontudo (sugarloaf), fenda e respiro escuros, cruz no topo
-	head = _pivot(torso, Vector3(0, 0.66, 0))
-	if _opt("elmo", "fechado") == "nenhum":
-		# cabeça descoberta: rosto, cabelo curto (ou longo, Mara)
-		var skin: Color = _opt("pele", Color(0.78, 0.62, 0.5))
-		var hair: Color = _opt("cabelo", Color(0.18, 0.12, 0.08))
-		var face := _sphere(head, 0.13, Vector3(0, 0.15, 0), skin, PERSONAGEM)
-		face.scale = Vector3(0.95, 1.1, 1.0)
-		var cap := _sphere(head, 0.14, Vector3(0, 0.2, 0.025), hair, PERSONAGEM)
-		cap.scale = Vector3(1.0, 0.85, 1.05)
-		if _opt("cabelo_longo", false):
-			var back := _cone(head, 0.12, 0.16, 0.42, Vector3(0, 0.02, 0.08), hair, PERSONAGEM)
-			back.scale = Vector3(1.0, 1.0, 0.6)
-	elif _opt("elmo", "fechado") == "chapeu":
-		# chapéu de ferro (kettle hat) de soldado comum, rosto à mostra
-		_sphere(head, 0.15, Vector3(0, 0.14, 0), MAIL, PERSONAGEM)
-		var brim := _cone(head, 0.17, 0.3, 0.06, Vector3(0, 0.22, 0), PLATE, ARMADURA)
-		brim.scale = Vector3(1, 1, 1)
-		_cone(head, 0.06, 0.17, 0.14, Vector3(0, 0.32, 0), PLATE, ARMADURA)
+	if civil:
+		_civil_torso(wid)
 	else:
-		_cone(head, 0.158, 0.168, 0.3, Vector3(0, 0.15, 0), PLATE, ARMADURA, 0.35)
-		_cone(head, 0.02, 0.158, 0.16, Vector3(0, 0.38, 0), PLATE, ARMADURA, 0.35)
-		_box(head, Vector3(0.26, 0.035, 0.02), Vector3(0, 0.2, -0.163), Color.BLACK, SOMBRA)
-		_box(head, Vector3(0.035, 0.12, 0.02), Vector3(0, 0.11, -0.168), Color.BLACK, SOMBRA)
-		_box(head, Vector3(0.025, 0.13, 0.025), Vector3(0, 0.51, 0), WHITE, PERSONAGEM)
-		_box(head, Vector3(0.09, 0.025, 0.025), Vector3(0, 0.53, 0), WHITE, PERSONAGEM)
+		_knight_torso()
 
-	# braços: malha em cima, braçal cônico e manopla arredondada
+	head = _pivot(torso, Vector3(0, 0.66, 0))
+	_head(civil)
+
+	# braços: malha e braçal com cotoveleira e manopla de dedos (cavaleiro) ou
+	# manga e mão à mostra (roupa comum)
 	for s in [-1.0, 1.0]:
-		var sh := _pivot(torso, Vector3(s * 0.35, 0.47, 0))
-		_capsule(sh, 0.078, 0.38, Vector3(0, -0.15, 0), MAIL, PERSONAGEM)
+		var sh := _pivot(torso, Vector3(s * 0.35 * wid, 0.47, 0))
 		var el := _pivot(sh, Vector3(0, -0.31, 0))
-		_sphere(el, 0.075, Vector3(0, 0, 0.02), PLATE, ARMADURA)
-		_cone(el, 0.078, 0.065, 0.26, Vector3(0, -0.13, 0), PLATE, ARMADURA)
-		var hand := _sphere(el, 0.072, Vector3(0, -0.3, 0), PLATE, ARMADURA)
-		hand.scale = Vector3(1.0, 1.2, 1.15)
+		if civil:
+			_capsule(sh, 0.075, 0.38, Vector3(0, -0.15, 0), WHITE, PERSONAGEM)
+			_cone(el, 0.07, 0.06, 0.22, Vector3(0, -0.11, 0), WHITE, PERSONAGEM)
+			_hand(el, s, _opt("pele", Color(0.78, 0.62, 0.5)), PERSONAGEM)
+		else:
+			_capsule(sh, 0.078, 0.38, Vector3(0, -0.15, 0), MAIL, PERSONAGEM)
+			# cotoveleira (couter): placa em leque atrás do cotovelo
+			var cp := _box(el, Vector3(0.11, 0.11, 0.04), Vector3(0, 0.0, 0.07), PLATE, ARMADURA)
+			cp.rotation.x = -0.3
+			_cone(el, 0.078, 0.065, 0.24, Vector3(0, -0.12, 0), PLATE, ARMADURA)
+			_hand(el, s, PLATE, ARMADURA)
 		shoulders.append(sh)
 		elbows.append(el)
 
@@ -469,3 +445,184 @@ static func _blade_mesh(length: float, w: float, t: float) -> ArrayMesh:
 				st.add_vertex(v)
 	st.generate_normals()
 	return st.commit()
+
+# ------------------------------------------------------------------ peças
+
+## Roupa comum: material 24 (gente da vida do mundo, Aren no prólogo) ou
+## "roupa": "civil". Sem malha, sem placa, sem sobreveste de cruzado.
+func _civil() -> bool:
+	return int(look.get("material", -1)) == 24 or look.get("roupa", "") == "civil"
+
+## Variação por pessoa (pedido do usuário: "diferenciar um do outro"). Sorteada
+## pelo nome do corpo, sempre a mesma; só preenche o que a aparência não diz.
+func _vary(body: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(String(body.name) + "|aparencia")
+	var mat := int(look.get("material", -1))
+	if mat == 18:
+		# desertores: uns mais largos, outros mais magros
+		if not look.has("largura"):
+			look.largura = rng.randf_range(0.92, 1.12)
+		return
+	if not _civil() or body.get("is_player") == true or look.get("fixo", false):
+		return
+	var skins := [Color(0.86, 0.7, 0.58), Color(0.78, 0.62, 0.5), Color(0.68, 0.5, 0.38), Color(0.55, 0.39, 0.28), Color(0.42, 0.29, 0.2)]
+	var hairs := [Color(0.08, 0.06, 0.05), Color(0.18, 0.12, 0.08), Color(0.32, 0.22, 0.13), Color(0.45, 0.24, 0.12), Color(0.55, 0.53, 0.5), Color(0.82, 0.8, 0.76)]
+	if not look.has("pele"):
+		look.pele = skins[rng.randi() % skins.size()]
+	if not look.has("cabelo"):
+		look.cabelo = hairs[rng.randi() % hairs.size()]
+	if not look.has("largura"):
+		look.largura = rng.randf_range(0.88, 1.2)
+	var saia: bool = look.get("saia", false) or look.get("cabelo_longo", false)
+	if not look.has("cabelo_estilo") and not look.get("cabelo_longo", false):
+		look.cabelo_estilo = ["curto", "curto", "careca", "rabo", "coque", "desgrenhado"][rng.randi() % 6]
+	if not look.has("barba") and not saia:
+		look.barba = rng.randf() < 0.45
+	if not look.has("avental"):
+		look.avental = rng.randf() < 0.25
+	if look.get("elmo", "nenhum") == "chapeu" and not look.has("chapeu"):
+		look.chapeu = ["palha", "gorro", "feltro"][rng.randi() % 3]
+	elif not look.has("chapeu") and rng.randf() < 0.2:
+		look.chapeu = "gorro"
+	if not look.has("capuz") and not look.has("chapeu") and rng.randf() < 0.12:
+		look.capuz = true
+	# calça e bota com cor própria (antes a pessoa inteira era de um tom só)
+	if not look.get("cor_unica", false):
+		var cores: Dictionary = (look.get("cores", {}) as Dictionary).duplicate()
+		var pants := [Color(0.3, 0.27, 0.22), Color(0.22, 0.22, 0.24), Color(0.36, 0.3, 0.2), Color(0.25, 0.28, 0.22), Color(0.4, 0.36, 0.3)]
+		var boots := [Color(0.22, 0.16, 0.11), Color(0.16, 0.13, 0.11), Color(0.3, 0.22, 0.15)]
+		cores.MAIL = pants[rng.randi() % pants.size()]
+		cores.PLATE = boots[rng.randi() % boots.size()]
+		look.cores = cores
+
+## Tronco do cavaleiro: malha, sobreveste com a cruz, cinto, gola e ombreiras
+## em lâminas de placa (antes eram esferas).
+func _knight_torso() -> void:
+	var chest := _cone(torso, 0.27, 0.22, 0.58, Vector3(0, 0.27, 0), MAIL, PERSONAGEM)
+	chest.scale = Vector3(1.0, 1.0, 0.68)
+	var tab := _cone(torso, 0.285, 0.245, 0.52, Vector3(0, 0.25, 0), WHITE, PERSONAGEM)
+	tab.scale = Vector3(1.0, 1.0, 0.7)
+	for side in ([-1.0, 1.0] if _opt("cruz", true) else []):
+		var z: float = side * 0.193
+		var v := _box(torso, Vector3(0.11, 0.46, 0.012), Vector3(0, 0.25, z), RED, INSIGNIA)
+		v.rotation.x = side * 0.05
+		_box(torso, Vector3(0.36, 0.11, 0.012), Vector3(0, 0.33, z + side * 0.004), RED, INSIGNIA)
+	var belt := TorusMesh.new()
+	belt.inner_radius = 0.22
+	belt.outer_radius = 0.285
+	var bl := _mesh(torso, belt, Vector3(0, 0.0, 0), LEATHER, ARMADURA)
+	bl.scale = Vector3(1.0, 0.7, 0.72)
+	_box(torso, Vector3(0.09, 0.07, 0.03), Vector3(0, 0.0, -0.205), STEEL, ARMADURA)   # fivela
+	# camal de malha e a gola do manto (facetada, não uma bola)
+	_cone(torso, 0.15, 0.25, 0.18, Vector3(0, 0.6, 0), MAIL, PERSONAGEM)
+	var collar := _cone(torso, 0.2, 0.36, 0.14, Vector3(0, 0.52, 0.02), WHITE, PERSONAGEM)
+	collar.scale = Vector3(1.0, 1.0, 0.78)
+	(collar.mesh as CylinderMesh).radial_segments = 8
+	if _opt("ombreiras", true):
+		for s in [-1.0, 1.0]:
+			# três lâminas que descem em leque sobre o ombro, a de cima maior,
+			# com a borda dobrada (o filtro desenha o contorno nas arestas)
+			var lames := [[Vector3(0.26, 0.05, 0.28), Vector3(0.33, 0.6, 0.0), -0.35],
+				[Vector3(0.22, 0.045, 0.25), Vector3(0.4, 0.53, 0.0), -0.62],
+				[Vector3(0.17, 0.04, 0.22), Vector3(0.45, 0.46, 0.0), -0.9]]
+			for l in lames:
+				var sz: Vector3 = l[0]
+				var p: Vector3 = l[1]
+				var pl := _box(torso, sz, Vector3(s * p.x, p.y, p.z), PLATE, ARMADURA)
+				pl.rotation.z = s * float(l[2])
+			var rim := _box(torso, Vector3(0.24, 0.025, 0.03), Vector3(s * 0.33, 0.63, -0.14), STEEL, ARMADURA)
+			rim.rotation.z = s * -0.35
+
+## Tronco de roupa comum: túnica com cinto de corda, gola aberta e, às vezes,
+## avental.
+func _civil_torso(wid: float) -> void:
+	var tun := _cone(torso, 0.25 * wid, 0.27 * wid, 0.6, Vector3(0, 0.26, 0), WHITE, PERSONAGEM)
+	tun.scale = Vector3(1.0, 1.0, 0.72)
+	var belt := TorusMesh.new()
+	belt.inner_radius = 0.24 * wid
+	belt.outer_radius = 0.275 * wid
+	var bl := _mesh(torso, belt, Vector3(0, 0.0, 0), LEATHER, PERSONAGEM)
+	bl.scale = Vector3(1.0, 0.5, 0.74)
+	var neck := _cone(torso, 0.11, 0.2 * wid, 0.1, Vector3(0, 0.58, 0), WHITE.darkened(0.12), PERSONAGEM)
+	neck.scale = Vector3(1.0, 1.0, 0.8)
+	_box(torso, Vector3(0.05, 0.12, 0.01), Vector3(0, 0.5, -0.19), WHITE.darkened(0.3), PERSONAGEM)   # abertura da gola
+	if _opt("avental", false):
+		var ap := _box(torso, Vector3(0.34 * wid, 0.62, 0.015), Vector3(0, -0.1, -0.205), Color(0.74, 0.7, 0.6), PERSONAGEM)
+		ap.rotation.x = 0.06
+	if _opt("cruz", false):
+		# o capelão: cruz de madeira no peito, pendurada
+		_box(torso, Vector3(0.03, 0.12, 0.012), Vector3(0, 0.36, -0.2), Color(0.5, 0.36, 0.2), PERSONAGEM)
+		_box(torso, Vector3(0.08, 0.025, 0.012), Vector3(0, 0.39, -0.2), Color(0.5, 0.36, 0.2), PERSONAGEM)
+
+## Cabeça: elmo fechado, chapéu de ferro, ou rosto com cabelo, barba e chapéu.
+func _head(civil: bool) -> void:
+	var elmo: String = _opt("elmo", "fechado")
+	if elmo == "nenhum" or (civil and elmo == "chapeu"):
+		var skin: Color = _opt("pele", Color(0.78, 0.62, 0.5))
+		var hair: Color = _opt("cabelo", Color(0.18, 0.12, 0.08))
+		_cone(head, 0.055, 0.065, 0.1, Vector3(0, 0.03, 0), skin, PERSONAGEM)   # pescoço
+		var face := _sphere(head, 0.13, Vector3(0, 0.15, 0), skin, PERSONAGEM)
+		face.scale = Vector3(0.92, 1.12, 1.0)
+		_box(head, Vector3(0.03, 0.05, 0.04), Vector3(0, 0.14, -0.13), skin.darkened(0.08), PERSONAGEM)   # nariz
+		var style: String = _opt("cabelo_estilo", "curto")
+		if _opt("cabelo_longo", false):
+			var cap := _sphere(head, 0.14, Vector3(0, 0.2, 0.025), hair, PERSONAGEM)
+			cap.scale = Vector3(1.0, 0.85, 1.05)
+			var back := _cone(head, 0.12, 0.16, 0.42, Vector3(0, 0.02, 0.08), hair, PERSONAGEM)
+			back.scale = Vector3(1.0, 1.0, 0.6)
+		elif style != "careca":
+			var cap2 := _sphere(head, 0.14, Vector3(0, 0.205, 0.03), hair, PERSONAGEM)
+			cap2.scale = Vector3(1.02, 0.78 if style != "desgrenhado" else 0.95, 1.06)
+			match style:
+				"rabo":
+					var tail := _cone(head, 0.04, 0.025, 0.2, Vector3(0, 0.1, 0.15), hair, PERSONAGEM)
+					tail.rotation.x = 0.4
+				"coque":
+					_sphere(head, 0.06, Vector3(0, 0.27, 0.1), hair, PERSONAGEM)
+		else:
+			var fringe := _sphere(head, 0.135, Vector3(0, 0.14, 0.04), hair, PERSONAGEM)
+			fringe.scale = Vector3(1.0, 0.5, 0.9)   # coroa raspada: só a volta de trás
+		if _opt("barba", false):
+			var beard := _box(head, Vector3(0.17, 0.11, 0.08), Vector3(0, 0.06, -0.08), hair, PERSONAGEM)
+			beard.rotation.x = 0.15
+		match String(_opt("chapeu", "")):
+			"palha":
+				var brim := _cone(head, 0.2, 0.3, 0.03, Vector3(0, 0.25, 0), Color(0.78, 0.68, 0.42), PERSONAGEM)
+				(brim.mesh as CylinderMesh).radial_segments = 10
+				_cone(head, 0.1, 0.15, 0.12, Vector3(0, 0.31, 0), Color(0.78, 0.68, 0.42), PERSONAGEM)
+			"gorro":
+				var g := _cone(head, 0.05, 0.15, 0.16, Vector3(0, 0.28, 0.02), WHITE.darkened(0.4), PERSONAGEM)
+				g.rotation.x = 0.3
+			"feltro":
+				_cone(head, 0.24, 0.24, 0.025, Vector3(0, 0.25, 0), LEATHER.lightened(0.1), PERSONAGEM)
+				_cone(head, 0.12, 0.14, 0.11, Vector3(0, 0.31, 0), LEATHER.lightened(0.1), PERSONAGEM)
+		if _opt("capuz", false):
+			var hood := _sphere(head, 0.17, Vector3(0, 0.18, 0.04), WHITE.darkened(0.25), PERSONAGEM)
+			hood.scale = Vector3(1.05, 1.05, 1.15)
+	elif elmo == "chapeu":
+		# chapéu de ferro (kettle hat) de soldado comum, rosto à mostra
+		_sphere(head, 0.15, Vector3(0, 0.14, 0), MAIL, PERSONAGEM)
+		var brim2 := _cone(head, 0.17, 0.3, 0.06, Vector3(0, 0.22, 0), PLATE, ARMADURA)
+		(brim2.mesh as CylinderMesh).radial_segments = 10
+		_cone(head, 0.06, 0.17, 0.14, Vector3(0, 0.32, 0), PLATE, ARMADURA)
+	else:
+		_cone(head, 0.158, 0.168, 0.3, Vector3(0, 0.15, 0), PLATE, ARMADURA, 0.35)
+		_cone(head, 0.02, 0.158, 0.16, Vector3(0, 0.38, 0), PLATE, ARMADURA, 0.35)
+		_box(head, Vector3(0.26, 0.035, 0.02), Vector3(0, 0.2, -0.163), Color.BLACK, SOMBRA)
+		_box(head, Vector3(0.035, 0.12, 0.02), Vector3(0, 0.11, -0.168), Color.BLACK, SOMBRA)
+		_box(head, Vector3(0.025, 0.13, 0.025), Vector3(0, 0.51, 0), WHITE, PERSONAGEM)
+		_box(head, Vector3(0.09, 0.025, 0.025), Vector3(0, 0.53, 0), WHITE, PERSONAGEM)
+
+## Mão: punho, palma, dedos dobrados para dentro e polegar (antes uma bola).
+## Na armadura é a manopla, com o punho em sino.
+func _hand(el: Node3D, s: float, c: Color, mid: int) -> void:
+	if mid == ARMADURA:
+		_cone(el, 0.06, 0.082, 0.06, Vector3(0, -0.255, 0), c, mid)   # punho da manopla
+	_box(el, Vector3(0.08, 0.085, 0.045), Vector3(0, -0.31, -0.005), c, mid)       # palma
+	var fingers := _box(el, Vector3(0.075, 0.07, 0.035), Vector3(0, -0.37, -0.02), c, mid)
+	fingers.rotation.x = -0.55
+	var tips := _box(el, Vector3(0.07, 0.035, 0.03), Vector3(0, -0.395, -0.05), c.darkened(0.08), mid)
+	tips.rotation.x = -1.1
+	var thumb := _box(el, Vector3(0.025, 0.06, 0.028), Vector3(-s * 0.045, -0.315, -0.035), c, mid)
+	thumb.rotation.z = -s * 0.5

@@ -92,7 +92,7 @@ func _ready() -> void:
 	}, true)
 	aren.rotation.y = PI
 	mara = _person(world, "Mara", MARA_HILL, {
-		"material": M.NPC, "elmo": "nenhum", "cabelo_longo": true, "cabelo": Color(0.12, 0.07, 0.04), "saia": true,
+		"material": M.NPC, "roupa": "civil", "fixo": true, "elmo": "nenhum", "cabelo_longo": true, "cabelo": Color(0.12, 0.07, 0.04), "saia": true,
 		"capa": false, "cruz": false, "carta": false, "escudo_costas": false, "ombreiras": false,
 		"cores": {"WHITE": Color(0.55, 0.3, 0.26), "MAIL": Color(0.62, 0.52, 0.42), "PLATE": Color(0.3, 0.22, 0.16), "LEATHER": Color(0.3, 0.2, 0.14)},
 	}, false)

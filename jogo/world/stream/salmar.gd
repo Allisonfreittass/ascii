@@ -37,7 +37,7 @@ static func _civ(c: Color) -> Dictionary:
 		"cores": {"WHITE": c, "MAIL": c.darkened(0.2), "PLATE": c.darkened(0.4)}}
 
 static func mara_look() -> Dictionary:
-	return {"material": 23, "elmo": "nenhum", "cruz": false, "carta": false, "escudo_costas": false, "capa": false, "ombreiras": false,
+	return {"material": 23, "roupa": "civil", "fixo": true, "elmo": "nenhum", "cruz": false, "carta": false, "escudo_costas": false, "capa": false, "ombreiras": false,
 		"cabelo_longo": true, "cores": {"WHITE": Color(0.42, 0.46, 0.5), "MAIL": Color(0.5, 0.42, 0.3), "PLATE": Color(0.34, 0.26, 0.18)}}
 
 static func npcs() -> Array:

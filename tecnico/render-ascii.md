@@ -312,3 +312,15 @@ Teste: `--tempo-test`.
 - **Serra oeste das Cinzas**: a borda leste dela ondula com z (de x 45 a 55) em vez de uma parede reta em x 42,5–47.
 - **Espuma do mar** (`surf.gd`): com luz (não mais sem sombreamento), de noite escurece com o resto em vez de virar barras brancas.
 - **Lua sobre o mar de Salmar**: o reflexo virava uma coluna pesada no horizonte; na região de Salmar a lua fica com 55% do tamanho.
+
+## 20. Personagens: peças com ângulo e gente diferente uma da outra (backlog 22)
+
+Pedido do usuário: "Aren parece um monte de círculos; a mão é uma bola" e "o polimento vai cair pra maioria dos NPCs? Pra poder diferenciar um do outro". Todos usam o mesmo esqueleto (`actors/aren/aren_model.gd`), então a mudança vale para todos; os pivôs da animação não mudaram.
+
+- **Armadura** (Aren, Garran, desertores, guarda): ombreiras em três lâminas que descem em leque, com a borda clara; joelheira em placa com asa; cotoveleira em leque; sapato em lâminas até o bico; gola do manto facetada; fivela em placa. As arestas dão ao filtro onde desenhar contorno, em vez de bolas lisas.
+- **Mãos**: punho, palma, dedos dobrados e polegar (manopla na armadura, pele na roupa comum).
+- **Roupa comum** (material 24, ou `"roupa": "civil"`): túnica com cinto de corda e gola aberta, mangas, calça e bota de couro, abas da túnica no lugar das da sobreveste. Antes os pescadores eram cavaleiros pintados de outra cor, com chapéu de ferro.
+- **Variação por pessoa** (`_vary`): sorteada pelo nome (sempre a mesma), só onde a aparência não diz: tom de pele (5), cor de cabelo (6), corte (curto, careca, rabo, coque, desgrenhado), barba, largura do corpo (0,88–1,2), avental, chapéu (palha, gorro, feltro; o "chapéu" de civil não é mais o de ferro), capuz, calça e bota com cor própria. Desertores variam só a largura.
+- **Fixos**: quem a história define (`"fixo": true`) não varia: Mara (roupa comum, cabelo longo) e Edran (batina longa, careca, barba grisalha, cruz de madeira no peito). Aren jogador nunca varia.
+
+Ver: `--elenco` (fila com a gente da vida do mundo, Mara, Edran e dois desertores; grava a imagem com e sem o filtro).
