@@ -2274,6 +2274,26 @@ func _shot_harness() -> void:
 					print("SEMMAT ", mi.get_path(), " sup ", k, " twin=", mi.has_meta("ascii_twin"))
 		get_tree().quit()
 		return
+	if "--forca-test" in args:
+		# força de verdade no golpe: o mesmo golpe leve num boneco, sem e com
+		# força 10 (o dano que o alvo perde)
+		var Atk: AttackData = aren.ataques[0]
+		var alvo := find_child("Garran", true, false)
+		await get_tree().create_timer(0.5).timeout
+		var c: Node = alvo.rig.combatant
+		c.invulneravel = false
+		var res := []
+		for lv in [0, 10]:
+			Atributos.niveis.forca = lv
+			c.vida = c.vida_max
+			c.defendendo = false
+			var v0: float = c.vida
+			c.take_hit(Atk, aren, aren.damage_mult())
+			res.append(v0 - c.vida)
+		var ok: bool = res[1] > res[0] * 1.2
+		print("FORCA %s  golpe leve: força 0 tira %.1f, força 10 tira %.1f (+%.0f%%)" % ["OK    " if ok else "FALHA ", res[0], res[1], (res[1] / res[0] - 1.0) * 100.0])
+		get_tree().quit()
+		return
 	if "--postura-save-test" in args:
 		# a postura (tecla R) vai no save e volta ao carregar
 		aren.set_postura("escudo")
