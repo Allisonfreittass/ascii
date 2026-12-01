@@ -22,10 +22,47 @@ var antigo_titulo := ""
 var entries := {}          # id → MapEntry
 var _state := {}           # regiao → {id → estado}
 var aberto_uma_vez := false
+## Onde Aren andou, por região (uma célula da grade por byte): o mapa pintado
+## revela o caminho, não só os lugares nomeados (cartografia.md §11).
+var _vistos := {}          # regiao → PackedByteArray (cols * rows)
+const VISTO_R := 9.0       # metros revelados em volta de Aren
+var _visto_t := 0.0
 
 func _ready() -> void:
 	# registro automático: entrar numa área nomeada a torna conhecida (§4)
 	Events.place_discovered.connect(func(id, _t): discover(StringName(id)))
+
+func _process(delta: float) -> void:
+	_visto_t -= delta
+	if _visto_t > 0.0 or regiao == "":
+		return
+	_visto_t = 0.3
+	var pl := get_tree().get_first_node_in_group("jogador") as Node3D
+	if pl == null:
+		return
+	visit(Vector2(pl.global_position.x, pl.global_position.z))
+
+## Marca como percorrido o que fica em volta de (x, z).
+func visit(p: Vector2) -> void:
+	if not world_rect.grow(VISTO_R).has_point(p):
+		return
+	var v: PackedByteArray = _vistos.get(regiao, PackedByteArray())
+	if v.size() != cols * rows:
+		v.resize(cols * rows)
+	var cs := world_rect.size / Vector2(cols, rows)
+	var a := ((p - Vector2.ONE * VISTO_R - world_rect.position) / cs).floor()
+	var b := ((p + Vector2.ONE * VISTO_R - world_rect.position) / cs).floor()
+	for y in range(maxi(0, int(a.y)), mini(rows - 1, int(b.y)) + 1):
+		for x in range(maxi(0, int(a.x)), mini(cols - 1, int(b.x)) + 1):
+			var c := world_rect.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * cs
+			if c.distance_to(p) <= VISTO_R:
+				v[y * cols + x] = 1
+	_vistos[regiao] = v
+
+## Células percorridas da região atual (vazio se nenhuma).
+func vistos() -> PackedByteArray:
+	var v: PackedByteArray = _vistos.get(regiao, PackedByteArray())
+	return v if v.size() == cols * rows else PackedByteArray()
 
 func discover(id: StringName) -> void:
 	var e: MapEntry = entries.get(id)
@@ -130,11 +167,18 @@ func _seen_place_of(e: MapEntry) -> bool:
 func to_dict() -> Dictionary:
 	if regiao != "":
 		_state[regiao] = _snapshot()
-	return {"state": _state.duplicate(true), "aberto_uma_vez": aberto_uma_vez}
+	var vs := {}
+	for k in _vistos:
+		vs[k] = Marshalls.raw_to_base64(_vistos[k])
+	return {"state": _state.duplicate(true), "aberto_uma_vez": aberto_uma_vez, "vistos": vs}
 
 func from_dict(d: Dictionary) -> void:
 	_state = d.get("state", {}).duplicate(true)
 	aberto_uma_vez = d.get("aberto_uma_vez", false)
+	_vistos.clear()
+	var vs: Dictionary = d.get("vistos", {})
+	for k in vs:
+		_vistos[k] = Marshalls.base64_to_raw(vs[k])
 	if regiao != "":
 		var st: Dictionary = _state.get(regiao, {})
 		for id in st:
@@ -144,6 +188,7 @@ func from_dict(d: Dictionary) -> void:
 
 func reset() -> void:
 	_state.clear()
+	_vistos.clear()
 	regiao = ""
 	entries.clear()
 	aberto_uma_vez = false

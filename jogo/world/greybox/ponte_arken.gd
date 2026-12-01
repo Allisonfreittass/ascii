@@ -2043,6 +2043,10 @@ func _shot_harness() -> void:
 	var aren := find_child("Aren", true, false) as Node3D
 	aren.scripted = true
 	for a in args:
+		if a == "--lugares":
+			preload("res://tools/map_guide.gd").dump_places()
+			get_tree().quit()
+			return
 		if a.begins_with("--guias="):
 			# guias para pintar os mapas fora do jogo (tools/map_guide.gd)
 			var only := ""
@@ -2249,6 +2253,39 @@ func _shot_harness() -> void:
 		for i in 12:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_mapa.png"))
+	if "--mapa-pintado-test" in args:
+		# mapa pintado (cartografia.md §11): a pintura aparece só onde Aren
+		# conhece ou andou; andar revela mais
+		var res19 := []
+		aren.revive(Vector3(445.0, TerrainGen.height(445.0, -133.0) + 1.2, -133.0))
+		await get_tree().create_timer(2.0).timeout
+		var mv: Node = get_tree().get_first_node_in_group("mapa_view")
+		mv.open()
+		for i in 4:
+			await get_tree().process_frame
+		var cv: Node = mv._canvas
+		res19.append(["Salmar usa a pintura", cv.painted_on and Cartography.regiao == "salmar", Cartography.regiao])
+		var r0: float = cv.revealed
+		res19.append(["no começo quase tudo é papel em branco", r0 < 0.35, "%.2f" % r0])
+		for x in range(380, 520, 6):
+			Cartography.visit(Vector2(x, -150.0))
+		mv._draw()
+		for i in 3:
+			await get_tree().process_frame
+		var r1: float = cv.revealed
+		res19.append(["andar pela costa revela o caminho", r1 > r0 + 0.05, "%.2f → %.2f" % [r0, r1]])
+		var fp: Vector2 = cv._wpx(Vector2(500, -158))
+		var fimg: Vector2 = (fp - cv._porigin) / cv._pscale
+		res19.append(["o farol do mundo cai no farol pintado", fimg.distance_to(Vector2(1060, 200)) < 40.0, str(fimg.round())])
+		var sv: Dictionary = Cartography.to_dict()
+		res19.append(["o caminho vai no save", sv.get("vistos", {}).has("salmar"), ""])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_pintado.png"))
+		mv.close()
+		var ok19 := 0
+		for r19 in res19:
+			print("PINTADO %s  %s  %s" % ["OK    " if r19[1] else "FALHA ", r19[0], r19[2]])
+			ok19 += 1 if r19[1] else 0
+		print("PINTADO resultado: %d ok, %d falhas" % [ok19, res19.size() - ok19])
 	if "--swing-test" in args:
 		await _swing_test(aren)
 	if "--audio-test" in args:

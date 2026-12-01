@@ -12,7 +12,15 @@
 ##     com o título e a assinatura de Aren.
 ## Desconhecido continua papel vazio; relatado, contorno pontilhado e o nome
 ## entre colchetes com a fonte; o mapa antigo (ano 2), traço de lápis sépia.
+##
+## Desde o §11, a região que tem pintura (jogo/pintados/) mostra a pintura,
+## revelada pelo que Aren conhece e por onde ele andou (painted_maps.gd e
+## painted_reveal.gdshader); os nomes e a agulha de Aren vão por cima.
 extends Control
+
+const Painted := preload("res://ui/map_view/painted_maps.gd")
+const REVEAL := preload("res://ui/map_view/painted_reveal.gdshader")
+const MASK_DIV := 4
 
 const INK := Color(0.2, 0.13, 0.07)
 const INK_SOFT := Color(0.2, 0.13, 0.07, 0.55)
@@ -45,6 +53,15 @@ var _ch := 16.0
 var _origin := Vector2.ZERO
 var _cache := {}          # chave → {"tris", "lines"} (contornos já traçados)
 var _cache_key := ""
+var _paint: TextureRect       # a pintura (atrás do que _draw desenha)
+var _pregion := ""
+var _pinfo: Dictionary
+var _warp
+var _pscale := 1.0
+var _porigin := Vector2.ZERO
+## Para testes: quanto da pintura está à vista (0..1) e se ela está em uso.
+var painted_on := false
+var revealed := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -288,6 +305,12 @@ func _draw() -> void:
 	var C := Cartography
 	map_rect = Rect2(Vector2.ZERO, size)
 	_layout()
+	painted_on = Painted.has(C.regiao)
+	if _paint:
+		_paint.visible = painted_on
+	if painted_on:
+		_draw_painted()
+		return
 	_rng.seed = 41
 	# 1) o mapa antigo, a lápis sépia, por baixo e um pouco desencontrado
 	for id in C.entries:
@@ -748,6 +771,11 @@ func _labels() -> void:
 		if e.rotulo.x < 0:
 			continue
 		var p := _px(e.rotulo) + Vector2(-_cw * 0.5, _ch * 0.3)
+		if painted_on:
+			p = _entry_px(e)
+			var tw := _serif.get_string_size(e.nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			p += Vector2(-tw * 0.5, 6)
+			p.x = clampf(p.x, map_rect.position.x + 6.0, map_rect.end.x - tw - 6.0)
 		var hl: bool = e == sel
 		var shown := false
 		var area: bool = e.tipo in [&"agua", &"mata", &"colina", &"campo"] and e.celulas.size() > 30
@@ -789,6 +817,8 @@ func _aren() -> void:
 	var w: Rect2 = C.world_rect
 	var u := (Vector2(pl.global_position.x, pl.global_position.z) - w.position) / w.size
 	var p := _q2px(Vector2(u.x * C.cols, u.y * C.rows))
+	if painted_on:
+		p = _wpx(Vector2(pl.global_position.x, pl.global_position.z))
 	var fwd := -pl.global_transform.basis.z
 	var d := Vector2(fwd.x, fwd.z).normalized()
 	if d.length() < 0.1:
@@ -910,3 +940,118 @@ func _signature() -> void:
 	var p := Vector2(map_rect.position.x + 34, map_rect.end.y - 30)
 	_text(p, "levantado a pé por Aren, cartógrafo", _serif_i, 14, Color(INK, 0.75), false)
 	draw_line(p + Vector2(0, 6), p + Vector2(230, 4), Color(INK, 0.45), 1.0, true)
+
+# ------------------------------------------------------------------ pintura
+
+## Mundo (x, z) → pixel da tela, pela pintura.
+func _wpx(w: Vector2) -> Vector2:
+	return _porigin + _warp.map(w) * _pscale
+
+## Centro de uma célula da grade no mundo.
+func _cell_world(c: Vector2) -> Vector2:
+	var C := Cartography
+	return C.world_rect.position + (c + Vector2(0.5, 0.5)) / Vector2(C.cols, C.rows) * C.world_rect.size
+
+## Onde vai o nome do lugar (e o que se revela dele) na pintura, em pixels da pintura.
+func _entry_img(e: MapEntry) -> Vector2:
+	var rot: Dictionary = _pinfo.get("rotulos", {})
+	if rot.has(e.id):
+		return rot[e.id]
+	return _warp.map(_cell_world(e.rotulo if e.rotulo.x >= 0 else _center_cell(e.celulas)))
+
+func _entry_px(e: MapEntry) -> Vector2:
+	return _porigin + _entry_img(e) * _pscale
+
+static func _center_cell(cells: PackedVector2Array) -> Vector2:
+	var c := Vector2.ZERO
+	for q in cells:
+		c += q
+	return c / maxf(1.0, cells.size())
+
+func _draw_painted() -> void:
+	var C := Cartography
+	if _paint == null:
+		_paint = TextureRect.new()
+		_paint.show_behind_parent = true
+		_paint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_paint.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_paint.stretch_mode = TextureRect.STRETCH_SCALE
+		_paint.material = ShaderMaterial.new()
+		(_paint.material as ShaderMaterial).shader = REVEAL
+		add_child(_paint)
+	if _pregion != C.regiao:
+		_pregion = C.regiao
+		_pinfo = Painted.MAPS[C.regiao]
+		_paint.texture = load(_pinfo.img)
+		_warp = Painted.Warp.new(_pinfo.ancoras, C.world_rect)
+	var ts := _paint.texture.get_size()
+	_pscale = minf(map_rect.size.x / ts.x, map_rect.size.y / ts.y)
+	_porigin = map_rect.position + (map_rect.size - ts * _pscale) * 0.5
+	_paint.position = _porigin
+	_paint.size = ts * _pscale
+	var mat := _paint.material as ShaderMaterial
+	mat.set_shader_parameter("px_size", ts)
+	mat.set_shader_parameter("mask", ImageTexture.create_from_image(_build_mask(ts)))
+	_labels()
+	_aren()
+
+## Máscara do que está à vista: 1 percorrido, 0,45 relatado, 0 desconhecido.
+func _build_mask(ts: Vector2) -> Image:
+	var C := Cartography
+	var mw := int(ts.x) / MASK_DIV
+	var mh := int(ts.y) / MASK_DIV
+	var img := Image.create(mw, mh, false, Image.FORMAT_L8)
+	var buf := PackedFloat32Array()
+	buf.resize(mw * mh)
+	var cs := C.world_rect.size / Vector2(C.cols, C.rows)
+	var rot: Dictionary = _pinfo.get("rotulos", {})
+	var disc := func(cimg: Vector2, r: float, val: float) -> void:
+		var c := cimg / MASK_DIV
+		var rr := r / MASK_DIV
+		for y in range(maxi(0, int(c.y - rr)), mini(mh - 1, int(c.y + rr)) + 1):
+			for x in range(maxi(0, int(c.x - rr)), mini(mw - 1, int(c.x + rr)) + 1):
+				var d := Vector2(x, y).distance_to(c)
+				if d > rr:
+					continue
+				var v := val * (1.0 - smoothstep(rr * 0.55, rr, d))
+				var i := y * mw + x
+				if v > buf[i]:
+					buf[i] = v
+	var cell_r := func(w: Vector2) -> float:
+		var a: Vector2 = _warp.map(w)
+		return maxf(maxf(a.distance_to(_warp.map(w + Vector2(cs.x, 0))), a.distance_to(_warp.map(w + Vector2(0, cs.y)))) * 1.1, 14.0)
+	for id in C.entries:
+		var e: MapEntry = C.entries[id]
+		if e.so_antigo or e.conhecimento == MapEntry.Nivel.DESCONHECIDA:
+			continue
+		var val := 1.0 if e.conhecimento == MapEntry.Nivel.CONHECIDA else 0.45
+		if rot.has(e.id) and e.celulas.size() <= 60:
+			disc.call(rot[e.id], 75.0, val)
+			continue
+		for q in e.celulas:
+			var w := _cell_world(q)
+			disc.call(_warp.map(w), cell_r.call(w) * 1.5, val)
+	var vs: PackedByteArray = C.vistos()
+	for i in vs.size():
+		if vs[i] == 0:
+			continue
+		var w2 := _cell_world(Vector2(i % C.cols, i / C.cols))
+		disc.call(_warp.map(w2), cell_r.call(w2) * 1.6, 1.0)
+	# a faixa com o nome da região, pintada, fica sempre à vista
+	if _pinfo.has("titulo"):
+		var t: Rect2 = _pinfo.titulo
+		for y in range(int(t.position.y) / MASK_DIV, mini(mh, int(t.end.y) / MASK_DIV)):
+			for x in range(int(t.position.x) / MASK_DIV, mini(mw, int(t.end.x) / MASK_DIV)):
+				buf[y * mw + x] = 1.0
+	var seen := 0
+	for y in mh:
+		for x in mw:
+			var v2 := buf[y * mw + x]
+			if v2 > 0.7:
+				seen += 1
+			img.set_pixel(x, y, Color(v2, v2, v2))
+	revealed = float(seen) / float(mw * mh)
+	# borra um pouco (as bordas viram mancha de tinta, não círculos)
+	img.resize(mw / 5, mh / 5, Image.INTERPOLATE_BILINEAR)
+	img.resize(mw, mh, Image.INTERPOLATE_CUBIC)
+	return img

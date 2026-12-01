@@ -118,4 +118,13 @@ Para a pintura bater com o terreno, cada região tem uma **guia** tirada do pró
 - `jogo/tools/map_guide.gd` (`--shot=x.png --guias=<pasta> [--so=regiao]`): câmera ortográfica de cima, em ladrilhos de 48 m a 6 px/m, levando Aren junto para o mundo contínuo montar os chunks (espera todos os chunks do ladrilho). Grava `<regiao>_cor.png` (foto de dia) e `<regiao>_id.png` (R = material × 8, G = altura, B = cinza do chão ou 255 em lavoura).
 - `jogo/tools/map_guide_paint.py <pasta>`: classifica cada pixel nas cores do prompt (água, mata, campo, lavoura, morro, queimado, rocha, calçamento, estrada/madeira, construção), tira os pontinhos com filtro de moda e centra a guia numa tela que o ChatGPT gera (1024², 1536×1024 ou 1024×1536), com `recortes.txt` dizendo onde a região está.
 
-Guias, prompt base e o bloco de cada região: `producao/mapas/` (`prompts.md`, `guias/`). As pinturas voltam em `producao/mapas/pintados/<regiao>.png` (e `_antigo.png`). Falta: o jogo carregar a pintura, recortar e revelar pela máscara das células conhecidas.
+Guias, prompt base e o bloco de cada região: `producao/mapas/` (`prompts.md`, `guias/`). As pinturas voltam em `producao/mapas/pintados/<regiao>.png` (e `_antigo.png`). As pinturas (feitas no Gemini) ficam em `jogo/pintados/`. O Gemini não seguiu as guias ao metro (pôs faixa com o título, mudou proporções e, na Estrada de Veyr, a ordem dos lugares), então a ligação com o mundo é por pontos de amarração.
+
+**No jogo** (`ui/map_view/painted_maps.gd`, `painted_reveal.gdshader`, `map_canvas.gd`):
+
+- **Amarração:** cada região lista pontos mundo (x, z) → pixel da pintura (a ponte, o farol, os armazéns, os cantos). Um ajuste afim por mínimos quadrados, mais a correção de Shepard com alcance gaussiano (exata em cada ponto, some longe deles). `rotulos` põe nome e revelação de um lugar onde ele está pintado, quando o pintor mudou a ordem.
+- **Revelação:** máscara (¼ da pintura) com 1 onde Aren conhece o lugar ou andou, 0,45 no relatado, 0 no resto, borrada e com ruído. Percorrido = pintura inteira; relatado = só os traços, a lápis cinza; desconhecido = transparente (o pergaminho da tela). Fio de tinta na borda. A faixa pintada com o nome da região fica sempre à vista; o branco que o gerador deixou nos cantos some.
+- **Caminho:** `Cartography.visit()` marca as células num raio de 9 m em volta de Aren (a cada 0,3 s), por região, e vai no save (`vistos`, base64).
+- Por cima da pintura: nomes (centrados, presos à tela), nomes do mapa antigo em sépia, a agulha de Aren e o círculo do lugar. Sem moldura, rosa dos ventos e escala (a pintura tem os seus). Região sem pintura cai na carta desenhada do §10.
+
+Teste: `--mapa-pintado-test` (Salmar usa a pintura, começa quase em branco, andar revela, o farol do mundo cai no farol pintado, o caminho vai no save).

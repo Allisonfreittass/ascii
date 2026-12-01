@@ -168,3 +168,18 @@ func _tile_loaded(streamer: Node, c: Vector2) -> bool:
 			if not streamer.loaded.has(Vector2i(i, k)):
 				return false
 	return true
+
+## Imprime o centro (no mundo) de cada lugar de cada região (--lugares).
+static func dump_places() -> void:
+	for path in REGIONS:
+		var s: Script = load(path)
+		var d: Object = s.new()
+		var r: Rect2 = s.WORLD_RECT
+		print("== %s %s" % [s.REGIAO, r])
+		for e in d.entries():
+			var c := Vector2.ZERO
+			for q in e.celulas:
+				c += q
+			c /= maxf(1.0, e.celulas.size())
+			var w := r.position + (c + Vector2(0.5, 0.5)) / Vector2(s.COLS, s.ROWS) * r.size
+			print("  %-26s %-10s (%.0f, %.0f) n=%d" % [e.id, e.tipo, w.x, w.y, e.celulas.size()])
