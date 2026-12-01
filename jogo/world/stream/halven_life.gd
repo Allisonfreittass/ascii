@@ -26,7 +26,9 @@ static func _civ(c: Color) -> Dictionary:
 static func npcs() -> Array:
 	return [
 		{"nome": "MulherDoPao", "p": PORTA + Vector2(2.0, 1.4), "rot": 0.0, "knot": "cap5_padeira", "prompt": "falar com a mulher do pão",
-			"look": _civ(Color(0.46, 0.38, 0.3)), "vai": [PORTA + Vector2(2.0, 1.4), TUNEL]},
+			"look": _civ(Color(0.46, 0.38, 0.3)), "vai": [PORTA + Vector2(2.0, 1.4), TUNEL],
+			# só de manhã: deixa o pão e volta para Porto Velho pelos túneis
+			"rotina": [TUNEL, 6.0, 14.0]},
 	]
 
 static func build(root: Node3D, r: Rect2) -> void:

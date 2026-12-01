@@ -194,3 +194,15 @@ Testes: `--cinzas-test`, `--trail-test`.
 ## 9. Cutscenes (2026-11-28)
 
 `jogo/world/cinematics/cutscene.gd` (`Cutscene`): uma lista de planos de câmera sobre o `CameraRig` (alvo fixo ou seguido, `size`, `pitch_deg`, transição suave, pausa e legenda por plano), com as faixas de cinema e a HUD escondida (`Events.cinematic`); Esc pula e a câmera volta sem corte. Regras tiradas de referências de direção: plano aberto com panorâmica para mostrar o terreno e o resultado de uma luta; revelar o chefe com a câmera baixa subindo devagar; câmera calma, sem cortes que confundam a direção. Usos: chegada ao Cap. 1 (`ponte_arken.gd`, `arrival_cutscene`) e a entrada de Garran (`garran/brain.gd`, `_intro_shots`). Teste: `--cutscene-test`.
+
+## 10. Rotina por hora do dia (2026-12-01)
+
+`world/props/routine.gd`, posto pelo streamer em quem tem `"rotina": [porta, sai, volta]` (gente da vida do mundo: `porto_life.gd`, `halven_life.gd`, `salmar_life.gd`).
+
+- Fora do horário a pessoa larga o que faz (o `point_walker` para), anda até a porta e some: invisível, sem colisão, conversa desligada, processamento parado. Na hora de sair aparece na porta e volta ao lugar de trabalho; só então o vaivém retoma.
+- Chunk montado de noite: a pessoa já nasce em casa.
+- Horários: crianças 8h–19h; peixeira e salgadeira até 18–19h; operários 7h–18h; pescador do cesto 5h–18h; o velho das redes fica no braseiro até 22h; a mulher do pão de Halven só de manhã (6h–14h), indo e voltando pelos túneis.
+- Quem a história precisa não tem rotina: Mara, Edran, Seris, as quatro pessoas de Salmar e a gente das cenas das Cinzas ficam sempre no lugar.
+- As portas ficam do lado de onde a pessoa vem (em Salmar, o lado do mar): o andar é em linha reta, sem desvio de obstáculos.
+
+Teste: `--rotina-test`.

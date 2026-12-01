@@ -24,14 +24,14 @@ static func _civ(c: Color, hat := false) -> Dictionary:
 
 static func npcs() -> Array:
 	return [
-		{"nome": "Remendeiro", "p": REDES + Vector2(1.2, 0.6), "rot": -0.6, "knot": "cap6_remendeiro", "prompt": "falar com o velho das redes", "look": _civ(Color(0.32, 0.34, 0.36), true)},
-		{"nome": "Salgadeira", "p": VARAL + Vector2(0.0, 1.3), "rot": PI, "knot": "cap6_salgadeira", "prompt": "falar com a mulher do sal", "look": _civ(Color(0.5, 0.44, 0.36))},
+		{"nome": "Remendeiro", "p": REDES + Vector2(1.2, 0.6), "rot": -0.6, "knot": "cap6_remendeiro", "prompt": "falar com o velho das redes", "look": _civ(Color(0.32, 0.34, 0.36), true), "rotina": [Vector2(434.0, -144.6), 7.0, 22.0]},
+		{"nome": "Salgadeira", "p": VARAL + Vector2(0.0, 3.3), "rot": 0.0, "knot": "cap6_salgadeira", "prompt": "falar com a mulher do sal", "look": _civ(Color(0.5, 0.44, 0.36)), "rotina": [Vector2(437.0, -133.6), 6.0, 18.0]},
 		{"nome": "CriancaPraia", "p": Vector2(439.0, -164.6), "rot": 1.6, "knot": "cap6_praia", "prompt": "olhar as crianças", "look": _civ(Color(0.56, 0.3, 0.26)), "escala": 0.62,
-			"vai": [Vector2(439.0, -164.6), Vector2(462.0, -164.4)]},
+			"vai": [Vector2(439.0, -164.6), Vector2(462.0, -164.4)], "rotina": [Vector2(447.0, -140.6), 8.0, 19.0]},
 		{"nome": "CriancaPraia2", "p": Vector2(442.0, -165.0), "rot": 1.6, "knot": "cap6_praia", "prompt": "olhar as crianças", "look": _civ(Color(0.3, 0.38, 0.46)), "escala": 0.6,
-			"vai": [Vector2(442.0, -165.0), Vector2(465.0, -164.8)]},
+			"vai": [Vector2(442.0, -165.0), Vector2(465.0, -164.8)], "rotina": [Vector2(447.6, -140.6), 8.0, 19.0]},
 		{"nome": "PescadorCesto", "p": Vector2(438.0, -159.0), "rot": 0.0, "knot": "cap6_cesto", "prompt": "falar com o pescador do cesto", "look": _civ(Color(0.36, 0.3, 0.24), true),
-			"vai": [Vector2(438.0, -159.0), Vector2(438.5, -134.5)]},
+			"vai": [Vector2(438.0, -159.0), Vector2(438.5, -134.5)], "rotina": [Vector2(456.0, -133.6), 5.0, 18.0]},
 	]
 
 static func build(root: Node3D, r: Rect2) -> void:

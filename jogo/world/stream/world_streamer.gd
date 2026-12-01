@@ -394,6 +394,17 @@ func _npc_extra(npc: CharacterBody3D, n: Dictionary) -> void:
 		pw.b = n.vai[1]
 		pw.knot = n.knot
 		npc.add_child(pw)
+	if n.has("rotina"):
+		# hora de sair e de voltar para casa (world/props/routine.gd)
+		var rt := Node.new()
+		rt.set_script(load("res://world/props/routine.gd"))
+		rt.name = "Rotina"
+		rt.casa = n.rotina[0]
+		rt.sai = n.rotina[1]
+		rt.volta = n.rotina[2]
+		rt.trabalho = n.p
+		rt.knot = n.knot
+		npc.add_child(rt)
 	if n.has("escala"):
 		# criança: o modelo menor; a cápsula sobe para o pé ficar no chão
 		var e: float = n.escala

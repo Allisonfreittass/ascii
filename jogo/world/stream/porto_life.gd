@@ -28,12 +28,12 @@ static func npcs() -> Array:
 	var b := BAIRRO
 	var kid := _civ(Color(0.44, 0.22, 0.2))
 	return [
-		{"nome": "Peixeira", "p": b + Vector2(-6.0, 1.8), "rot": 0.4, "knot": "cap4_peixeira", "prompt": "falar com a peixeira", "look": _civ(Color(0.3, 0.36, 0.42))},
-		{"nome": "MeninoCruzado", "p": b + Vector2(4.5, 3.0), "rot": -0.8, "knot": "cap4_criancas", "prompt": "olhar a brincadeira", "look": kid, "escala": 0.66},
-		{"nome": "Crianca2", "p": b + Vector2(6.0, 4.2), "rot": 2.2, "knot": "", "prompt": "", "look": _civ(Color(0.3, 0.34, 0.4)), "escala": 0.62},
-		{"nome": "Crianca3", "p": b + Vector2(3.4, 4.6), "rot": 1.2, "knot": "", "prompt": "", "look": _civ(Color(0.36, 0.32, 0.22)), "escala": 0.6},
-		{"nome": "Operario", "p": MADEIRA + Vector2(1.6, 1.4), "rot": 0.0, "knot": "cap4_operarios", "prompt": "falar com os operários", "look": _civ(Color(0.32, 0.28, 0.22), true), "vai": [MADEIRA + Vector2(1.6, 1.4), CASA_NOVA + Vector2(-2.8, 0.4)]},
-		{"nome": "Operario2", "p": MADEIRA + Vector2(0.2, 1.8), "rot": 0.0, "knot": "cap4_operarios", "prompt": "falar com os operários", "look": _civ(Color(0.28, 0.3, 0.26)), "vai": [MADEIRA + Vector2(0.2, 1.8), CASA_NOVA + Vector2(-2.8, 1.6)]},
+		{"nome": "Peixeira", "p": b + Vector2(-6.0, 1.8), "rot": 0.4, "knot": "cap4_peixeira", "prompt": "falar com a peixeira", "look": _civ(Color(0.3, 0.36, 0.42)), "rotina": [Vector2(435.0, -45.6), 6.0, 19.0]},
+		{"nome": "MeninoCruzado", "p": b + Vector2(4.5, 3.0), "rot": -0.8, "knot": "cap4_criancas", "prompt": "olhar a brincadeira", "look": kid, "escala": 0.66, "rotina": [Vector2(450.0, -48.4), 8.0, 19.0]},
+		{"nome": "Crianca2", "p": b + Vector2(6.0, 4.2), "rot": 2.2, "knot": "", "prompt": "", "look": _civ(Color(0.3, 0.34, 0.4)), "escala": 0.62, "rotina": [Vector2(450.6, -48.4), 8.0, 19.0]},
+		{"nome": "Crianca3", "p": b + Vector2(3.4, 4.6), "rot": 1.2, "knot": "", "prompt": "", "look": _civ(Color(0.36, 0.32, 0.22)), "escala": 0.6, "rotina": [Vector2(449.4, -48.4), 8.0, 19.0]},
+		{"nome": "Operario", "p": MADEIRA + Vector2(1.6, 1.4), "rot": 0.0, "knot": "cap4_operarios", "prompt": "falar com os operários", "look": _civ(Color(0.32, 0.28, 0.22), true), "vai": [MADEIRA + Vector2(1.6, 1.4), CASA_NOVA + Vector2(-2.8, 0.4)], "rotina": [Vector2(457.0, -45.8), 7.0, 18.0]},
+		{"nome": "Operario2", "p": MADEIRA + Vector2(0.2, 1.8), "rot": 0.0, "knot": "cap4_operarios", "prompt": "falar com os operários", "look": _civ(Color(0.28, 0.3, 0.26)), "vai": [MADEIRA + Vector2(0.2, 1.8), CASA_NOVA + Vector2(-2.8, 1.6)], "rotina": [Vector2(457.6, -45.8), 7.0, 18.0]},
 	]
 
 static func enemies() -> Array:

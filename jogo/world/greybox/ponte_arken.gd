@@ -2785,6 +2785,9 @@ func _shot_harness() -> void:
 		# os operários indo e voltando, o braseiro, os desertores dos túneis, o barco
 		var st11: Node = find_child("Mundo_Continuo", true, false)
 		var PL := load("res://world/stream/porto_life.gd")
+		var sky11: Node = get_tree().get_first_node_in_group("tempo")
+		if sky11:
+			sky11.hour = 10.0   # de dia (de noite o bairro está em casa)
 		var res15 := []
 		for e in get_tree().get_nodes_in_group("cerebro_inimigo"):
 			e.process_mode = Node.PROCESS_MODE_DISABLED
@@ -2831,6 +2834,59 @@ func _shot_harness() -> void:
 			print("PORTOV %s  %s  %s" % ["OK    " if r15[1] else "FALHA ", r15[0], r15[2]])
 			ok15 += 1 if r15[1] else 0
 		print("PORTOV resultado: %d ok, %d falhas" % [ok15, res15.size() - ok15])
+	if "--rotina-test" in args:
+		# rotina por hora: de noite a gente vai para casa e some; de manhã volta
+		var st22: Node = find_child("Mundo_Continuo", true, false)
+		var sky22: Node = get_tree().get_first_node_in_group("tempo")
+		sky22.day_minutes = 0.0   # a hora só muda quando o teste manda
+		var res22 := []
+		sky22.hour = 10.0
+		aren.revive(Vector3(432.0, TerrainGen.height(432.0, -138.0) + 1.2, -138.0))
+		aren.rig.combatant.invulneravel = true
+		var sg: Node3D = null
+		for t in 80:
+			await get_tree().create_timer(0.25).timeout
+			sg = st22._npcs.get("Salgadeira")
+			if sg and is_instance_valid(sg):
+				break
+		res22.append(["de dia a salgadeira trabalha no varal", sg != null and sg.visible and sg.get_node("Rotina").estado == "fora", ""])
+		sky22.hour = 18.5
+		var hid := false
+		for t in 120:
+			await get_tree().create_timer(0.25).timeout
+			if sg.get_node("Rotina").estado == "casa":
+				hid = true
+				break
+		var at_door: bool = Vector2(sg.global_position.x - 437.0, sg.global_position.z + 133.6).length() < 1.2
+		res22.append(["à tardinha ela anda até a porta e entra", hid and not sg.visible and at_door, "%s %s" % [sg.get_node("Rotina").estado, Vector2(sg.global_position.x, sg.global_position.z).round()]])
+		res22.append(["de noite não se fala com quem está em casa", not sg.get_node("Falar").enabled, ""])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_noite.png"))
+		sky22.hour = 7.0
+		var back := false
+		for t in 120:
+			await get_tree().create_timer(0.25).timeout
+			if sg.get_node("Rotina").estado == "fora":
+				back = true
+				break
+		res22.append(["de manhã ela sai e volta ao varal", back and sg.visible and Vector2(sg.global_position.x - 428.0, sg.global_position.z + 143.2).length() < 1.5, "%s %s vis %s dir %s" % [sg.get_node("Rotina").estado, Vector2(sg.global_position.x, sg.global_position.z).round(), sg.visible, sg.scripted_dir]])
+		res22.append(["quem a história precisa não some (o pescador de Mara)", st22._npcs.has("Pescador") and not st22._npcs["Pescador"].has_node("Rotina"), ""])
+		# o bairro de Porto Velho montado de noite já nasce em casa
+		sky22.hour = 23.0
+		aren.revive(Vector3(446.0, 1.2, -36.0))
+		aren.rig.combatant.invulneravel = true
+		var px: Node3D = null
+		for t in 80:
+			await get_tree().create_timer(0.25).timeout
+			px = st22._npcs.get("Peixeira")
+			if px and is_instance_valid(px) and px.has_node("Rotina"):
+				break
+		await get_tree().create_timer(0.5).timeout
+		res22.append(["de noite o bairro já está em casa", px != null and not px.visible, ""])
+		var ok22 := 0
+		for r22 in res22:
+			print("ROTINA %s  %s  %s" % ["OK    " if r22[1] else "FALHA ", r22[0], r22[2]])
+			ok22 += 1 if r22[1] else 0
+		print("ROTINA resultado: %d ok, %d falhas" % [ok22, res22.size() - ok22])
 	if "--tempo-test" in args:
 		# tempo por lugar: cada região sorteia o seu céu, névoa e cinza no ar
 		var cl21: Node = find_child("Clima", true, false)
