@@ -490,12 +490,17 @@ func put_sword(in_hand: bool) -> void:
 var shield: Node3D
 var shield_back_mount: Node3D
 var shield_arm_mount: Node3D
+## Escudo erguido na defesa: preso ao tronco, à frente do peito (no braço ele
+## atravessava o corpo quando o braço subia); a mão vai até a alça por IK.
+var shield_guard_mount: Node3D
 
 func _shield_back() -> void:
 	shield_back_mount = _pivot(torso, Vector3(-0.05, 0.22, 0.3))
 	shield_back_mount.rotation = Vector3(0.1, 0, 0.3)
 	shield_arm_mount = _pivot(elbows[0], Vector3(0.05, -0.17, -0.1))
 	shield_arm_mount.rotation = Vector3(0.0, -0.25, 0.0)
+	shield_guard_mount = _pivot(torso, Vector3(-0.08, 0.3, -0.5))
+	shield_guard_mount.rotation = Vector3(0.12, 0.25, 0.0)
 	shield = _pivot(shield_back_mount, Vector3.ZERO)
 	var wood := PLATE.lerp(Color(0.62, 0.58, 0.5), 0.5) if look.get("sujo", false) else PLATE
 	_box(shield, Vector3(0.5, 0.5, 0.05), Vector3(0, 0.05, 0), wood, ARMADURA)
@@ -511,11 +516,11 @@ func _shield_back() -> void:
 	# aro de ferro na borda de cima
 	_box(shield, Vector3(0.52, 0.035, 0.06), Vector3(0, 0.3, 0), STEEL.darkened(0.3), ARMADURA)
 
-## Escudo na mão (true) ou nas costas.
-func put_shield(in_hand: bool) -> void:
+## Escudo na mão (true) ou nas costas; guard = erguido na frente do peito.
+func put_shield(in_hand: bool, guard := false) -> void:
 	if shield == null:
 		return
-	var target: Node3D = shield_arm_mount if in_hand else shield_back_mount
+	var target: Node3D = (shield_guard_mount if guard else shield_arm_mount) if in_hand else shield_back_mount
 	if shield.get_parent() == target:
 		return
 	shield.get_parent().remove_child(shield)

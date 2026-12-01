@@ -940,10 +940,12 @@ func _apply_weapon_pose(delta: float) -> void:
 	# mão esquerda no punho (duas mãos) ou na lâmina (defesa cruzada)
 	var two_hands := postura == "duas_maos" and _drawn and _wpn_state == "" and (estado == Estado.ATACANDO or estado == Estado.DEFENDENDO or (free and _run < 0.35))
 	_ik_w = move_toward(_ik_w, 1.0 if two_hands else 0.0, delta * 7.0)
-	if postura == "escudo" and estado == Estado.DEFENDENDO:
-		# escudo erguido na frente do peito
-		model.shoulders[0].rotation = Vector3(deg_to_rad(-75.0), 0.0, deg_to_rad(-15.0))
-		model.elbows[0].rotation = Vector3(deg_to_rad(70.0), 0.0, 0.0)
+	if postura == "escudo":
+		var raised := estado == Estado.DEFENDENDO
+		model.put_shield(true, raised)
+		if raised:
+			# a mão esquerda segura a alça atrás do escudo (sem atravessar o peito)
+			_arm_ik(model.shoulders[0], model.elbows[0], model.shield.global_transform * Vector3(0.0, 0.0, 0.07), 1.0)
 	if _ik_w > 0.001:
 		var on_blade := estado == Estado.DEFENDENDO
 		var local_pt := Vector3(0, -0.55, 0) if on_blade else Vector3(0, 0.09, 0)

@@ -179,5 +179,5 @@ Confere 11 regras na cena real: gasto e recuperação da estamina, defesa perfei
 
 Tecla **R** (só parado ou andando, fora de golpe). `aren.gd set_postura`.
 - **Duas mãos** (padrão): escudo nas costas, mão esquerda no punho (IK), defesa cruzada; dano cheio.
-- **Espada e escudo**: escudo no braço esquerdo e erguido na frente do peito na defesa, espada de lado com a ponta para a frente (não cruza o peito); a defesa cobre um arco maior (≈ 240°), gasta metade da estamina e deixa passar 4% do dano (contra 10%); golpe 15% mais fraco.
+- **Espada e escudo**: escudo no braço esquerdo; na defesa ele passa para um suporte preso ao tronco, 0,5 m à frente do peito (no braço ele atravessava o corpo), e a mão esquerda vai à alça por IK; espada de lado com a ponta para a frente (não cruza o peito); a defesa cobre um arco maior (≈ 240°), gasta metade da estamina e deixa passar 4% do dano (contra 10%); golpe 15% mais fraco.
 Vai no save (`save_scene_state`, chave "postura"; teste `--postura-save-test`).

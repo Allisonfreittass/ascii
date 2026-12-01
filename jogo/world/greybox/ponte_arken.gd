@@ -2291,6 +2291,9 @@ func _shot_harness() -> void:
 		for i in 40:
 			aren.set_block(true)
 			await get_tree().process_frame
+		var sh_: Node3D = aren.model.shield
+		var fwd_: Vector3 = -aren.global_transform.basis.z
+		print("ESCUDO pai=%s à frente do peito %.2f m" % [sh_.get_parent() == aren.model.shield_guard_mount, (sh_.global_position - aren.model.torso.global_position).dot(fwd_)])
 	if "--map" in args:
 		# mapa ilustrado aberto, com tudo conhecido na região onde Aren está
 		Cartography.aberto_uma_vez = true
