@@ -1929,7 +1929,8 @@ func save_scene_state() -> Dictionary:
 	var sky := find_child("Tempo", false, false)
 	var wn := find_child("Clima", false, false)
 	var p := aren.global_position
-	return {"pos": [p.x, p.y, p.z], "rot": aren.rotation.y, "hour": sky.hour, "day": sky.day, "clima": wn.estado}
+	return {"pos": [p.x, p.y, p.z], "rot": aren.rotation.y, "hour": sky.hour, "day": sky.day, "clima": wn.estado,
+		"postura": aren.get("postura") if aren.get("postura") != null else "duas_maos"}
 
 func _start_state() -> void:
 	if Cartography.regiao != "ponte_arken":
@@ -1958,6 +1959,7 @@ func _start_state() -> void:
 		var p: Array = st.get("pos", [0, 1.2, 10.5])
 		aren.global_position = Vector3(p[0], p[1], p[2])
 		aren.rotation.y = float(st.get("rot", 0.0))
+		aren.set_postura(str(st.get("postura", "duas_maos")))
 		var sky := find_child("Tempo", false, false)
 		sky.hour = float(st.get("hour", sky.hour))
 		sky.day = int(st.get("day", 1))
@@ -2246,6 +2248,17 @@ func _shot_harness() -> void:
 			await _world_test(aren, path, a2.substr(13))
 	if "--carto-test" in args:
 		await _carto_test(aren, path)
+	if "--postura-save-test" in args:
+		# a postura (tecla R) vai no save e volta ao carregar
+		aren.set_postura("escudo")
+		var st23 := save_scene_state()
+		aren.set_postura("duas_maos")
+		SaveSystem.pending_scene_state = st23
+		_start_state()
+		var ok23: bool = aren.postura == "escudo" and aren.model.shield.get_parent() == aren.model.shield_arm_mount and is_equal_approx(aren.rig.combatant.defesa_custo, 0.5)
+		print("POSTURA %s  salva '%s', volta '%s', escudo no braço %s" % ["OK    " if ok23 else "FALHA ", st23.get("postura"), aren.postura, aren.model.shield.get_parent() == aren.model.shield_arm_mount])
+		get_tree().quit()
+		return
 	if "--escudo" in args:
 		# postura com escudo e defendendo (print da pose do escudo erguido)
 		aren.set_postura("escudo")
