@@ -2248,6 +2248,21 @@ func _shot_harness() -> void:
 			await _world_test(aren, path, a2.substr(13))
 	if "--carto-test" in args:
 		await _carto_test(aren, path)
+	if "--probe-alto" in args:
+		# peças do Aren que ficam acima da cabeça (correndo)
+		aren.scripted_dir = Vector2(-1, 0)
+		aren.set("_run_held", true)
+		await get_tree().create_timer(2.0).timeout
+		var hy: float = aren.model.head.global_position.y
+		for n in aren.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.has_meta("ascii_twin"):
+				continue
+			if mi.global_position.y > hy + 0.25:
+				var pth := str(aren.get_path_to(mi))
+				print("ALTO ", pth.right(80), " y+%.2f" % (mi.global_position.y - hy), " mesh ", mi.mesh.get_class() if mi.mesh else "-")
+		get_tree().quit()
+		return
 	if "--probe-mat" in args:
 		await get_tree().create_timer(2.0).timeout
 		for n in find_children("*", "MeshInstance3D", true, false):
