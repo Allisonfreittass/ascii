@@ -2246,6 +2246,12 @@ func _shot_harness() -> void:
 			await _world_test(aren, path, a2.substr(13))
 	if "--carto-test" in args:
 		await _carto_test(aren, path)
+	if "--escudo" in args:
+		# postura com escudo e defendendo (print da pose do escudo erguido)
+		aren.set_postura("escudo")
+		for i in 40:
+			aren.set_block(true)
+			await get_tree().process_frame
 	if "--map" in args:
 		# mapa ilustrado aberto, com tudo conhecido na região onde Aren está
 		Cartography.aberto_uma_vez = true

@@ -922,7 +922,13 @@ func _apply_weapon_pose(delta: float) -> void:
 		_orient_sword(_blade_dir() if estado == Estado.ATACANDO else LAMINA_GUARDA, w_dir)
 	# defesa cruzada: a lâmina atravessa à frente do peito, na horizontal, com a
 	# ponta para a esquerda e um pouco para cima (orientação imposta no mundo)
-	if estado == Estado.DEFENDENDO and _drawn and _hold_w > 0.01:
+	# (com escudo a espada não cruza o peito: fica de lado, ponta para cima,
+	# pronta para golpear por cima do escudo)
+	if estado == Estado.DEFENDENDO and _drawn and postura == "escudo":
+		model.shoulders[1].rotation = Vector3(deg_to_rad(-35.0), 0.0, deg_to_rad(20.0))
+		model.elbows[1].rotation = Vector3(deg_to_rad(95.0), 0.0, 0.0)
+		model.sword.rotation = Vector3(deg_to_rad(-80.0), 0.0, 0.0)
+	elif estado == Estado.DEFENDENDO and _drawn and _hold_w > 0.01:
 		var b := global_transform.basis
 		var blade_dir := (-b.x * 0.93 + Vector3.UP * 0.37).normalized()   # para onde a ponta aponta
 		var y_axis := -blade_dir                                          # a lâmina corre em -Y do pivô
