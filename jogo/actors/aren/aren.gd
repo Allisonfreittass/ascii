@@ -143,8 +143,25 @@ var _rolling := false
 var _fall := 0.0                # 0 de pé .. 1 deitado no chão (morte)
 var _fall_dir := -1.0           # -1 cai de cara, +1 de costas
 
+## Postura (tecla R): "duas_maos" (espada nas duas mãos, escudo nas costas) ou
+## "escudo" (espada numa mão, escudo no braço: defesa mais larga e barata, golpe
+## 15% mais fraco).
+var postura := "duas_maos"
+
+func set_postura(p: String) -> void:
+	postura = p
+	model.put_shield(p == "escudo")
+	var c: Node = rig.combatant if rig else null
+	if c:
+		c.defesa_arco = -0.5 if p == "escudo" else -0.15
+		c.defesa_custo = 0.5 if p == "escudo" else 1.0
+		c.defesa_fura = 0.04 if p == "escudo" else 0.1
+
 func _ready() -> void:
 	floor_snap_length = step_height + 0.05
+	if is_player and int(aparencia.get("material", -1)) != 24 and not aparencia.has("sujo"):
+		aparencia = aparencia.duplicate()
+		aparencia.sujo = true   # treze anos de guerra
 	model.build(self, aparencia)
 	if model_scale != 1.0:
 		model.root.scale = Vector3.ONE * model_scale
@@ -289,6 +306,8 @@ func _read_actions(input: Vector2) -> void:
 	elif Input.is_action_just_pressed("curar"):
 		_buffer = "curar"
 		_buffer_t = 0.2
+	if Input.is_action_just_pressed("postura") and estado == Estado.LIVRE and model.shield != null:
+		set_postura("escudo" if postura == "duas_maos" else "duas_maos")
 	set_block(Input.is_action_pressed("defesa"))
 	if _buffer != "":
 		var done := false
@@ -531,7 +550,7 @@ func revive(at: Vector3) -> void:
 func damage_mult() -> float:
 	if not is_player:
 		return 1.0
-	return (1.0 + Inventory.bonus("dano")) * Atributos.dano_mult()
+	return (1.0 + Inventory.bonus("dano")) * Atributos.dano_mult() * (0.85 if postura == "escudo" else 1.0)
 
 ## Atributos (core/attributes.gd): passo, estamina e recuperação. O dano, a
 ## velocidade dos golpes e a esquiva são lidos na hora.
@@ -913,8 +932,12 @@ func _apply_weapon_pose(delta: float) -> void:
 		var q := cur.get_rotation_quaternion().slerp(target.get_rotation_quaternion(), _hold_w)
 		model.sword.global_transform = Transform3D(Basis(q), model.sword.global_transform.origin)
 	# mão esquerda no punho (duas mãos) ou na lâmina (defesa cruzada)
-	var two_hands := _drawn and _wpn_state == "" and (estado == Estado.ATACANDO or estado == Estado.DEFENDENDO or (free and _run < 0.35))
+	var two_hands := postura == "duas_maos" and _drawn and _wpn_state == "" and (estado == Estado.ATACANDO or estado == Estado.DEFENDENDO or (free and _run < 0.35))
 	_ik_w = move_toward(_ik_w, 1.0 if two_hands else 0.0, delta * 7.0)
+	if postura == "escudo" and estado == Estado.DEFENDENDO:
+		# escudo erguido na frente do peito
+		model.shoulders[0].rotation = Vector3(deg_to_rad(-75.0), 0.0, deg_to_rad(-15.0))
+		model.elbows[0].rotation = Vector3(deg_to_rad(70.0), 0.0, 0.0)
 	if _ik_w > 0.001:
 		var on_blade := estado == Estado.DEFENDENDO
 		var local_pt := Vector3(0, -0.55, 0) if on_blade else Vector3(0, 0.09, 0)

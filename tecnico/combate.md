@@ -174,3 +174,10 @@ Confere 11 regras na cena real: gasto e recuperação da estamina, defesa perfei
 - O inventário aberto pausa o jogo.
 
 **Ainda falta (§6):** sons de golpe; animações por esqueleto (as poses são procedurais); o teste cego com 3 pessoas.
+
+## Postura: duas mãos ou espada e escudo (pedido do usuário, 2026-12-01)
+
+Tecla **R** (só parado ou andando, fora de golpe). `aren.gd set_postura`.
+- **Duas mãos** (padrão): escudo nas costas, mão esquerda no punho (IK), defesa cruzada; dano cheio.
+- **Espada e escudo**: escudo no braço esquerdo e erguido na defesa; a defesa cobre um arco maior (≈ 240°), gasta metade da estamina e deixa passar 4% do dano (contra 10%); golpe 15% mais fraco.
+Ainda não vai no save (volta a duas mãos ao carregar).

@@ -422,7 +422,7 @@ static func objective_for_story() -> String:
 	return "Atravesse a Ponte de Arken."
 
 # ---------- linha de atalhos
-const HINTS_COMBATE := "WASD — andar  ·  Shift — correr  ·  J/clique — golpe (combo)  ·  K/botão dir. — pesado  ·  L/Ctrl — defender  ·  Espaço — esquivar (2x: rolar)  ·  Q — curar  ·  E — interagir  ·  M — mapa  ·  Tab — inventário"
+const HINTS_COMBATE := "WASD — andar  ·  Shift — correr  ·  J/clique — golpe (combo)  ·  K/botão dir. — pesado  ·  L/Ctrl — defender  ·  R — escudo/duas mãos  ·  Espaço — esquivar (2x: rolar)  ·  Q — curar  ·  E — interagir  ·  M — mapa  ·  Tab — inventário"
 func _build_hints() -> void:
 	var l := _label(HINTS_COMBATE, FS_PEQ, FRACO)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

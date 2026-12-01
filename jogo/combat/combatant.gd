@@ -21,6 +21,11 @@ signal died(attack: AttackData)
 @export var atraso_regen := 0.6
 @export var regen_equilibrio := 10.0
 @export var janela_defesa_perfeita := 0.15
+## Postura com escudo: arco da defesa (produto com a frente), custo de
+## estamina por dano e quanto do dano passa.
+var defesa_arco := -0.15
+var defesa_custo := 1.0
+var defesa_fura := 0.1
 
 var vida := 100.0
 var equilibrio := 40.0
@@ -91,7 +96,7 @@ func _facing(attacker: Node3D) -> bool:
 	var to := attacker.global_position - me.global_position
 	to.y = 0.0
 	# a defesa cobre o arco da frente (≈ 200°)
-	return to.length() < 0.01 or fwd.dot(to.normalized()) > -0.15
+	return to.length() < 0.01 or fwd.dot(to.normalized()) > defesa_arco
 
 ## Recebe um golpe. Devolve: "esquivou", "defesa_perfeita", "defendeu",
 ## "quebrou_defesa", "desequilibrou", "acertou", "morreu".
@@ -118,7 +123,7 @@ func take_hit(atk: AttackData, attacker: Node3D, mult := 1.0) -> String:
 			return "defesa_perfeita"
 		else:
 			if uses_stamina():
-				estamina -= dmg * 1.0
+				estamina -= dmg * defesa_custo
 				_since_action = 0.0
 			if uses_stamina() and estamina < 0.0:
 				estamina = 0.0
@@ -127,7 +132,7 @@ func take_hit(atk: AttackData, attacker: Node3D, mult := 1.0) -> String:
 				dmg *= 0.6
 				result = "quebrou_defesa"
 			else:
-				dmg *= 0.1
+				dmg *= defesa_fura
 				poise *= 0.25
 				result = "defendeu"
 			stamina_changed.emit(maxf(estamina, 0.0) / maxf(max_estamina(), 1.0))

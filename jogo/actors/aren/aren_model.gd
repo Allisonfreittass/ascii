@@ -195,7 +195,10 @@ func _build_skinned(body: Node3D) -> void:
 		var flap := _pivot(pelvis, Vector3(0, 0.04, -0.15 if front else 0.15))
 		if _opt("cruz", true) and not civil:
 			var m := _strip(0.23, 0.15, 0.29, 0.2, 0.7, 110.0, 180.0 if front else 0.0)
-			_mesh(flap, m, Vector3.ZERO, WHITE, PERSONAGEM)
+			var sf := _mesh(flap, m, Vector3.ZERO, WHITE, PERSONAGEM)
+			if _opt("sujo", false):
+				_soil(sf, 0.7, front)
+				_tatters(flap, 0.29, 0.2, 0.7, front)
 			var mail := _strip(0.215, 0.14, 0.25, 0.17, 0.42, 150.0, 180.0 if front else 0.0)
 			_mesh(flap, mail, Vector3(0, 0.0, 0.012 if front else -0.012), MAIL, PERSONAGEM)
 		elif civil:
@@ -210,6 +213,8 @@ func _build_skinned(body: Node3D) -> void:
 		# sobreveste branca com a cruz por cima do couro, presa no cinto
 		var tab := _cone(acc, 0.24, 0.22, 0.5, Vector3(0, 0.24, 0), WHITE, PERSONAGEM)
 		tab.scale = Vector3(1.0, 1.0, 0.78)
+		if _opt("sujo", false):
+			_soil(tab, 0.5, true)
 		for side2 in [-1.0, 1.0]:
 			var z: float = side2 * 0.176
 			_box(acc, Vector3(0.1, 0.42, 0.012), Vector3(0, 0.24, z), RED, INSIGNIA)
@@ -262,8 +267,7 @@ func _head_gear(h: Node3D, civil: bool) -> void:
 		_cone(h, 0.175, 0.185, 0.12, Vector3(0, -0.04, 0.01), MAIL, PERSONAGEM)   # camal (coifa de malha) no pescoço
 		_box(h, Vector3(0.24, 0.035, 0.02), Vector3(0, 0.22, -0.137), Color.BLACK, SOMBRA)
 		_box(h, Vector3(0.035, 0.12, 0.02), Vector3(0, 0.13, -0.142), Color.BLACK, SOMBRA)
-		_box(h, Vector3(0.025, 0.13, 0.025), Vector3(0, 0.53, 0.01), WHITE, PERSONAGEM)
-		_box(h, Vector3(0.09, 0.025, 0.025), Vector3(0, 0.55, 0.01), WHITE, PERSONAGEM)
+		# (sem cruz no topo: os elmos da época não tinham; a cruz vai na sobreveste e no escudo)
 	elif elmo == "chapeu" and not civil:
 		var brim := _cone(h, 0.17, 0.28, 0.05, Vector3(0, 0.25, 0.01), PLATE, ARMADURA)
 		(brim.mesh as CylinderMesh).radial_segments = 10
@@ -294,6 +298,48 @@ func _head_gear(h: Node3D, civil: bool) -> void:
 			"feltro":
 				_cone(h, 0.23, 0.23, 0.025, Vector3(0, 0.27, 0.01), LEATHER.lightened(0.1), PERSONAGEM)
 				_cone(h, 0.11, 0.13, 0.11, Vector3(0, 0.33, 0.01), LEATHER.lightened(0.1), PERSONAGEM)
+
+## Sujeira de quem voltou de treze anos de guerra (pedido do usuário: "o Aren
+## poderia estar mais sujo"): a sobreveste ganha uma textura de manchas
+## (barro, fuligem e sangue velho), mais forte embaixo.
+static var _soil_tex: Texture2D
+
+func _soil(mi: MeshInstance3D, h: float, front: bool) -> void:
+	if _soil_tex == null:
+		var img := Image.create(128, 128, false, Image.FORMAT_RGB8)
+		var n := FastNoiseLite.new()
+		n.seed = 41
+		n.frequency = 0.05
+		var n2 := FastNoiseLite.new()
+		n2.seed = 77
+		n2.frequency = 0.12
+		for y in 128:
+			for x in 128:
+				var v := 0.5 + n.get_noise_2d(x, y) * 0.5
+				var low := float(y) / 127.0          # mais sujo perto da barra
+				var c := Color(1, 1, 1)
+				c = c.lerp(Color(0.72, 0.66, 0.56), clampf(v * 0.7 + low * 0.5, 0.0, 1.0))   # encardido
+				c = c.lerp(Color(0.42, 0.34, 0.25), smoothstep(0.62, 0.8, v * 0.6 + low * 0.55))   # barro
+				var b := 0.5 + n2.get_noise_2d(x + 300, y) * 0.5
+				c = c.lerp(Color(0.38, 0.12, 0.08), smoothstep(0.78, 0.86, b) * 0.8)   # sangue velho
+				img.set_pixel(x, y, c)
+		_soil_tex = ImageTexture.create_from_image(img)
+	var mat: StandardMaterial3D = mi.material_override if mi.material_override else (mi.mesh as PrimitiveMesh).material
+	if mat == null:
+		return
+	mat.albedo_texture = _soil_tex
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3(1.6, 1.6, 1.6)
+
+## Barra rasgada: tiras irregulares penduradas na borda de baixo.
+func _tatters(flap: Node3D, rx: float, rz: float, h: float, front: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91 if front else 92
+	for k in 7:
+		var a := deg_to_rad(lerpf(-50.0, 50.0, k / 6.0)) + (PI if front else 0.0)
+		var ln := rng.randf_range(0.04, 0.13)
+		var t := _box(flap, Vector3(rng.randf_range(0.04, 0.07), ln, 0.008), Vector3(sin(a) * rx * 0.98, -h - ln * 0.5 + 0.01, cos(a) * rz * 0.98), WHITE.darkened(0.25), PERSONAGEM)
+		t.rotation = Vector3(0, a, rng.randf_range(-0.25, 0.25))
 
 ## Pedaço que voa quando a cabeça ou o braço é decepado (o osso some do corpo).
 func sever_piece(node: Node3D, part: String) -> void:
@@ -438,16 +484,43 @@ func put_sword(in_hand: bool) -> void:
 	else:
 		sword.transform = Transform3D(Basis.IDENTITY, Vector3(0, -0.0, 0))
 
+## Escudo em amêndoa (heater) de madeira com a cruz. Um nó só, que muda de
+## lugar: nas costas (espada nas duas mãos) ou no braço esquerdo (postura de
+## espada e escudo, tecla R).
+var shield: Node3D
+var shield_back_mount: Node3D
+var shield_arm_mount: Node3D
+
 func _shield_back() -> void:
-	var shield := _pivot(torso, Vector3(-0.05, 0.22, 0.3))
-	shield.rotation = Vector3(0.1, 0, 0.3)
-	_box(shield, Vector3(0.5, 0.5, 0.05), Vector3(0, 0.05, 0), PLATE, ARMADURA)
+	shield_back_mount = _pivot(torso, Vector3(-0.05, 0.22, 0.3))
+	shield_back_mount.rotation = Vector3(0.1, 0, 0.3)
+	shield_arm_mount = _pivot(elbows[0], Vector3(0.05, -0.17, -0.1))
+	shield_arm_mount.rotation = Vector3(0.0, -0.25, 0.0)
+	shield = _pivot(shield_back_mount, Vector3.ZERO)
+	var wood := PLATE.lerp(Color(0.62, 0.58, 0.5), 0.5) if look.get("sujo", false) else PLATE
+	_box(shield, Vector3(0.5, 0.5, 0.05), Vector3(0, 0.05, 0), wood, ARMADURA)
 	var tip := PrismMesh.new()
 	tip.size = Vector3(0.5, 0.36, 0.05)
-	var tp := _mesh(shield, tip, Vector3(0, -0.38, 0), PLATE, ARMADURA)
+	var tp := _mesh(shield, tip, Vector3(0, -0.38, 0), wood, ARMADURA)
 	tp.rotation.z = PI
-	_box(shield, Vector3(0.09, 0.62, 0.012), Vector3(0, -0.04, 0.032), RED, INSIGNIA)
-	_box(shield, Vector3(0.38, 0.09, 0.012), Vector3(0, 0.12, 0.032), RED, INSIGNIA)
+	var cross_c := RED.darkened(0.25) if look.get("sujo", false) else RED
+	# a cruz vai no lado de fora: nas costas é +z, no braço vira para a frente
+	for z in [0.032, -0.032]:
+		_box(shield, Vector3(0.09, 0.62, 0.012), Vector3(0, -0.04, z), cross_c, INSIGNIA)
+		_box(shield, Vector3(0.38, 0.09, 0.012), Vector3(0, 0.12, z), cross_c, INSIGNIA)
+	# aro de ferro na borda de cima
+	_box(shield, Vector3(0.52, 0.035, 0.06), Vector3(0, 0.3, 0), STEEL.darkened(0.3), ARMADURA)
+
+## Escudo na mão (true) ou nas costas.
+func put_shield(in_hand: bool) -> void:
+	if shield == null:
+		return
+	var target: Node3D = shield_arm_mount if in_hand else shield_back_mount
+	if shield.get_parent() == target:
+		return
+	shield.get_parent().remove_child(shield)
+	target.add_child(shield)
+	shield.transform = Transform3D.IDENTITY
 
 func _shadow(body: Node3D) -> void:
 	# sombra falsa: mancha elíptica suave no chão, um pouco para a frente (a lua
@@ -788,8 +861,6 @@ func _head(civil: bool) -> void:
 		_cone(head, 0.02, 0.158, 0.16, Vector3(0, 0.38, 0), PLATE, ARMADURA, 0.35)
 		_box(head, Vector3(0.26, 0.035, 0.02), Vector3(0, 0.2, -0.163), Color.BLACK, SOMBRA)
 		_box(head, Vector3(0.035, 0.12, 0.02), Vector3(0, 0.11, -0.168), Color.BLACK, SOMBRA)
-		_box(head, Vector3(0.025, 0.13, 0.025), Vector3(0, 0.51, 0), WHITE, PERSONAGEM)
-		_box(head, Vector3(0.09, 0.025, 0.025), Vector3(0, 0.53, 0), WHITE, PERSONAGEM)
 
 ## Mão: punho, palma, dedos dobrados para dentro e polegar (antes uma bola).
 ## Na armadura é a manopla, com o punho em sino.
