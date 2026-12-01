@@ -29,16 +29,12 @@ const MAPS := {
 		"ancoras": [
 			[Vector2(-56, 36), Vector2(20, 20)], [Vector2(56, 36), Vector2(1004, 20)],
 			[Vector2(-56, 416), Vector2(20, 1004)], [Vector2(56, 416), Vector2(1004, 1004)],
-			[Vector2(0, 40), Vector2(560, 200)], [Vector2(-1, 228), Vector2(520, 560)],
-			[Vector2(0, 410), Vector2(540, 1000)],
+			[Vector2(0, 40), Vector2(595, 235)], [Vector2(7, 71), Vector2(510, 330)],
+			[Vector2(-7, 109), Vector2(330, 420)], [Vector2(13, 161), Vector2(655, 465)],
+			[Vector2(-1, 228), Vector2(560, 650)], [Vector2(-15, 261), Vector2(390, 720)],
+			[Vector2(6, 351), Vector2(630, 880)], [Vector2(0, 410), Vector2(520, 1000)],
 		],
-		# o pintor pôs os lugares em outra ordem: o nome vai onde está o desenho
-		"rotulos": {
-			&"ravina": Vector2(560, 200), &"mirante": Vector2(425, 215),
-			&"acampamento": Vector2(590, 410), &"carroca_tombada": Vector2(475, 565),
-			&"torre_caida": Vector2(390, 650), &"defesa": Vector2(510, 870),
-			&"estrada_veyr": Vector2(545, 760),
-		},
+		"rotulos": {},
 		"titulo": Rect2(270, 40, 460, 80),
 	},
 	"estrada_cinzas": {

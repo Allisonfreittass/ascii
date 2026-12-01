@@ -118,7 +118,7 @@ Para a pintura bater com o terreno, cada região tem uma **guia** tirada do pró
 - `jogo/tools/map_guide.gd` (`--shot=x.png --guias=<pasta> [--so=regiao]`): câmera ortográfica de cima, em ladrilhos de 48 m a 6 px/m, levando Aren junto para o mundo contínuo montar os chunks (espera todos os chunks do ladrilho). Grava `<regiao>_cor.png` (foto de dia) e `<regiao>_id.png` (R = material × 8, G = altura, B = cinza do chão ou 255 em lavoura).
 - `jogo/tools/map_guide_paint.py <pasta>`: classifica cada pixel nas cores do prompt (água, mata, campo, lavoura, morro, queimado, rocha, calçamento, estrada/madeira, construção), tira os pontinhos com filtro de moda e centra a guia numa tela que o ChatGPT gera (1024², 1536×1024 ou 1024×1536), com `recortes.txt` dizendo onde a região está.
 
-Guias, prompt base e o bloco de cada região: `producao/mapas/` (`prompts.md`, `guias/`). As pinturas voltam em `producao/mapas/pintados/<regiao>.png` (e `_antigo.png`). As pinturas (feitas no Gemini) ficam em `jogo/pintados/`. O Gemini não seguiu as guias ao metro (pôs faixa com o título, mudou proporções e, na Estrada de Veyr, a ordem dos lugares), então a ligação com o mundo é por pontos de amarração.
+Guias, prompt base e o bloco de cada região: `producao/mapas/` (`prompts.md`, `guias/`). As pinturas voltam em `producao/mapas/pintados/<regiao>.png` (e `_antigo.png`). As pinturas (feitas no Gemini) ficam em `jogo/pintados/`. O Gemini não seguiu as guias ao metro (pôs faixa com o título e mudou proporções; a Estrada de Veyr veio com os lugares fora de ordem e foi refeita no Gemini pedindo a ordem do mundo), então a ligação com o mundo é por pontos de amarração.
 
 **No jogo** (`ui/map_view/painted_maps.gd`, `painted_reveal.gdshader`, `map_canvas.gd`):
 
