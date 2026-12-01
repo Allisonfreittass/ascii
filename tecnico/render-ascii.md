@@ -343,3 +343,5 @@ O boneco de cones e caixas deu lugar a modelos humanos com esqueleto, CC0, de Qu
 - **Edran:** batina até o tornozelo.
 - Cores: lã tingida em tons apagados (as cores de cada aparência).
 - Os modelos são carregados uma vez no começo (`SkinnedBody.warm()`), senão a primeira pessoa de cada tipo travava um quadro.
+
+**Capa (pedido do usuário: "a capa precisa de detalhes, está estranha").** `aren_model._cape_strip`: cada faixa tem 22×4 quadros com pregas (3,5 ondas em volta das costas, mais fundas para baixo, casando de uma faixa para a outra), forro mais escuro por dentro, faixas sobrepostas 4 cm (as frestas brancas sumiram), gola franzida nos ombros, broches dourados e cordão na frente. No Aren (sujo), lã encardida de barro embaixo e a barra puída.

@@ -442,15 +442,45 @@ func _rest_of_build(body: Node3D) -> void:
 		return
 	# capa vermelha longa: quatro faixas curvas que envolvem as costas e abrem
 	# para baixo, presas sob o manto
+	# (pedido do usuário: "a capa precisa de detalhes"): lã grossa com pregas
+	# que se abrem para baixo, forro mais escuro por dentro, segmentos que se
+	# sobrepõem (sem frestas), gola franzida nos ombros presa por um broche e,
+	# no Aren, barra puída e a lã encardida de barro embaixo
 	var parent := _pivot(torso, Vector3(0, 0.56, 0.2))
 	var lengths: Array = _opt("capa_comprimento", [0.36, 0.36, 0.34, 0.3])
 	var radii := [0.3, 0.34, 0.39, 0.44, 0.48]
+	var dirty: bool = _opt("sujo", false)
+	var wool := CAPE.darkened(0.12) if dirty else CAPE
+	var lining := wool.darkened(0.45)
+	var y0 := 0.0
+	var total := 0.0
+	for l in lengths:
+		total += float(l)
 	for i in 4:
 		var joint := _pivot(parent, Vector3.ZERO if i == 0 else Vector3(0, -lengths[i - 1], 0))
-		var strip := _strip(radii[i], radii[i] * 0.55, radii[i + 1], radii[i + 1] * 0.5, lengths[i], 150.0, 0.0)
-		_mesh(joint, strip, Vector3.ZERO, CAPE, TECIDO)
+		var ln: float = lengths[i] + (0.04 if i < 3 else 0.0)   # sobreposição: sem fresta
+		var outer := _cape_strip(radii[i], radii[i + 1], ln, y0, total, 1.0, i == 3 and dirty)
+		var om := _mesh(joint, outer, Vector3.ZERO, wool, TECIDO)
+		if dirty:
+			_soil(om, ln, false)
+			var mat := om.material_override as StandardMaterial3D
+			if mat:
+				mat.albedo_color = Color(0.62, 0.11, 0.08)   # a textura de sujeira clareia: vermelho de lã mais fundo
+		var inner := _cape_strip(radii[i] - 0.012, radii[i + 1] - 0.012, ln, y0, total, -1.0, i == 3 and dirty)
+		_mesh(joint, inner, Vector3.ZERO, lining, TECIDO)
 		cape.append(joint)
 		parent = joint
+		y0 += float(lengths[i])
+	# gola franzida sobre os ombros e o broche que prende a capa na frente
+	var col := _pivot(torso, Vector3(0, 0.58, 0.04))
+	for k in 9:
+		var a := deg_to_rad(lerpf(-105.0, 105.0, k / 8.0))
+		var fold := _box(col, Vector3(0.07, 0.05, 0.035), Vector3(sin(a) * 0.2, 0.0, cos(a) * 0.15), wool.darkened(0.08 * (k % 2)), TECIDO)
+		fold.rotation.y = a
+	for sx in [-1.0, 1.0]:
+		var br := _cone(torso, 0.032, 0.032, 0.015, Vector3(sx * 0.13, 0.55, -0.16), Color(0.72, 0.58, 0.3), METAL)
+		br.rotation.x = PI * 0.5
+	_box(torso, Vector3(0.26, 0.012, 0.012), Vector3(0, 0.55, -0.168), Color(0.3, 0.22, 0.14), TECIDO)   # cordão
 
 	# escudo em amêndoa nas costas, por cima da capa, com a cruz
 	if _opt("escudo_costas", true):
@@ -594,6 +624,44 @@ func _cone(parent: Node3D, r_top: float, r_bottom: float, h: float, pos: Vector3
 ## Faixa curva (pano): arco de elipse que desce do raio de cima ao de baixo.
 ## center_deg 0 = costas (+z), 180 = frente. A origem fica no ponto central de
 ## cima, para a faixa girar presa ali (capa, abas da sobreveste).
+## Faixa da capa com pregas: o raio ondula em volta das costas e a onda
+## aprofunda para baixo (a lã cai em dobras). y0/total: onde a faixa está na
+## capa inteira (as pregas casam de uma faixa para a outra). side -1 = forro.
+## ragged: barra puída (borda de baixo recortada).
+static func _cape_strip(r_top: float, r_bot: float, h: float, y0: float, total: float, side: float, ragged: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg := 22
+	var rows := 4
+	var arc := deg_to_rad(150.0)
+	var origin := Vector3(0, 0, r_top * 0.55)
+	var grid := []
+	for j in rows + 1:
+		var t := float(j) / rows
+		var gy := (y0 + h * t) / total            # 0 no ombro, 1 na barra
+		var r := lerpf(r_top, r_bot, t)
+		var depth := 0.012 + 0.05 * gy
+		var row := []
+		for i in seg + 1:
+			var u := float(i) / seg
+			var a := -arc * 0.5 + arc * u
+			var fold := sin(u * TAU * 3.5 + 0.6) * depth + sin(u * TAU * 7.0) * depth * 0.3
+			var rr := r + fold * side
+			var y := -h * t
+			if ragged and j == rows:
+				y += absf(sin(u * 37.0) * 0.06) + absf(sin(u * 11.0 + 1.0)) * 0.04
+			row.append(Vector3(sin(a) * rr, y, cos(a) * rr * 0.53) - origin)
+		grid.append(row)
+	for j in rows:
+		for i in seg:
+			var q := [grid[j][i], grid[j + 1][i], grid[j][i + 1], grid[j][i + 1], grid[j + 1][i], grid[j + 1][i + 1]]
+			if side < 0.0:
+				q = [q[0], q[2], q[1], q[3], q[5], q[4]]
+			for v in q:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
 static func _strip(rx_top: float, rz_top: float, rx_bot: float, rz_bot: float, h: float,
 		arc_deg: float, center_deg: float, seg := 10) -> ArrayMesh:
 	var st := SurfaceTool.new()
