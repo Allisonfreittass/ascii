@@ -68,10 +68,36 @@ static func build(root: Node3D, area: Rect2, seed: int) -> Array[Rect2]:
 			sm.height = 0.05
 			sm.radial_segments = 10
 			var smat := StandardMaterial3D.new()
-			smat.albedo_color = [Color(0.45, 0.12, 0.1), Color(0.55, 0.52, 0.44), Color(0.25, 0.3, 0.38)][rng.randi() % 3]
+			# escudo redondo de tábuas caído (antes um disco liso cinza que, no
+			# meio do capim, parecia um losango boiando): madeira pintada e
+			# gasta, aro de ferro e o umbo no meio, meio afundado na terra
+			smat.albedo_color = [Color(0.42, 0.16, 0.12), Color(0.4, 0.32, 0.22), Color(0.24, 0.27, 0.32)][rng.randi() % 3].darkened(rng.randf_range(0.1, 0.35))
+			smat.roughness = 1.0
 			sm.material = smat
 			sh.mesh = sm
-			sh.position = Vector3(q.x, 0.05, q.y)
+			sh.position = Vector3(q.x, 0.0, q.y)
+			var rim := MeshInstance3D.new()
+			var rm := TorusMesh.new()
+			rm.inner_radius = 0.35
+			rm.outer_radius = 0.4
+			rm.rings = 12
+			var rmat := StandardMaterial3D.new()
+			rmat.albedo_color = Color(0.3, 0.29, 0.28)
+			rm.material = rmat
+			rim.mesh = rm
+			rim.scale = Vector3(1, 0.6, 1)
+			rim.set_meta("ascii_material", M_METAL)
+			sh.add_child(rim)
+			var boss := MeshInstance3D.new()
+			var bmm := SphereMesh.new()
+			bmm.radius = 0.09
+			bmm.height = 0.09
+			bmm.is_hemisphere = true
+			bmm.material = rmat
+			boss.mesh = bmm
+			boss.position.y = 0.025
+			boss.set_meta("ascii_material", M_METAL)
+			sh.add_child(boss)
 			sh.rotation = Vector3(rng.randf_range(-0.35, 0.35), rng.randf() * TAU, rng.randf_range(-0.35, 0.35))
 			sh.set_meta("ascii_material", M_CLOTH)
 			root.add_child(sh)

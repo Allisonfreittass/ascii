@@ -1187,6 +1187,7 @@ func _ambience(w: Node3D) -> void:
 		mp.initial_velocity_max = 0.45
 	# lua: na direção em que o reflexo do rio aponta (42° acima, para trás da cidade)
 	var moon := MeshInstance3D.new()
+	moon.name = "Lua"
 	var sm := SphereMesh.new()
 	sm.radius = 1.3
 	sm.height = 2.6
@@ -2248,12 +2249,51 @@ func _shot_harness() -> void:
 			await _world_test(aren, path, a2.substr(13))
 	if "--carto-test" in args:
 		await _carto_test(aren, path)
+	if "--probe-px" in args:
+		# o que a câmera vê num pixel da tela (870, 528), correndo
+		aren.scripted_dir = Vector2(-1, 0)
+		await get_tree().create_timer(2.0).timeout
+		var vw3 := _view()
+		var cam: Camera3D = vw3.cam
+		var vs := Vector2(vw3.world_vp.size)
+		var px := Vector2(870, 528) * vs / Vector2(1920, 1080)
+		var o := cam.project_ray_origin(px)
+		var dr := cam.project_ray_normal(px)
+		for n3 in find_children("*", "GeometryInstance3D", true, false):
+			var g3 := n3 as GeometryInstance3D
+			if g3.has_meta("ascii_twin") or not g3.is_visible_in_tree():
+				continue
+			var bb := g3.global_transform * g3.get_aabb()
+			if bb.size.length() > 30.0:
+				continue
+			if bb.intersects_ray(o, dr) != null:
+				print("PX ", str(get_path_to(g3)).right(90), " ", g3.get_class(), " size=", bb.size.snapped(Vector3.ONE * 0.1), " meta=", g3.get_meta("ascii_material", -1))
+				if g3 is MultiMeshInstance3D and g3.get_meta("ascii_material", -1) != -1:
+					var mm3: MultiMesh = (g3 as MultiMeshInstance3D).multimesh
+					var mab := mm3.mesh.get_aabb()
+					for k in mm3.instance_count:
+						var t3 := g3.global_transform * mm3.get_instance_transform(k)
+						if (t3 * mab).intersects_ray(o, dr) != null:
+							print("   inst ", k, " pos ", t3.origin.snapped(Vector3.ONE * 0.01), " esc ", t3.basis.get_scale().snapped(Vector3.ONE * 0.01), " malha ", mab.size.snapped(Vector3.ONE * 0.01), " chão aren ", aren.global_position.y - 0.9)
+		get_tree().quit()
+		return
 	if "--probe-alto" in args:
 		# peças do Aren que ficam acima da cabeça (correndo)
 		aren.scripted_dir = Vector2(-1, 0)
 		aren.set("_run_held", true)
 		await get_tree().create_timer(2.0).timeout
 		var hy: float = aren.model.head.global_position.y
+		for n2 in find_children("*", "GeometryInstance3D", true, false):
+			var g2 := n2 as GeometryInstance3D
+			if g2.has_meta("ascii_twin") or not g2.is_visible_in_tree():
+				continue
+			var dp: Vector3 = g2.global_position - aren.global_position
+			var flat: bool = g2 is MeshInstance3D and ((g2 as MeshInstance3D).mesh is PlaneMesh or (g2 as MeshInstance3D).mesh is QuadMesh)
+			var mname := ""
+			if g2 is MeshInstance3D and (g2 as MeshInstance3D).mesh:
+				mname = (g2 as MeshInstance3D).mesh.get_class()
+			if Vector2(dp.x, dp.z).length() < 6.0 and (g2.top_level or mname == "ImmediateMesh" or g2 is MultiMeshInstance3D or g2 is GPUParticles3D):
+				print("CENA ", str(get_path_to(g2)).right(90), " d=", dp.snapped(Vector3.ONE * 0.1), " ", g2.get_class(), " ", mname, " top=", g2.top_level)
 		for n in aren.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
 			if mi.has_meta("ascii_twin"):
@@ -4103,6 +4143,25 @@ func _shot_harness() -> void:
 				break
 			await get_tree().process_frame
 		await get_tree().create_timer(0.5).timeout
+	if "--pick" in args:
+		# o que está em volta do pixel (870, 528) no quadro do print
+		var vw4 := _view()
+		var cam4: Camera3D = vw4.cam
+		var seen4 := {}
+		for gx in range(-3, 4):
+			for gy in range(-3, 4):
+				var px4 := Vector2(870 + gx * 12, 528 + gy * 12) * Vector2(vw4.world_vp.size) / Vector2(1920, 1080)
+				var o4 := cam4.project_ray_origin(px4)
+				var d4 := cam4.project_ray_normal(px4)
+				for n4 in find_children("*", "GeometryInstance3D", true, false):
+					var g4 := n4 as GeometryInstance3D
+					if seen4.has(g4) or g4.has_meta("ascii_twin") or not g4.is_visible_in_tree():
+						continue
+					var bb4 := g4.global_transform * g4.get_aabb()
+					if bb4.intersects_ray(o4, d4) != null:
+						seen4[g4] = true
+						var mn := (g4 as MeshInstance3D).mesh.get_class() if g4 is MeshInstance3D and (g4 as MeshInstance3D).mesh else ""
+						print("PICK ", str(get_path_to(g4)).right(90), " ", g4.get_class(), " ", mn, " pos ", g4.global_position.snapped(Vector3.ONE * 0.1), " aabb ", bb4.size.snapped(Vector3.ONE * 0.1), " meta ", g4.get_meta("ascii_material", -1))
 	get_viewport().get_texture().get_image().save_png(path)
 	if "--debug" in args:
 		var v := _view()
