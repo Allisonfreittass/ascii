@@ -24,6 +24,8 @@ const EstradaAntiga := preload("res://world/stream/estrada_antiga.gd")
 const SideStories := preload("res://world/stream/side_stories.gd")
 const CinzasLife := preload("res://world/stream/cinzas_life.gd")
 const PortoLife := preload("res://world/stream/porto_life.gd")
+const HalvenLife := preload("res://world/stream/halven_life.gd")
+const SalmarLife := preload("res://world/stream/salmar_life.gd")
 const PointWalker := preload("res://world/props/point_walker.gd")
 const RoadWalker := preload("res://world/props/road_walker.gd")
 const Brain := preload("res://actors/enemies/desertor/brain.gd")
@@ -293,7 +295,7 @@ func _spawn_npcs(root: Node3D, key: Vector2i) -> void:
 			# um por quadro: montar o modelo de cada pessoa custa caro
 			_npc_queue.append([root, n.nome, Vector3(q.x, gy + 1.2, q.y), n.rot, n.knot, n.prompt, n.look])
 	# a gente e os saqueadores da Estrada das Cinzas (um por quadro)
-	for n in CinzasLife.npcs() + PortoLife.npcs():
+	for n in CinzasLife.npcs() + PortoLife.npcs() + HalvenLife.npcs() + SalmarLife.npcs():
 		if r.has_point(n.p):
 			var q2: Vector2 = n.p
 			_npc_queue.append([root, n.nome, Vector3(q2.x, Gen.height(q2.x, q2.y) + 1.2, q2.y), n.rot, n.knot, n.prompt, n.look, n])
@@ -599,6 +601,8 @@ func _build(key: Vector2i) -> void:
 	SideStories.build(root, r)
 	CinzasLife.build(root, r)
 	PortoLife.build(root, r)
+	HalvenLife.build(root, r)
+	SalmarLife.build(root, r)
 	_grass(root, r, key, hs, n)
 	if view and view.has_method("_make_id_twins"):
 		view._make_id_twins(root, MID_GROUND)

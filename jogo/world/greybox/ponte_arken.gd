@@ -2830,6 +2830,97 @@ func _shot_harness() -> void:
 			print("PORTOV %s  %s  %s" % ["OK    " if r15[1] else "FALHA ", r15[0], r15[2]])
 			ok15 += 1 if r15[1] else 0
 		print("PORTOV resultado: %d ok, %d falhas" % [ok15, res15.size() - ok15])
+	if "--costa-vida-test" in args:
+		# Halven com sinais de vida e a costa de Salmar com gente trabalhando
+		var st20: Node = find_child("Mundo_Continuo", true, false)
+		var res20 := []
+		var run_knot := func(k: String) -> String:
+			# direto na história (a caixa de diálogo do jogo não entra no meio)
+			var txt := ""
+			if InkBridge.active or not InkBridge.story.has_knot(k):
+				return "NAO RODOU"
+			InkBridge.pull_flags()
+			InkBridge.story.start(k)
+			for i in 60:
+				var rr: Dictionary = InkBridge.story.next()
+				if rr.type == "line":
+					txt += rr.text + " "
+				elif rr.type == "choices":
+					InkBridge.story.choose(0)
+				else:
+					break
+			return txt
+		var wait_npcs := func(names: Array) -> int:
+			var got := 0
+			for t in 80:
+				await get_tree().create_timer(0.25).timeout
+				got = 0
+				for nm in names:
+					if st20._npcs.has(nm) and is_instance_valid(st20._npcs[nm]):
+						got += 1
+				if got == names.size():
+					break
+			return got
+		var sky20: Node = get_tree().get_first_node_in_group("tempo")
+		if sky20:
+			sky20.hour = 10.0
+		find_child("Clima", true, false).set_estado(0)
+		# Halven
+		aren.revive(Vector3(452.0, TerrainGen.height(452.0, -48.0) + 1.2, -48.0))
+		aren.rig.combatant.invulneravel = true
+		var g1: int = await wait_npcs.call(["MulherDoPao"])
+		res20.append(["Halven: a mulher do pão na porta", g1 == 1, ""])
+		await get_tree().create_timer(5.0).timeout
+		res20.append(["Halven: o canto de Edran (cama, livros, fogareiro)", find_child("Ver_cap5_cama", true, false) != null and find_child("Ver_cap5_livros", true, false) != null and find_child("DescansoHalven", true, false) != null, ""])
+		var mu: Node3D = st20._npcs.get("MulherDoPao")
+		var m0: Vector3 = mu.global_position if mu else Vector3.ZERO
+		await get_tree().create_timer(12.0).timeout
+		var md: float = (mu.global_position - m0).length() if mu else 0.0
+		res20.append(["Halven: ela vai e volta dos túneis", md > 3.0, "%.1f m" % md])
+		var t1: String = run_knot.call("cap5_cama")
+		var t2: String = run_knot.call("cap5_padeira")
+		var t3: String = run_knot.call("cap5_padeira")
+		res20.append(["Halven: as conversas vão até o fim", t1.length() > 40 and t2.length() > 40 and t3.length() > 10 and not InkBridge.active, "%d/%d/%d %s" % [t1.length(), t2.length(), t3.length(), t3.strip_edges().left(50)]])
+		aren.revive(Vector3(450.0, 1.5, -78.0))
+		aren.rig.combatant.invulneravel = true
+		await get_tree().create_timer(2.0).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_halven.png"))
+		# Salmar
+		aren.revive(Vector3(437.0, TerrainGen.height(437.0, -151.0) + 1.2, -151.0))
+		aren.rig.combatant.invulneravel = true
+		var names := ["Remendeiro", "Salgadeira", "CriancaPraia", "CriancaPraia2", "PescadorCesto"]
+		var g2: int = await wait_npcs.call(names)
+		res20.append(["Salmar: cinco pessoas trabalhando", g2 == names.size(), "%d" % g2])
+		await get_tree().create_timer(5.0).timeout
+		var boat_ok := false
+		for t in 40:
+			boat_ok = get_tree().get_nodes_in_group("boia").any(func(b): return Vector2((b as Node3D).global_position.x - 457.0, (b as Node3D).global_position.z + 178.0).length() < 2.0)
+			if boat_ok and find_child("DescansoSalmar", true, false) != null:
+				break
+			await get_tree().create_timer(0.25).timeout
+		res20.append(["Salmar: braseiro, varal e barco no mar", find_child("DescansoSalmar", true, false) != null and boat_ok, "barco %s" % boat_ok])
+		var kd: Node3D = st20._npcs.get("CriancaPraia")
+		var k0: Vector3 = kd.global_position if kd else Vector3.ZERO
+		var klo := k0
+		var khi := k0
+		for i in 10:
+			await get_tree().create_timer(1.0).timeout
+			if kd:
+				klo = klo.min(kd.global_position)
+				khi = khi.max(kd.global_position)
+		var kdist: float = Vector2(khi.x - klo.x, khi.z - klo.z).length()
+		res20.append(["Salmar: as crianças correm na beira da água", kdist > 3.0 and kd.global_position.y < TerrainGen.height(kd.global_position.x, kd.global_position.z) + 1.3, "%.1f m" % kdist])
+		var ok_txt := true
+		for k in ["cap6_remendeiro", "cap6_salgadeira", "cap6_praia", "cap6_cesto"]:
+			if (run_knot.call(k) as String).length() < 40:
+				ok_txt = false
+		res20.append(["Salmar: as conversas vão até o fim", ok_txt and not InkBridge.active, ""])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_salmar.png"))
+		var ok20 := 0
+		for r20 in res20:
+			print("COSTA %s  %s  %s" % ["OK    " if r20[1] else "FALHA ", r20[0], r20[2]])
+			ok20 += 1 if r20[1] else 0
+		print("COSTA resultado: %d ok, %d falhas" % [ok20, res20.size() - ok20])
 	if "--cinzas-vida-test" in args:
 		# a Estrada das Cinzas com gente: a aldeia, o posto (Cena 3), os
 		# viajantes andando, o abrigo na tempestade (Cena 4), os saqueadores que
