@@ -35,7 +35,7 @@ func _ready() -> void:
 	_foam_mesh.size = Vector3(SEG * 1.08, 0.02, 1.0)
 	var fm := StandardMaterial3D.new()
 	fm.albedo_color = Color(0.92, 0.94, 0.93)
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.roughness = 0.9   # com luz: de noite a espuma escurece com o resto (não vira barra branca)
 	_foam_mesh.material = fm
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -43,7 +43,7 @@ func _ready() -> void:
 	drop.size = Vector3.ONE * 0.09
 	var dm := StandardMaterial3D.new()
 	dm.albedo_color = Color(0.95, 0.97, 1.0)
-	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.roughness = 0.8
 	drop.material = dm
 	mm.mesh = drop
 	mm.instance_count = MAX_DROPS

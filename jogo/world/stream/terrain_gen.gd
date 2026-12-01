@@ -158,7 +158,9 @@ static func height(x: float, z: float) -> float:
 	# garganta do rio ao sul: a encosta sobe até a beira (o rio corre lá embaixo)
 	var gorge := smoothstep(-13.5, -8.0, z) * smoothstep(40.5, 45.0, x)
 	# a serra da Ponte de Arken continua a oeste, ao norte da passagem
-	var ridge := smoothstep(47.0, 42.5, x) * smoothstep(-23.0, -26.0, z)
+	# (a borda leste dela ondula com z: antes era uma parede reta em x 42,5–47)
+	var re := 47.0 + _vnoise(z * 0.23 + 5.1, 1.7, 69) * 8.0 + (_vnoise(z * 0.6, 7.0, 71) - 0.5) * 4.0
+	var ridge := smoothstep(re, re - 4.5, x) * smoothstep(-23.0, -26.0, z)
 	h += 9.0 * gorge + 11.0 * ridge
 	# serra ao norte fecha o vale
 	var north := smoothstep(NORTH_Z + 8.0, NORTH_Z - 6.0, z)
@@ -247,8 +249,27 @@ static func ash(x: float, z: float) -> float:
 	var qz := x * 0.6 + z * 0.8
 	qx += (_vnoise(x * 0.02, z * 0.02, 47) - 0.5) * 26.0
 	qz += (_vnoise(x * 0.02 + 9.0, z * 0.02, 53) - 0.5) * 26.0
+	# entorte de média escala: a borda grande ainda corria reta por uns 15 m
+	# (ao lado da lavoura do x 70); agora ela recorta a cada poucos metros
+	qx += (_vnoise(x * 0.09, z * 0.09, 57) - 0.5) * 8.0
+	qz += (_vnoise(x * 0.09 + 4.0, z * 0.09, 59) - 0.5) * 8.0
 	var v := _vnoise(qx * 0.045, qz * 0.045, 41) * 0.8 + _vnoise(qx * 0.16, qz * 0.16, 43) * 0.2 + 0.1
-	return smoothstep(0.52, 0.68, v) * (1.0 - smoothstep(LUMEN_X - 40.0, LUMEN_X - 20.0, x))
+	return smoothstep(0.44, 0.76, v) * (1.0 - smoothstep(LUMEN_X - 40.0, LUMEN_X - 20.0, x))
+
+## A cinza tira a grama aqui? A borda é uma faixa larga e recortada, não uma
+## linha: dentro dela há tufos de capim avançando na cinza e manchas de cinza
+## comendo o capim (a borda grande corria reta por uns 15 m perto da lavoura
+## do x 70).
+static func ash_blocks(p: Vector2) -> bool:
+	var a := ash(p.x, p.y)
+	var edge := 0.55 + (_vnoise(p.x * 0.3, p.y * 0.3, 61) - 0.5) * 1.2 + (_vnoise(p.x * 0.8, p.y * 0.8, 63) - 0.5) * 0.35
+	if a > 0.12 and a < 0.92:
+		var patch := _vnoise(p.x * 0.42 + 3.0, p.y * 0.42, 65) * 0.7 + _vnoise(p.x * 1.1, p.y * 1.1, 67) * 0.3
+		if patch > 0.66:
+			return false    # tufo de capim dentro da cinza
+		if patch < 0.3:
+			return true     # mancha de cinza dentro do capim
+	return a > edge
 
 ## Altura para a grama: -1 onde não há grama (estrada, rocha, cinza, cidade).
 static func grass_height(p: Vector2) -> float:
@@ -258,7 +279,7 @@ static func grass_height(p: Vector2) -> float:
 		return -1.0   # praia
 	if old_road_dist(p.x, p.y) < 1.5:
 		return -1.0
-	if ash(p.x, p.y) > 0.55:
+	if ash_blocks(p):
 		return -1.0
 	if road_dist(p.x, p.y) < 1.6:
 		return -1.0
@@ -284,7 +305,7 @@ static func grass_allowed(p: Vector2) -> bool:
 	var median := (rd < 0.3 and p.x < LUMEN_X - 6.0) or od < 0.28
 	if not median and (od < 1.2 + wob or rd < 1.3 + wob):
 		return false
-	return ash(p.x, p.y) <= 0.55 + wob * 0.35
+	return not ash_blocks(p)
 
 ## Superfície para os passos.
 static func surface(x: float, z: float) -> String:

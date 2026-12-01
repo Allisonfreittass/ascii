@@ -304,3 +304,11 @@ Regra: cada ambiente segue a descrição do roteiro, com o máximo de detalhe on
 - Névoa: um plano de névoa (material 1) que segue Aren, rente ao chão onde ele pisa. Cinza: partículas de flocos girando com turbulência.
 
 Teste: `--tempo-test`.
+
+## 19. Ajustes visuais que sobraram (2026-12-01)
+
+- **Sulcos das lavouras** (`cinzas_props.gd _field`): leiras mais altas e largas, com mais contraste entre o topo e os lados, e o rego escuro entre elas (`_trough`): são as linhas que se leem de cima.
+- **Borda da cinza** (`terrain_gen.gd ash_blocks`): a cinza tem a transição mais larga (smoothstep 0,44–0,76), o limite da grama é recortado por ruído e, na faixa da borda, há tufos de capim avançando na cinza e manchas de cinza no capim. Antes a borda corria reta por uns 15 m ao lado da lavoura do x 70. O `ash()` ganhou um entorte de média escala.
+- **Serra oeste das Cinzas**: a borda leste dela ondula com z (de x 45 a 55) em vez de uma parede reta em x 42,5–47.
+- **Espuma do mar** (`surf.gd`): com luz (não mais sem sombreamento), de noite escurece com o resto em vez de virar barras brancas.
+- **Lua sobre o mar de Salmar**: o reflexo virava uma coluna pesada no horizonte; na região de Salmar a lua fica com 55% do tamanho.

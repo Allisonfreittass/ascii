@@ -274,9 +274,11 @@ static func _field(root: Node3D, q: Rect2, rng: RandomNumberGenerator, idx: int)
 			var ln := minf(rng.randf_range(0.8, 1.2), q.end.x - x)
 			var y := Gen.height(x + ln * 0.5, z)
 			var c := SOIL.darkened(rng.randf_range(0.0, 0.25)).lerp(Color(0.38, 0.33, 0.22), rng.randf() * 0.3)
-			var hgt := rng.randf_range(0.08, 0.16)
-			_ridge(st, Vector3(x + ln * 0.5, y, z + rng.randf_range(-0.03, 0.03)), Vector3(ln, hgt, 0.34), c)
-			x += ln + (rng.randf_range(0.0, 0.25) if rng.randf() < 0.85 else rng.randf_range(0.5, 1.4))
+			var hgt := rng.randf_range(0.14, 0.24)
+			_ridge(st, Vector3(x + ln * 0.5, y, z + rng.randf_range(-0.03, 0.03)), Vector3(ln, hgt, 0.42), c)
+			# o rego entre as leiras: terra úmida, escura (é o que desenha as linhas)
+			_trough(st, Vector3(x + ln * 0.5, y + 0.012, z + 0.35), Vector2(ln + 0.1, 0.22), SOIL.darkened(0.55))
+			x += ln + (rng.randf_range(0.0, 0.12) if rng.randf() < 0.92 else rng.randf_range(0.4, 1.0))
 		z += 0.7
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -333,9 +335,17 @@ static func _ridge(st: SurfaceTool, c: Vector3, s: Vector3, col: Color) -> void:
 		if n.y < -0.01:
 			n = -n
 		st.set_normal(n)
-		st.set_color(col.lightened(0.2) if f[4] > 0.0 else col.darkened(0.2))
+		st.set_color(col.lightened(0.32) if f[4] > 0.0 else col.darkened(0.3))
 		for v in [v0, v1, v2, v0, v2, v3]:
 			st.add_vertex(v)
+
+static func _trough(st: SurfaceTool, c: Vector3, s: Vector2, col: Color) -> void:
+	st.set_normal(Vector3.UP)
+	st.set_color(col)
+	var hx := s.x * 0.5
+	var hz := s.y * 0.5
+	for v in [Vector3(-hx, 0, -hz), Vector3(hx, 0, -hz), Vector3(hx, 0, hz), Vector3(-hx, 0, -hz), Vector3(hx, 0, hz), Vector3(-hx, 0, hz)]:
+		st.add_vertex(c + (v as Vector3))
 
 static func _stalk(st: SurfaceTool, a: Vector3, b: Vector3, col: Color) -> void:
 	var w := 0.012

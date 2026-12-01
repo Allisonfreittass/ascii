@@ -58,6 +58,10 @@ func _process(delta: float) -> void:
 		var pl := get_tree().get_first_node_in_group("jogador") as Node3D
 		if pl:
 			_moon_mesh.global_position = Vector3(pl.global_position.x, 0, pl.global_position.z) + _moon_off
+			# no mar aberto de Salmar o reflexo da lua virava uma coluna pesada
+			# no horizonte: lá ela fica menor
+			var ms := 0.55 if Cartography.regiao == "salmar" else 1.0
+			_moon_mesh.scale = _moon_mesh.scale.lerp(Vector3.ONE * ms, 0.05)
 
 ## Margens do rio: barranco de cascalho da beira (y 0) até o leito raso, e o
 ## leito (só colisão; a água cobre). Fora do reflexo (o barranco desce abaixo
