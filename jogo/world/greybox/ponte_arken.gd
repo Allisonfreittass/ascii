@@ -2284,6 +2284,15 @@ func _shot_harness() -> void:
 		var sv: Dictionary = Cartography.to_dict()
 		res19.append(["o caminho vai no save", sv.get("vistos", {}).has("salmar"), ""])
 		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_pintado.png"))
+		# tecla A: o mapa antigo pintado, inteiro onde os dois desenharam
+		cv.antigo = true
+		mv._draw()
+		for i in 3:
+			await get_tree().process_frame
+		res19.append(["A mostra o mapa antigo pintado", String(cv._ptex).ends_with("_antigo.jpeg") and cv.revealed > 0.3, "%s %.2f" % [String(cv._ptex).get_file(), cv.revealed]])
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_antigo.png"))
+		cv.antigo = false
+		mv._draw()
 		mv.close()
 		var ok19 := 0
 		for r19 in res19:

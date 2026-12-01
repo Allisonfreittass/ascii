@@ -73,7 +73,7 @@ func _ready() -> void:
 	_side.size = Vector2(440, 940)
 	_side.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_panel.add_child(_side)
-	var hint := _label("↑↓ — lugar   ·   M / Tab / Esc — fechar", 14, TINTA_FRACA)
+	var hint := _label("↑↓ — lugar   ·   A — mapa antigo   ·   M / Tab / Esc — fechar", 14, TINTA_FRACA)
 	hint.add_theme_font_override("font", serif_i)
 	hint.position = Vector2(1440, 1030)
 	_panel.add_child(hint)
@@ -148,6 +148,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	match event.physical_keycode:
 		KEY_ESCAPE, KEY_TAB:
 			close()
+		KEY_A:
+			# o mapa de Aren e Mara (ano 2), pintado, no lugar do de hoje
+			_canvas.antigo = not _canvas.antigo
+			_draw()
 		KEY_UP, KEY_W:
 			_sel -= 1
 			_draw()

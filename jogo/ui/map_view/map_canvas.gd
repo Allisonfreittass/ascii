@@ -59,6 +59,10 @@ var _pinfo: Dictionary
 var _warp
 var _pscale := 1.0
 var _porigin := Vector2.ZERO
+## Mostrando o mapa antigo (tecla A na tela do mapa).
+var antigo := false
+var _ptex := ""
+var _psize := Vector2.ONE     # tamanho da pintura de hoje (a amarração é nela)
 ## Para testes: quanto da pintura está à vista (0..1) e se ela está em uso.
 var painted_on := false
 var revealed := 0.0
@@ -766,6 +770,9 @@ static func _spaced(t: String) -> String:
 
 func _labels() -> void:
 	var C := Cartography
+	if painted_on and antigo and _ptex != _pinfo.img:
+		_labels_old()
+		return
 	for id in C.entries:
 		var e: MapEntry = C.entries[id]
 		if e.rotulo.x < 0:
@@ -982,9 +989,17 @@ func _draw_painted() -> void:
 	if _pregion != C.regiao:
 		_pregion = C.regiao
 		_pinfo = Painted.MAPS[C.regiao]
-		_paint.texture = load(_pinfo.img)
 		_warp = Painted.Warp.new(_pinfo.ancoras, C.world_rect)
-	var ts := _paint.texture.get_size()
+		_psize = (load(_pinfo.img) as Texture2D).get_size()
+	var want: String = Painted.old_img(C.regiao) if antigo else ""
+	if want == "":
+		want = _pinfo.img
+	if want != _ptex:
+		_ptex = want
+		_paint.texture = load(want)
+	# a antiga pode ter outro tamanho: tudo é medido na de hoje e a antiga
+	# estica no mesmo retângulo (mesmo enquadramento)
+	var ts := _psize
 	_pscale = minf(map_rect.size.x / ts.x, map_rect.size.y / ts.y)
 	_porigin = map_rect.position + (map_rect.size - ts * _pscale) * 0.5
 	_paint.position = _porigin
@@ -1020,18 +1035,26 @@ func _build_mask(ts: Vector2) -> Image:
 	var cell_r := func(w: Vector2) -> float:
 		var a: Vector2 = _warp.map(w)
 		return maxf(maxf(a.distance_to(_warp.map(w + Vector2(cs.x, 0))), a.distance_to(_warp.map(w + Vector2(0, cs.y)))) * 1.1, 14.0)
+	var old_on: bool = antigo and _ptex != String(_pinfo.img)
 	for id in C.entries:
 		var e: MapEntry = C.entries[id]
-		if e.so_antigo or e.conhecimento == MapEntry.Nivel.DESCONHECIDA:
-			continue
-		var val := 1.0 if e.conhecimento == MapEntry.Nivel.CONHECIDA else 0.45
+		var val := 0.0
+		if old_on:
+			# o mapa antigo: o que os dois desenharam juntos, inteiro
+			if not e.no_mapa_antigo:
+				continue
+			val = 1.0
+		else:
+			if e.so_antigo or e.conhecimento == MapEntry.Nivel.DESCONHECIDA:
+				continue
+			val = 1.0 if e.conhecimento == MapEntry.Nivel.CONHECIDA else 0.45
 		if rot.has(e.id) and e.celulas.size() <= 60:
 			disc.call(rot[e.id], 75.0, val)
 			continue
 		for q in e.celulas:
 			var w := _cell_world(q)
 			disc.call(_warp.map(w), cell_r.call(w) * 1.5, val)
-	var vs: PackedByteArray = C.vistos()
+	var vs: PackedByteArray = PackedByteArray() if old_on else C.vistos()
 	for i in vs.size():
 		if vs[i] == 0:
 			continue
@@ -1055,3 +1078,16 @@ func _build_mask(ts: Vector2) -> Image:
 	img.resize(mw / 5, mh / 5, Image.INTERPOLATE_BILINEAR)
 	img.resize(mw, mh, Image.INTERPOLATE_CUBIC)
 	return img
+
+## Nomes do mapa antigo (ano 2), a sépia, como os dois escreveram.
+func _labels_old() -> void:
+	var C := Cartography
+	for id in C.entries:
+		var e: MapEntry = C.entries[id]
+		if not e.no_mapa_antigo or e.rotulo.x < 0:
+			continue
+		var nm: String = e.antigo_nome if e.antigo_nome != "" else e.nome
+		var tw := _serif_i.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var p := _entry_px(e) + Vector2(-tw * 0.5, 6)
+		p.x = clampf(p.x, map_rect.position.x + 6.0, map_rect.end.x - tw - 6.0)
+		_text(p, nm, _serif_i, 16, Color(0.42, 0.26, 0.12), true)

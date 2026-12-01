@@ -128,3 +128,5 @@ Guias, prompt base e o bloco de cada região: `producao/mapas/` (`prompts.md`, `
 - Por cima da pintura: nomes (centrados, presos à tela), nomes do mapa antigo em sépia, a agulha de Aren e o círculo do lugar. Sem moldura, rosa dos ventos e escala (a pintura tem os seus). Região sem pintura cai na carta desenhada do §10.
 
 Teste: `--mapa-pintado-test` (Salmar usa a pintura, começa quase em branco, andar revela, o farol do mundo cai no farol pintado, o caminho vai no save).
+
+**Mapa antigo pintado (ano 2).** Cada região tem também `pintados/<regiao>_antigo.*`, feito no Gemini a partir da pintura de hoje (mesmo enquadramento): antes da guerra, traço mais leve, tinta desbotada (Cardo inteiro, a mina seca, Lúmen menor, o farol apagado, nenhuma catedral em Halven...). Na tela do mapa, **A** troca para ele: mostra inteiro o que os dois desenharam juntos (entradas `no_mapa_antigo`), com os nomes antigos a sépia; o caminho de hoje não aparece. A antiga pode ter outro tamanho: tudo é medido na de hoje e ela estica no mesmo retângulo (`_psize`). Teste: o último item de `--mapa-pintado-test`.

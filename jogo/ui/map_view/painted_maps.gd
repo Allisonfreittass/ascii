@@ -117,6 +117,18 @@ const MAPS := {
 static func has(regiao: String) -> bool:
 	return MAPS.has(regiao) and ResourceLoader.exists(MAPS[regiao].img)
 
+## A pintura do mapa antigo (ano 2), se existir: mesmo nome com "_antigo".
+## Feita no Gemini a partir da de hoje, no mesmo enquadramento (mesma amarração).
+static func old_img(regiao: String) -> String:
+	if not MAPS.has(regiao):
+		return ""
+	var base: String = MAPS[regiao].img
+	for ext in [".png", ".jpeg", ".jpg"]:
+		var p: String = base.get_basename() + "_antigo" + ext
+		if ResourceLoader.exists(p):
+			return p
+	return ""
+
 ## Liga o mundo à pintura de uma região.
 class Warp:
 	var a: Transform2D            # ajuste afim (mundo → pixel)
