@@ -79,7 +79,7 @@ func build(body: Node3D, aparencia := {}) -> void:
 	for k in cores:
 		set(k, cores[k])
 	var civil := _civil()
-	if not look.get("boneco", false):
+	if not look.get("boneco", false) and not "--boneco" in OS.get_cmdline_user_args():
 		_build_skinned(body)
 	else:
 		_build_boneco(body, civil)

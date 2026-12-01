@@ -2248,6 +2248,17 @@ func _shot_harness() -> void:
 			await _world_test(aren, path, a2.substr(13))
 	if "--carto-test" in args:
 		await _carto_test(aren, path)
+	if "--probe-mat" in args:
+		await get_tree().create_timer(2.0).timeout
+		for n in find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.mesh == null or mi.material_override != null:
+				continue
+			for k in mi.mesh.get_surface_count():
+				if mi.get_surface_override_material(k) == null and mi.mesh.surface_get_material(k) == null:
+					print("SEMMAT ", mi.get_path(), " sup ", k, " twin=", mi.has_meta("ascii_twin"))
+		get_tree().quit()
+		return
 	if "--postura-save-test" in args:
 		# a postura (tecla R) vai no save e volta ao carregar
 		aren.set_postura("escudo")

@@ -198,12 +198,14 @@ func _add_head(look: Dictionary) -> void:
 		h.name = "Cabeca_" + String(src.name)
 		h.mesh = mesh
 		h.skin = src.skin
-		skel.add_child(h)
-		h.skeleton = NodePath("..")
+		# materiais antes de entrar na árvore: a malha recortada não guarda o
+		# material da superfície, e o renderizador reclamava ("material is null")
 		for s in src.mesh.get_surface_count():
 			var mat := src.get_active_material(s)
 			if mat:
 				h.set_surface_override_material(s, mat)
+		skel.add_child(h)
+		h.skeleton = NodePath("..")
 		meshes.append(h)
 	base.free()
 
@@ -283,7 +285,9 @@ func _tint(look: Dictionary) -> void:
 	var cloth: Color = cores.get("WHITE", Color(0.88, 0.87, 0.83)) if civil or female else cores.get("MAIL", Color(0.55, 0.57, 0.6))
 	var skin: Color = look.get("pele", Color(0.78, 0.62, 0.5))
 	for mi in meshes:
-		if mi.mesh == null:
+		# cabelo e barba já têm material próprio (material_override): mexer na
+		# superfície deles deixava instâncias sem material no renderizador
+		if mi.mesh == null or mi.material_override != null:
 			continue
 		for s in mi.mesh.get_surface_count():
 			var base := mi.get_active_material(s) as StandardMaterial3D
