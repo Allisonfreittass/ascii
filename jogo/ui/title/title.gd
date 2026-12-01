@@ -454,19 +454,10 @@ func _build_config(root: Control) -> void:
 	_cfg_box.add_theme_constant_override("separation", 10)
 	_cfg.add_child(_cfg_box)
 
-const TEXTO_VEL := [[0.6, "lenta"], [1.0, "normal"], [1.7, "rápida"], [99.0, "instantânea"]]
+const Opcoes := preload("res://ui/config_opcoes.gd")
 
 func _cfg_items() -> Array:
-	var c := Profile.config
-	var vel := "normal"
-	for t in TEXTO_VEL:
-		if is_equal_approx(float(t[0]), float(c.texto)):
-			vel = t[1]
-	return [["Tela cheia", "sim" if c.tela_cheia else "não"], ["VSync", "ligado" if c.vsync else "desligado"],
-		["Velocidade do texto", vel], ["Volume", "%d%%" % roundi(float(c.get("volume", 0.8)) * 100)],
-		["Música", "%d%%" % roundi(float(c.get("musica", 0.7)) * 100)],
-		["Intensidade do ASCII", "%d%%" % roundi(float(c.get("ascii", 0.3)) * 100)],
-		["Caracteres", ["grandes", "médios", "pequenos"][clampi(int(c.get("celula", 1)), 0, 2)]], ["Voltar", ""]]
+	return Opcoes.items()
 
 func _draw_config() -> void:
 	for ch in _cfg_box.get_children():
@@ -485,31 +476,9 @@ func _open_config() -> void:
 	_draw_config()
 
 func _change_config(dir: int) -> void:
-	var c := Profile.config
-	match _cfg_sel:
-		0:
-			c.tela_cheia = not c.tela_cheia
-		1:
-			c.vsync = not c.vsync
-		2:
-			var idx := 1
-			for i in TEXTO_VEL.size():
-				if is_equal_approx(float(TEXTO_VEL[i][0]), float(c.texto)):
-					idx = i
-			c.texto = TEXTO_VEL[posmod(idx + dir, TEXTO_VEL.size())][0]
-		3:
-			c.volume = clampf(snappedf(float(c.get("volume", 0.8)) + 0.1 * (dir if dir != 0 else 1), 0.1), 0.0, 1.0)
-		4:
-			c.musica = clampf(snappedf(float(c.get("musica", 0.7)) + 0.1 * (dir if dir != 0 else 1), 0.1), 0.0, 1.0)
-		5:
-			c.ascii = clampf(snappedf(float(c.get("ascii", 0.3)) + 0.1 * (dir if dir != 0 else 1), 0.1), 0.0, 1.0)
-		6:
-			c.celula = posmod(int(c.get("celula", 1)) + (dir if dir != 0 else 1), 3)
-		7:
-			_cfg.visible = false
-			return
-	Profile.apply_config()
-	Profile.save()
+	if not Opcoes.change(_cfg_sel, dir):
+		_cfg.visible = false
+		return
 	_draw_config()
 
 func _unhandled_input(event: InputEvent) -> void:

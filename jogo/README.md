@@ -133,6 +133,7 @@ godot --path jogo -- --shot=/tmp/cena.png [--raw] [--vision] [--walk] [--pos=x,z
 - `--cinzas-test`: Estrada das Cinzas: mapa da região, Elian na carroça, lugar entra no mapa, portão de Lúmen fechado até a conversa com a guarda.
 - `--trail-test`: o rastro na grama existe longe do campo (janela que acompanha Aren).
 - `--arrival-test`: chegada do capítulo 1 no fim sul da Estrada de Veyr, longe de Garran, que não se mexe até Aren entrar na arena.
+- `--pausa-test`: menu de pausa (Esc): abre e pausa, configurações mudam e voltam, Esc fecha; com o inventário aberto o Esc só fecha o inventário; "Salvar e sair" chega ao título. `--pausa`: print do menu aberto (`_pausa.png`).
 - `--stream-test`: mundo contínuo; segue a Estrada para Lúmen até x 190 com os chunks carregando e soltando (nenhum quadro travado, sempre com chão).
 - `--ascii=N` e `--celula=N`: força a intensidade do ASCII (0..1) e o tamanho dos caracteres (0, 1, 2) numa captura.
 - `--pond-test`: peixes da lagoa (aparecem perto, chegam perto de Aren parado, fogem da corrida).

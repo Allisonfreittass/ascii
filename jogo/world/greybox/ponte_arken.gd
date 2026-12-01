@@ -2345,6 +2345,66 @@ func _shot_harness() -> void:
 		print("POSTURA %s  salva '%s', volta '%s', escudo no braço %s" % ["OK    " if ok23 else "FALHA ", st23.get("postura"), aren.postura, aren.model.shield.get_parent() == aren.model.shield_arm_mount])
 		get_tree().quit()
 		return
+	if "--pausa" in args:
+		# print do menu de pausa aberto
+		await get_tree().create_timer(0.5).timeout
+		get_tree().get_first_node_in_group("pausa").abrir()
+		await get_tree().create_timer(0.6).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_pausa.png"))
+		get_tree().quit()
+		return
+	if "--pausa-test" in args:
+		# Esc abre a pausa (pausa o jogo), as configurações mudam e voltam, Esc
+		# fecha; com o inventário aberto o Esc só fecha o inventário (e despausa);
+		# "Salvar e sair" leva ao título
+		SaveSystem.disabled = true   # não tocar no save de verdade
+		var pm: Node = get_tree().get_first_node_in_group("pausa")
+		var press := func(k: Key) -> void:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = k
+			ev.keycode = k
+			ev.pressed = true
+			Input.parse_input_event(ev)
+			await get_tree().process_frame
+			var up := ev.duplicate()
+			up.pressed = false
+			Input.parse_input_event(up)
+			await get_tree().process_frame
+		var res24 := []
+		await get_tree().create_timer(0.5).timeout
+		await press.call(KEY_ESCAPE)
+		res24.append(pm.aberto and get_tree().paused)
+		var vol0: float = float(Profile.config.get("volume", 0.8))
+		await press.call(KEY_DOWN)
+		await press.call(KEY_E)            # Configurações
+		for _i in 3:
+			await press.call(KEY_DOWN)     # Volume
+		await press.call(KEY_LEFT)
+		var vol1: float = float(Profile.config.get("volume", 0.8))
+		await press.call(KEY_RIGHT)
+		res24.append(not is_equal_approx(vol0, vol1) and is_equal_approx(float(Profile.config.get("volume", 0.8)), vol0) or vol0 <= 0.0)
+		await press.call(KEY_ESCAPE)       # sai das configurações
+		await press.call(KEY_ESCAPE)       # continua
+		res24.append(not pm.aberto and not get_tree().paused)
+		var hud24: Node = get_tree().get_first_node_in_group("hud")
+		hud24.toggle_inventory()
+		await press.call(KEY_ESCAPE)
+		res24.append(not pm.aberto and not get_tree().paused and not hud24._win.visible)
+		print("PAUSA %s  abre e pausa %s, config muda e volta %s, fecha %s, Esc no inventário só fecha %s" % ["OK    " if not (false in res24) else "FALHA ", res24[0], res24[1], res24[2], res24[3]])
+		var gs := GDScript.new()
+		gs.source_code = "extends Node\nfunc _ready():\n\tget_tree().scene_changed.connect(_mudou)\nfunc _mudou():\n\tvar s = get_tree().current_scene\n\tprint('PAUSA sair: %s' % ('título OK' if s and s.scene_file_path == 'res://ui/title/title.tscn' else 'FALHA ' + str(s)))\n\tget_tree().quit()\n"
+		gs.reload()
+		var chk := Node.new()
+		chk.process_mode = Node.PROCESS_MODE_ALWAYS
+		chk.set_script(gs)
+		get_tree().root.add_child(chk)
+		await press.call(KEY_ESCAPE)
+		await press.call(KEY_UP)           # volta para o último item
+		var ev24 := InputEventKey.new()
+		ev24.physical_keycode = KEY_E
+		ev24.pressed = true
+		Input.parse_input_event(ev24)   # sem await: a cena some
+		return
 	if "--escudo" in args:
 		# postura com escudo e defendendo (print da pose do escudo erguido)
 		aren.set_postura("escudo")

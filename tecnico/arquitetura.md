@@ -206,3 +206,13 @@ Testes: `--cinzas-test`, `--trail-test`.
 - As portas ficam do lado de onde a pessoa vem (em Salmar, o lado do mar): o andar é em linha reta, sem desvio de obstáculos.
 
 Teste: `--rotina-test`.
+
+## 11. Menu de pausa (2026-12-01)
+
+`ui/pause/pause_menu.gd`, filho da HUD (CanvasLayer 30, roda pausado). Esc abre: **Continuar**, **Configurações** (as mesmas da tela de título, em `ui/config_opcoes.gd`, compartilhado) e **Salvar e sair para o título** (`SaveSystem.save_now("pausa")` e troca de cena).
+
+- Não abre por cima de outra tela: inventário e mapa (pausam o jogo), painel de atributos, diálogo (`InkBridge.active`), cena ou Aren morto (`estado` MORTO/CENA). Nesses casos o Esc continua fechando a tela que estiver aberta.
+- Em combate não salva (o save é sempre fora de luta): o item vira "Sair para o título (volta ao último save)" e pede confirmação.
+- O save continua automático (fogueira, capítulo, escolhas, chefe, atributos, mapa); a pausa só acrescenta um save ao sair.
+- Corrigido junto: fechar o inventário com Esc deixava o jogo pausado.
+- Teste: `--pausa-test`.

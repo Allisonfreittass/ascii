@@ -83,6 +83,10 @@ var _tween_title: Tween
 func _ready() -> void:
 	add_to_group("hud")
 	layer = 10
+	var pausa := CanvasLayer.new()
+	pausa.set_script(preload("res://ui/pause/pause_menu.gd"))
+	pausa.name = "Pausa"
+	add_child(pausa)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mono = SystemFont.new()
 	mono.font_names = PackedStringArray(["Menlo", "SF Mono", "DejaVu Sans Mono", "Consolas", "Courier New", "monospace"])
@@ -139,7 +143,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_RIGHT:
 			_set_tab(_tab + 1)
 		KEY_ESCAPE:
-			_win.visible = false
+			toggle_inventory()   # fecha e despausa
 		_:
 			return
 	get_viewport().set_input_as_handled()
